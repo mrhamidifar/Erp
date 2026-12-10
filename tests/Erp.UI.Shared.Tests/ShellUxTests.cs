@@ -13,6 +13,15 @@ public class ShellUxTests
         ctx.Services.AddMudServices(); ctx.Services.AddScoped<DesktopState>();
         ctx.Services.AddSingleton<IWindowRegistry>(new InMemoryWindowRegistry()); return ctx;
     }
+    [Fact] public async Task DuplicateTitlesAreSharedAcrossShell()
+    {
+        await using var ctx = Context(); var state = ctx.Services.GetRequiredService<DesktopState>();
+        var cut = ctx.Render<ErpDesktop>(p => p.Add(x => x.Code, "about"));
+        var d = state.Windows[0].Descriptor;
+        await cut.InvokeAsync(() => { state.Open(d); state.Open(d); });
+        Assert.Contains(d.Title + " (۲)", cut.FindAll(".window-titlebar strong").Select(e => e.TextContent));
+        Assert.Contains(d.Title + " (۳)", cut.FindAll(".taskbar-windows button").Select(e => e.TextContent.Trim()));
+    }
     [Fact] public async Task SpecialWindowOffersRestore()
     {
         await using var ctx = Context(); var state = ctx.Services.GetRequiredService<DesktopState>();

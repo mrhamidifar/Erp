@@ -2,6 +2,7 @@ using Erp.UI.Shared.Registry;
 namespace Erp.UI.Shared.Desktop.State;
 public class WindowInstance(WindowDescriptor descriptor, WindowGeometry geometry)
 {
+    public string Title { get; internal set; } = descriptor.Title;
     public Guid Id { get; } = Guid.NewGuid();
     public WindowDescriptor Descriptor { get; } = descriptor;
     public WindowGeometry Geometry { get; internal set; } = geometry;

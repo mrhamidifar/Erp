@@ -6,7 +6,7 @@
 <div class="taskbar-windows">
 @foreach (var w in State.Windows.OrderBy(w => w.Id))
 {
-<button class="@(State.FocusedId == w.Id ? "active" : "")" data-task="@w.Id" @onclick="() => Activate(w)"><MudIcon Icon="@w.Descriptor.Icon" /> @w.Descriptor.Title</button>
+<button class="@(State.FocusedId == w.Id ? "active" : "")" data-task="@w.Id" @onclick="() => Activate(w)"><MudIcon Icon="@w.Descriptor.Icon" /> @w.Title</button>
 }
 </div>
 <button @onclick="OnTheme" aria-label="تغییر پوسته"><MudIcon Icon="@(Dark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" /></button><span class="placeholder-user">کاربر مهمان</span>
@@ -21,7 +21,8 @@
     private System.Threading.Timer? timer;
     private readonly System.Globalization.PersianCalendar calendar = new();
     private string PersianDate => $"{calendar.GetYear(now):0000}/{calendar.GetMonth(now):00}/{calendar.GetDayOfMonth(now):00}";
-    protected override void OnInitialized() => timer = new(_ => { now = DateTime.Now; _ = InvokeAsync(StateHasChanged); }, null, 1000, 1000);
+    private void Update() => _ = InvokeAsync(StateHasChanged);
+    protected override void OnInitialized() { State.Changed += Update; timer = new(_ => { now = DateTime.Now; Update(); }, null, 1000, 1000); }
     private void Activate(WindowInstance w) { if (w.Mode == WindowMode.Minimized) State.Restore(w.Id); else State.Focus(w.Id); }
-    public void Dispose() => timer?.Dispose();
+    public void Dispose() { State.Changed -= Update; timer?.Dispose(); }
 }

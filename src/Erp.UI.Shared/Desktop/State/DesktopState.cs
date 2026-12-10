@@ -73,11 +73,18 @@ public class DesktopState
         if (windows.Count >= MaxOpenWindows) throw new InvalidOperationException("حداکثر 12 پنجره مجاز است.");
         var offset = windows.Count * 28;
         var window = new WindowInstance(descriptor, new(48 + offset, 40 + offset, descriptor.DefaultSize.Width, descriptor.DefaultSize.Height));
+        var duplicate = windows.Count(w => w.Descriptor.Code == descriptor.Code) + 1;
+        if (duplicate > 1) window.Title += " (" + string.Concat(duplicate.ToString(System.Globalization.CultureInfo.InvariantCulture).Select(c => "۰۱۲۳۴۵۶۷۸۹"[c - '0'])) + ")";
         window.Geometry = Clamp(window, window.Geometry);
         window.NormalGeometry = window.Geometry;
         windows.Add(window);
         Focus(window.Id);
         return window;
+    }
+    public void SetTitle(Guid id, string title)
+    {
+        var w = Find(id); if (w is null) return;
+        w.Title = title; Changed?.Invoke();
     }
     public void Focus(Guid id)
     {

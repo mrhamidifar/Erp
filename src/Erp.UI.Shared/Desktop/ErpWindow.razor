@@ -1,16 +1,16 @@
 @implements IAsyncDisposable
 @inject DesktopState State
 @inject IJSRuntime JS
-<section @ref="element" tabindex="0" class="erp-window @(State.FocusedId == Window.Id ? "focused" : "")" data-window="@Window.Id" data-code="@Window.Descriptor.Code" data-mode="@Window.Mode" style="@Style" hidden="@(Window.Mode == WindowMode.Minimized)" @onpointerdown="() => State.Focus(Window.Id)" aria-label="@Window.Descriptor.Title">
+<section @ref="element" tabindex="0" class="erp-window @(State.FocusedId == Window.Id ? "focused" : "")" data-window="@Window.Id" data-code="@Window.Descriptor.Code" data-mode="@Window.Mode" style="@Style" hidden="@(Window.Mode == WindowMode.Minimized)" @onpointerdown="() => State.Focus(Window.Id)" aria-label="@Window.Title">
     <header class="window-titlebar" data-drag>
-        <span class="window-icon"><MudIcon Icon="@Window.Descriptor.Icon" /></span><strong>@Window.Descriptor.Title</strong>
+        <span class="window-icon"><MudIcon Icon="@Window.Descriptor.Icon" /></span><strong>@Window.Title</strong>
         <div class="window-actions">
             <button aria-label="بستن" @onclick="() => State.Close(Window.Id)"><MudIcon Icon="@Icons.Material.Filled.Close" /></button>
             <button aria-label="@(Window.Mode == WindowMode.Normal ? "بزرگ کردن" : "بازگردانی")" @onclick="ToggleMaximize"><MudIcon Icon="@(Window.Mode == WindowMode.Normal ? Icons.Material.Filled.CropSquare : Icons.Material.Filled.FilterNone)" /></button>
             <button aria-label="کوچک کردن" @onclick="() => State.Minimize(Window.Id)"><MudIcon Icon="@Icons.Material.Filled.Minimize" /></button>
         </div>
     </header>
-    <div class="window-content"><DynamicComponent Type="Window.Descriptor.ComponentType" /></div>
+    <div class="window-content"><CascadingValue Value="@(new WindowContext(State, Window.Id))"><DynamicComponent Type="Window.Descriptor.ComponentType" /></CascadingValue></div>
     @foreach (var direction in directions) { <span class="resize-handle resize-@direction" data-resize="@direction" aria-hidden="true"></span> }
 </section>
 @code {
