@@ -13,6 +13,13 @@ public class ShellUxTests
         ctx.Services.AddMudServices(); ctx.Services.AddScoped<DesktopState>();
         ctx.Services.AddSingleton<IWindowRegistry>(new InMemoryWindowRegistry()); return ctx;
     }
+    [Fact] public async Task WelcomeDisappearsEvenWhenWindowMinimized()
+    {
+        await using var ctx = Context(); var state = ctx.Services.GetRequiredService<DesktopState>();
+        var cut = ctx.Render<ErpDesktop>(p => p.Add(x => x.Code, "about"));
+        await cut.InvokeAsync(() => state.Minimize(state.Windows[0].Id));
+        Assert.Empty(cut.FindAll(".desktop-welcome")); Assert.DoesNotContain("ERP / WORKSPACE", cut.Markup);
+    }
     [Fact] public async Task TaskbarRetainsOpeningOrderAfterFocus()
     {
         await using var ctx = Context(); var state = ctx.Services.GetRequiredService<DesktopState>();
