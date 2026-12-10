@@ -13,6 +13,15 @@ public class ShellUxTests
         ctx.Services.AddMudServices(); ctx.Services.AddScoped<DesktopState>();
         ctx.Services.AddSingleton<IWindowRegistry>(new InMemoryWindowRegistry()); return ctx;
     }
+    [Fact] public async Task OpensFromRightWithCappedSizeAnd32Cascade()
+    {
+        var state = new DesktopState(); state.SetViewport(1000, 600);
+        var d = (await new InMemoryWindowRegistry().GetWindowsAsync(CancellationToken.None))[0] with { DefaultSize = new(1200, 800) };
+        var a = state.Open(d); var b = state.Open(d);
+        Assert.Equal(700, a.Geometry.Width); Assert.Equal(450, a.Geometry.Height);
+        Assert.Equal(300, a.Geometry.X); Assert.Equal(0, a.Geometry.Y);
+        Assert.Equal(a.Geometry.X - 32, b.Geometry.X); Assert.Equal(32, b.Geometry.Y);
+    }
     [Fact] public async Task DuplicateTitlesAreSharedAcrossShell()
     {
         await using var ctx = Context(); var state = ctx.Services.GetRequiredService<DesktopState>();
