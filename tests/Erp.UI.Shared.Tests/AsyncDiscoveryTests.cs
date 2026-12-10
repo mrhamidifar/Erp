@@ -58,6 +58,14 @@ public class AsyncDiscoveryTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new InMemoryWindowRegistry().GetWindowsAsync(cancel.Token));
     }
 
+    [Fact]
+    public async Task WindowControlsHaveCloseMaximizeMinimizeDomOrder()
+    {
+        await using var ctx = Context(new InMemoryWindowRegistry());
+        var cut = ctx.Render<ErpDesktop>(p => p.Add(x => x.Code, "about"));
+        cut.WaitForAssertion(() => Assert.Equal(new[] { "×", "□", "−" }, cut.FindAll(".window-actions button").Select(x => x.TextContent)));
+    }
+
     private sealed class DeferredRegistry : IWindowRegistry
     {
         public TaskCompletionSource<IReadOnlyList<WindowDescriptor>> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

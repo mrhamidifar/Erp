@@ -5,9 +5,9 @@
     <header class="window-titlebar" data-drag>
         <span class="window-icon">@Window.Descriptor.Icon</span><strong>@Window.Descriptor.Title</strong>
         <div class="window-actions">
-            <button aria-label="کوچک کردن" @onclick="() => State.Minimize(Window.Id)">−</button>
-            <button aria-label="بزرگ کردن یا بازگردانی" @onclick="ToggleMaximize">□</button>
             <button aria-label="بستن" @onclick="() => State.Close(Window.Id)">×</button>
+            <button aria-label="بزرگ کردن یا بازگردانی" @onclick="ToggleMaximize">□</button>
+            <button aria-label="کوچک کردن" @onclick="() => State.Minimize(Window.Id)">−</button>
         </div>
     </header>
     <div class="window-content"><DynamicComponent Type="Window.Descriptor.ComponentType" /></div>
