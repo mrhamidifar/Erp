@@ -1,0 +1,46 @@
+@implements IAsyncDisposable
+@inject DesktopState State
+@inject IJSRuntime JS
+<section @ref="element" class="erp-window @(State.FocusedId == Window.Id ? "focused" : "")" data-window="@Window.Id" data-code="@Window.Descriptor.Code" data-mode="@Window.Mode" style="@Style" hidden="@(Window.Mode == WindowMode.Minimized)" @onpointerdown="() => State.Focus(Window.Id)" aria-label="@Window.Descriptor.Title">
+    <header class="window-titlebar" data-drag>
+        <span class="window-icon">@Window.Descriptor.Icon</span><strong>@Window.Descriptor.Title</strong>
+        <div class="window-actions">
+            <button aria-label="کوچک کردن" @onclick="() => State.Minimize(Window.Id)">−</button>
+            <button aria-label="بزرگ کردن یا بازگردانی" @onclick="ToggleMaximize">□</button>
+            <button aria-label="بستن" @onclick="() => State.Close(Window.Id)">×</button>
+        </div>
+    </header>
+    <div class="window-content"><DynamicComponent Type="Window.Descriptor.ComponentType" /></div>
+    @foreach (var direction in directions) { <span class="resize-handle resize-@direction" data-resize="@direction" aria-hidden="true"></span> }
+</section>
+@code {
+    [Parameter, EditorRequired] public WindowInstance Window { get; set; } = default!;
+    private ElementReference element;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<ErpWindow>? reference;
+    private static readonly string[] directions = ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
+    private string Style => FormattableString.Invariant($"transform:translate({Window.Geometry.X}px,{Window.Geometry.Y}px);width:{Window.Geometry.Width}px;height:{Window.Geometry.Height}px;z-index:{Window.ZIndex}");
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (!first) return;
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Erp.UI.Shared/js/erp-desktop.js");
+        reference = DotNetObjectReference.Create(this);
+        await module.InvokeVoidAsync("init", element, reference, new { minWidth = Window.Descriptor.MinSize.Width, minHeight = Window.Descriptor.MinSize.Height });
+    }
+    private async Task ToggleMaximize()
+    {
+        if (Window.Mode != WindowMode.Normal) State.Restore(Window.Id);
+        else if (module is not null) await module.InvokeVoidAsync("maximize", element);
+    }
+    [JSInvokable] public void CommitGeometry(double x, double y, double width, double height, string snap, double vw, double vh)
+    {
+        State.SetViewport(vw, vh);
+        if (Enum.TryParse<WindowMode>(snap, out var mode) && mode != WindowMode.Normal) State.Snap(Window.Id, mode, vw, vh);
+        else { State.Move(Window.Id, x, y); State.Resize(Window.Id, width, height); }
+    }
+    public async ValueTask DisposeAsync()
+    {
+        if (module is not null) { try { await module.InvokeVoidAsync("dispose", element); await module.DisposeAsync(); } catch (JSDisconnectedException) { } }
+        reference?.Dispose();
+    }
+}

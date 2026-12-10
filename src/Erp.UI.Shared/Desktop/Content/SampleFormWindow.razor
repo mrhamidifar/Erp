@@ -1,0 +1,6 @@
+<MudText Typo="Typo.h5">فرم نمونه</MudText>
+<MudTextField T="string" Label="نام" @bind-Value="name" Immediate="true" Variant="Variant.Outlined" Class="mt-4" />
+<MudTextField T="string" Label="توضیحات" @bind-Value="notes" Lines="2" Variant="Variant.Outlined" Class="mt-4" />
+<MudDatePicker Label="تاریخ نمونه" @bind-Date="date" Variant="Variant.Outlined" Class="mt-4" />
+<MudText Class="mt-4">این فرم صرفاً برای آزمایش پوسته است؛ داده‌ای ذخیره نمی‌شود.</MudText>
+@code { private string? name, notes; private DateTime? date; }

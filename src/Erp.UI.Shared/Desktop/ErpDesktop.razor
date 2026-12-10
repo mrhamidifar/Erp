@@ -1,0 +1,75 @@
+@implements IAsyncDisposable
+@inject DesktopState State
+@inject IWindowRegistry Registry
+@inject IJSRuntime JS
+<MudRTLProvider RightToLeft="true">
+<MudThemeProvider IsDarkMode="dark" Theme="theme" />
+<MudPopoverProvider /><MudDialogProvider /><MudSnackbarProvider />
+<div class="erp-shell @(dark ? "dark" : "")" dir="rtl" @ref="root">
+    <main class="erp-workspace" aria-label="میز کار">
+        <div class="desktop-welcome"><span>ERP / WORKSPACE</span><h1>میز کار شما</h1><p>از فهرست برنامه‌ها شروع کنید یا Ctrl+K را بزنید.</p></div>
+        @foreach (var window in State.Windows.OrderBy(w => w.Id))
+        {
+            <ErpWindow @key="window.Id" Window="window" />
+        }
+    </main>
+    <ErpTaskbar OnLauncher="() => launcher = !launcher" OnPalette="() => palette = !palette" OnTheme="() => dark = !dark" />
+    <ErpLauncher Visible="launcher" OnOpen="OpenNew" />
+    <ErpCommandPalette Visible="palette" OnOpen="OpenOrFocus" OnDismiss="() => palette = false" />
+    @if (error is not null) { <div role="alert" class="desktop-error" @onclick="() => error = null">@error</div> }
+</div>
+</MudRTLProvider>
+@code {
+    [Parameter] public string? Code { get; set; }
+    private bool dark, launcher, palette;
+    private string? lastCode, error;
+    private ElementReference root;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<ErpDesktop>? reference;
+    private readonly MudTheme theme = new() { Typography = new Typography { Default = new DefaultTypography { FontFamily = ["Vazirmatn", "Tahoma", "sans-serif"] } } };
+    protected override void OnInitialized() => State.Changed += Update;
+    protected override void OnParametersSet()
+    {
+        if (Code is not null && Code != lastCode)
+        {
+            lastCode = Code;
+            var d = Registry.Windows.FirstOrDefault(w => w.Code == Code);
+            if (d is not null) OpenOrFocus(d); else error = "پنجره پیدا نشد.";
+        }
+    }
+    private void Update() => _ = InvokeAsync(StateHasChanged);
+    private void OpenNew(WindowDescriptor d)
+    {
+        try { State.Open(d); error = null; } catch (InvalidOperationException ex) { error = ex.Message; }
+        launcher = false;
+    }
+    private void OpenOrFocus(WindowDescriptor d)
+    {
+        var w = State.Windows.LastOrDefault(w => w.Descriptor.Code == d.Code);
+        if (w is null) OpenNew(d);
+        else if (w.Mode == WindowMode.Minimized) State.Restore(w.Id);
+        else State.Focus(w.Id);
+        palette = false;
+    }
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (!first) return;
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Erp.UI.Shared/js/erp-desktop.js");
+        reference = DotNetObjectReference.Create(this);
+        await module.InvokeVoidAsync("init", root, reference, new { shell = true });
+    }
+    [JSInvokable] public void Viewport(double width, double height) => State.SetViewport(width, height);
+    [JSInvokable] public void Shortcut(string key)
+    {
+        if (key == "palette") palette = !palette;
+        else if (palette || launcher) { palette = false; launcher = false; }
+        else if (State.FocusedId is Guid id) State.Close(id);
+        StateHasChanged();
+    }
+    public async ValueTask DisposeAsync()
+    {
+        State.Changed -= Update;
+        if (module is not null) { try { await module.InvokeVoidAsync("dispose", root); await module.DisposeAsync(); } catch (JSDisconnectedException) { } }
+        reference?.Dispose();
+    }
+}

@@ -1,0 +1,69 @@
+const bindings = new WeakMap();
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+export function init(element, dotnet, options = {}) {
+    dispose(element);
+    const abort = new AbortController();
+    const signal = abort.signal;
+    bindings.set(element, { abort, dotnet });
+    const viewport = () => {
+        const workspace = element.closest('.erp-shell').querySelector('.erp-workspace');
+        return { width: workspace.clientWidth, height: workspace.clientHeight };
+    };
+    if (options.shell) {
+        const report = () => { const v = viewport(); dotnet.invokeMethodAsync('Viewport', v.width, v.height).catch(() => {}); };
+        document.addEventListener('keydown', e => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); dotnet.invokeMethodAsync('Shortcut', 'palette').catch(() => {}); }
+            else if (e.key === 'Escape') { e.preventDefault(); dotnet.invokeMethodAsync('Shortcut', 'escape').catch(() => {}); }
+        }, { signal });
+        window.addEventListener('resize', report, { signal }); report();
+        return;
+    }
+    let drag = null;
+    element.addEventListener('pointerdown', e => {
+        if (e.button !== 0 || e.target.closest('button,input,textarea,select')) return;
+        const handle = e.target.closest('[data-resize]');
+        if (!handle && !e.target.closest('[data-drag]')) return;
+        if (element.dataset.mode !== 'Normal') return;
+        const rect = element.getBoundingClientRect();
+        const parent = element.parentElement.getBoundingClientRect();
+        drag = { id: e.pointerId, px: e.clientX, py: e.clientY, x: rect.x - parent.x, y: rect.y - parent.y, w: rect.width, h: rect.height, direction: handle?.dataset.resize || '', final: null };
+        element.setPointerCapture(e.pointerId); e.preventDefault();
+    }, { signal });
+    element.addEventListener('pointermove', e => {
+        if (!drag || drag.id !== e.pointerId) return;
+        const v = viewport(), d = drag, dx = e.clientX - d.px, dy = e.clientY - d.py;
+        const minW = Math.min(options.minWidth, v.width), minH = Math.min(options.minHeight, v.height);
+        let x = d.x, y = d.y, w = d.w, h = d.h;
+        if (!d.direction) { x = clamp(x + dx, 0, v.width - w); y = clamp(y + dy, 0, v.height - h); }
+        else {
+            if (d.direction.includes('e')) w = clamp(d.w + dx, minW, v.width - x);
+            if (d.direction.includes('s')) h = clamp(d.h + dy, minH, v.height - y);
+            if (d.direction.includes('w')) { x = clamp(d.x + dx, 0, d.x + d.w - minW); w = d.x + d.w - x; }
+            if (d.direction.includes('n')) { y = clamp(d.y + dy, 0, d.y + d.h - minH); h = d.y + d.h - y; }
+        }
+        d.final = { x, y, w, h };
+        element.style.transform = `translate(${x}px,${y}px)`;
+        element.style.width = `${w}px`; element.style.height = `${h}px`;
+    }, { signal });
+    const finish = e => {
+        if (!drag || drag.id !== e.pointerId) return;
+        const d = drag, f = d.final || { x: d.x, y: d.y, w: d.w, h: d.h }, v = viewport();
+        let snap = 'Normal';
+        if (e.type !== 'pointercancel' && !d.direction && d.final) {
+            // Names are logical directions; RTL maps logical left to physical right.
+            if (e.clientY <= 12) snap = 'Maximized';
+            else if (e.clientX <= 12) snap = 'SnappedRight';
+            else if (e.clientX >= v.width - 12) snap = 'SnappedLeft';
+        }
+        drag = null;
+        if (element.hasPointerCapture(e.pointerId)) element.releasePointerCapture(e.pointerId);
+        dotnet.invokeMethodAsync('CommitGeometry', f.x, f.y, f.w, f.h, snap, v.width, v.height).catch(() => {});
+    };
+    element.addEventListener('pointerup', finish, { signal });
+    element.addEventListener('pointercancel', finish, { signal });
+}
+export function maximize(element) {
+    const binding = bindings.get(element), parent = element.parentElement;
+    return binding?.dotnet.invokeMethodAsync('CommitGeometry', 0, 0, parent.clientWidth, parent.clientHeight, 'Maximized', parent.clientWidth, parent.clientHeight);
+}
+export function dispose(element) { bindings.get(element)?.abort.abort(); bindings.delete(element); }

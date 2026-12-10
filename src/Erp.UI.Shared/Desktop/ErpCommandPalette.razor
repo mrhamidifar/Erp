@@ -1,0 +1,19 @@
+@inject IWindowRegistry Registry
+@inject DesktopState State
+@if (Visible) {
+<div class="palette-backdrop" @onclick="OnDismiss">
+<section class="erp-palette" role="dialog" aria-label="جستجوی برنامه‌ها" @onclick:stopPropagation>
+<input aria-label="جستجوی برنامه" placeholder="جستجوی برنامه…" @bind="query" @bind:event="oninput" autofocus />
+@foreach (var d in Registry.Windows.Where(d => d.Title.Contains(query, StringComparison.OrdinalIgnoreCase) || d.Code.Contains(query, StringComparison.OrdinalIgnoreCase)))
+{ <button data-result="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)">@d.Icon @d.Title <small>برنامه</small></button> }
+@foreach (var w in State.Windows.Where(w => w.Descriptor.Title.Contains(query, StringComparison.OrdinalIgnoreCase)))
+{ <button data-focus="@w.Id" @onclick="() => Focus(w)">@w.Descriptor.Title <small>پنجره باز</small></button> }
+</section></div>
+}
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<WindowDescriptor> OnOpen { get; set; }
+    [Parameter] public EventCallback OnDismiss { get; set; }
+    private string query = "";
+    private async Task Focus(WindowInstance w) { if (w.Mode == WindowMode.Minimized) State.Restore(w.Id); else State.Focus(w.Id); await OnDismiss.InvokeAsync(); }
+}
