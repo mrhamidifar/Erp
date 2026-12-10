@@ -1,0 +1,5 @@
+namespace Erp.UI.Shared.Desktop.State;
+public sealed class WindowContext(DesktopState state, Guid id)
+{
+    public void SetTitle(string title) => state.SetTitle(id, title);
+}

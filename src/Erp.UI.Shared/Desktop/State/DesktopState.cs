@@ -2,6 +2,7 @@ namespace Erp.UI.Shared.Desktop.State;
 public class DesktopState
 {
     public const int MaxOpenWindows = 12;
+    private long sequence;
     private double viewportWidth = 1440, viewportHeight = 840;
     private readonly List<WindowInstance> windows = [];
     private WindowInstance? Find(Guid id) => windows.FirstOrDefault(w => w.Id == id);
@@ -71,13 +72,25 @@ public class DesktopState
     public WindowInstance Open(Erp.UI.Shared.Registry.WindowDescriptor descriptor)
     {
         if (windows.Count >= MaxOpenWindows) throw new InvalidOperationException("حداکثر 12 پنجره مجاز است.");
-        var offset = windows.Count * 28;
-        var window = new WindowInstance(descriptor, new(48 + offset, 40 + offset, descriptor.DefaultSize.Width, descriptor.DefaultSize.Height));
+        var width = Math.Min(descriptor.DefaultSize.Width, viewportWidth * .7);
+        var height = Math.Min(descriptor.DefaultSize.Height, viewportHeight * .75);
+        const int inset = 24;
+        var slots = Math.Max(1, (int)(Math.Max(0, Math.Min(viewportWidth - width, viewportHeight - height) - inset) / 32) + 1);
+        var offset = inset + windows.Count % slots * 32;
+        var window = new WindowInstance(descriptor, new(viewportWidth - width - offset, offset, width, height));
+        window.Sequence = ++sequence;
+        var duplicate = windows.Count(w => w.Descriptor.Code == descriptor.Code) + 1;
+        if (duplicate > 1) window.Title += " (" + PersianDigits.Format(duplicate.ToString(System.Globalization.CultureInfo.InvariantCulture)) + ")";
         window.Geometry = Clamp(window, window.Geometry);
         window.NormalGeometry = window.Geometry;
         windows.Add(window);
         Focus(window.Id);
         return window;
+    }
+    public void SetTitle(Guid id, string title)
+    {
+        var w = Find(id); if (w is null) return;
+        w.Title = title; Changed?.Invoke();
     }
     public void Focus(Guid id)
     {
