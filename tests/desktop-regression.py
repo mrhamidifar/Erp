@@ -11,6 +11,7 @@ args = parser.parse_args()
 out = Path(args.output)
 out.mkdir(parents=True, exist_ok=True)
 checks = []
+geometry = []
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True, args=['--no-sandbox'])
     page = browser.new_page(viewport={'width': 1440, 'height': 900})
@@ -79,7 +80,7 @@ with sync_playwright() as p:
     assert page.locator('.erp-palette').count() == 0 and window.count() == 1
     checks.append('palette dismiss never closes underlying window')
     buttons = window.locator('.window-actions button')
-    assert buttons.evaluate_all('(es)=>es.map(e=>e.getAttribute("aria-label"))') == ['بستن', 'بزرگ کردن', 'کوچک کردن']
+    assert buttons.evaluate_all('(es)=>es.map(e=>e.getAttribute("aria-label"))') == ['کوچک کردن', 'بزرگ کردن', 'بستن']
     rects = buttons.evaluate_all('(es)=>es.map(e=>e.getBoundingClientRect().x)')
     assert rects[0] > rects[1] > rects[2], rects
     group_box = window.locator('.window-actions').bounding_box()
@@ -87,7 +88,7 @@ with sync_playwright() as p:
     assert group_box is not None and title_box is not None
     gap = group_box['x'] - title_box['x']
     assert 0 <= gap <= 16, gap
-    checks.append('DOM close/max/min; RTL physical order; controls at physical left')
+    checks.append('DOM min/max/close; RTL physical order; controls at physical left')
     page.screenshot(path=str(out / 'erp036-038-desktop.png'), full_page=True)
     title.focus()
     page.keyboard.press('Escape')
@@ -107,21 +108,31 @@ with sync_playwright() as p:
                 page.wait_for_timeout(200)
             controls = page.locator('.window-actions button')
             labels = controls.evaluate_all('(es)=>es.map(e=>e.ariaLabel)')
-            assert labels == ['بستن', 'بازگردانی' if mode == 'maximized' else 'بزرگ کردن', 'کوچک کردن']
+            assert labels == ['کوچک کردن', 'بازگردانی' if mode == 'maximized' else 'بزرگ کردن', 'بستن']
             for target in [controls, controls.locator('svg')]:
                 xs = target.evaluate_all('(es)=>es.map(e=>e.getBoundingClientRect().x)')
                 assert xs[0] > xs[1] > xs[2], (theme, mode, xs)
             paths = controls.evaluate_all('(es)=>es.map(e=>[...e.querySelectorAll("path")].map(p=>p.getAttribute("d")))')
-            assert any('M19 6.41' in d for d in paths[0]), paths
-            assert 'M19 13H5v-2h14v2z' in paths[2], paths
+            assert any('M19 6.41' in d for d in paths[2]), paths
+            assert 'M19 13H5v-2h14v2z' in paths[0], paths
             group = page.locator('.window-actions').bounding_box()
             title_rect = page.locator('.window-titlebar').bounding_box()
             assert group is not None and title_rect is not None
             assert 0 <= group['x'] - title_rect['x'] <= 16
-            page.screenshot(path=str(out / f'physical-order-{theme}-{mode}.png'))
-            checks.append(f'{theme} {mode}: SVG close/max/min RTL at physical left')
+            close = page.locator('.window-actions button[aria-label="بستن"]')
+            minimize = page.locator('.window-actions button[aria-label="کوچک کردن"]')
+            close.hover()
+            danger = close.evaluate('(e)=>getComputedStyle(e).backgroundColor')
+            assert danger == 'rgb(185, 28, 28)', danger
+            minimize.hover()
+            assert minimize.evaluate('(e)=>getComputedStyle(e).backgroundColor') != danger
+            page.mouse.move(1400, 850)
+            geometry.append({'theme': theme, 'mode': mode, 'close_x': xs[2], 'max_x': xs[1], 'min_x': xs[0]})
+            page.screenshot(path=str(out / f'physical-order-{theme}-{mode}.png'), full_page=True)
+            page.locator('.window-titlebar').screenshot(path=str(out / f'physical-order-{theme}-{mode}-crop.png'))
+            checks.append(f'{theme} {mode}: SVG min/max/close RTL at physical left')
     assert not errors, errors
     browser.close()
-result = {'passed': len(checks), 'checks': checks, 'screenshot': str(out / 'erp036-038-desktop.png'), 'page_errors': errors}
+result = {'passed': len(checks), 'checks': checks, 'screenshot': str(out / 'erp036-038-desktop.png'), 'page_errors': errors, 'geometry': geometry}
 (out / 'erp036-038-browser.json').write_text(json.dumps(result, ensure_ascii=False, indent=2))
 print(json.dumps(result, ensure_ascii=False, indent=2))

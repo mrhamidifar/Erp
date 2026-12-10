@@ -59,11 +59,11 @@ public class AsyncDiscoveryTests
     }
 
     [Fact]
-    public async Task WindowControlsHaveCloseMaximizeMinimizeDomOrder()
+    public async Task WindowControlsHaveMinimizeMaximizeCloseDomOrder()
     {
         await using var ctx = Context(new InMemoryWindowRegistry());
         var cut = ctx.Render<ErpDesktop>(p => p.Add(x => x.Code, "about"));
-        cut.WaitForAssertion(() => Assert.Equal(new[] { "بستن", "بزرگ کردن", "کوچک کردن" }, cut.FindAll(".window-actions button").Select(x => x.GetAttribute("aria-label"))));
+        cut.WaitForAssertion(() => Assert.Equal(new[] { "کوچک کردن", "بزرگ کردن", "بستن" }, cut.FindAll(".window-actions button").Select(x => x.GetAttribute("aria-label"))));
     }
 
     private sealed class DeferredRegistry : IWindowRegistry
