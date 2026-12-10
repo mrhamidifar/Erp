@@ -3,10 +3,10 @@ using Erp.UI.Shared.Registry;
 namespace Erp.UI.Shared.Tests;
 public class WindowLifecycleTests
 {
-    [Fact] public void LifecyclePreservesNormalGeometryAndEnforcesLimit()
+    [Fact] public async Task LifecyclePreservesNormalGeometryAndEnforcesLimit()
     {
         var state = new DesktopState();
-        var descriptor = new InMemoryWindowRegistry().Windows.First();
+        var descriptor = (await new InMemoryWindowRegistry().GetWindowsAsync(CancellationToken.None)).First();
         var changes = 0; state.Changed += () => changes++;
         var w = state.Open(descriptor);
         state.Move(w.Id, 80, 90); state.Resize(w.Id, 600, 400);
@@ -23,9 +23,9 @@ public class WindowLifecycleTests
         state.Close(w.Id); Assert.DoesNotContain(w, state.Windows);
         Assert.True(changes >= 20);
     }
-    [Fact] public void GeometryIsClampedToViewportAndMinimum()
+    [Fact] public async Task GeometryIsClampedToViewportAndMinimum()
     {
-        var state = new DesktopState(); var w = state.Open(new InMemoryWindowRegistry().Windows.First());
+        var state = new DesktopState(); var w = state.Open((await new InMemoryWindowRegistry().GetWindowsAsync(CancellationToken.None)).First());
         state.SetViewport(900,600);
         state.Move(w.Id, -50, 9999); state.Resize(w.Id, 1, 9999);
         Assert.Equal(0, w.Geometry.X);

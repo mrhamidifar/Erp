@@ -4,10 +4,10 @@ namespace Erp.UI.Shared.Tests;
 public class DesktopBehaviorTests
 {
     [Fact]
-    public void OpenAllowsMultipleInstancesAndRaisesFocus()
+    public async Task OpenAllowsMultipleInstancesAndRaisesFocus()
     {
         var state = new DesktopState();
-        var descriptor = new InMemoryWindowRegistry().Windows.First();
+        var descriptor = (await new InMemoryWindowRegistry().GetWindowsAsync(CancellationToken.None)).First();
         var first = state.Open(descriptor);
         var second = state.Open(descriptor);
         Assert.NotEqual(first.Id, second.Id);

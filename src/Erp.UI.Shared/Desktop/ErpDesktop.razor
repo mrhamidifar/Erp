@@ -28,14 +28,26 @@
     private DotNetObjectReference<ErpDesktop>? reference;
     private readonly MudTheme theme = new() { PaletteLight = new PaletteLight { Primary = "#1b3281", Secondary = "#00b0b1", Background = "#f0f5f8" }, PaletteDark = new PaletteDark { Primary = "#55d6d6", Secondary = "#00b0b1", Background = "#111a2b" }, Typography = new Typography { Default = new DefaultTypography { FontFamily = ["Vazirmatn", "Tahoma", "sans-serif"] } } };
     protected override void OnInitialized() => State.Changed += Update;
-    protected override void OnParametersSet()
+    private readonly CancellationTokenSource lifetime = new();
+    private CancellationTokenSource? discovery;
+    protected override async Task OnParametersSetAsync()
     {
-        if (Code is not null && Code != lastCode)
+        if (Code == lastCode) return;
+        lastCode = Code;
+        discovery?.Cancel();
+        discovery?.Dispose();
+        discovery = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        var token = discovery.Token;
+        var code = Code;
+        if (code is null) return;
+        try
         {
-            lastCode = Code;
-            var d = Registry.Windows.FirstOrDefault(w => w.Code == Code);
+            var windows = await Registry.GetWindowsAsync(token);
+            if (token.IsCancellationRequested) return;
+            var d = windows.FirstOrDefault(w => w.Code == code);
             if (d is not null) OpenOrFocus(d); else error = "پنجره پیدا نشد.";
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
     private void Update() => _ = InvokeAsync(StateHasChanged);
     private void OpenNew(WindowDescriptor d)
@@ -68,6 +80,9 @@
     }
     public async ValueTask DisposeAsync()
     {
+        lifetime.Cancel();
+        discovery?.Dispose();
+        lifetime.Dispose();
         State.Changed -= Update;
         if (module is not null) { try { await module.InvokeVoidAsync("dispose", root); await module.DisposeAsync(); } catch (JSDisconnectedException) { } }
         reference?.Dispose();

@@ -18,7 +18,8 @@ public class DesktopRenderTests
         var cut = ctx.Render<Microsoft.AspNetCore.Components.DynamicComponent>(p => p.Add(x => x.Type, type!));
         Assert.Contains("آزمایش", cut.Markup);
         var state = ctx.Services.GetRequiredService<DesktopState>();
-        await cut.InvokeAsync(() => state.Open(new FakeRegistry().Windows[0]));
+        var descriptors = await new FakeRegistry().GetWindowsAsync(CancellationToken.None);
+        await cut.InvokeAsync(() => state.Open(descriptors[0]));
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-window]")));
         var id = state.Windows[0].Id;
         await cut.InvokeAsync(() => state.Minimize(id));
@@ -29,6 +30,10 @@ public class DesktopRenderTests
     public class TestWindow : Microsoft.AspNetCore.Components.ComponentBase { }
     private class FakeRegistry : IWindowRegistry
     {
-        public IReadOnlyList<WindowDescriptor> Windows { get; } = [new("test", "آزمایش", "T", typeof(TestWindow), "تست", new(500,400), new(300,200))];
+        public Task<IReadOnlyList<WindowDescriptor>> GetWindowsAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult<IReadOnlyList<WindowDescriptor>>([new("test", "آزمایش", "T", typeof(TestWindow), "تست", new(500,400), new(300,200))]);
+        }
     }
 }
