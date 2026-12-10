@@ -7,7 +7,7 @@
 <MudPopoverProvider /><MudDialogProvider /><MudSnackbarProvider />
 <div class="erp-shell @(dark ? "dark" : "")" dir="rtl" @ref="root">
     <main class="erp-workspace" aria-label="میز کار">
-        <div class="desktop-welcome"><span>ERP / WORKSPACE</span><h1>میز کار شما</h1><p>از فهرست برنامه‌ها شروع کنید یا Ctrl+K را بزنید.</p></div>
+        <div class="desktop-welcome"><img class="desktop-brand" src="_content/Erp.UI.Shared/images/niam-plastic.svg" alt="نیام پلاستیک — مجتمع صنایع شیمیایی" /><span>ERP / WORKSPACE</span><h1>میز کار شما</h1><p>از فهرست برنامه‌ها شروع کنید یا Ctrl+K را بزنید.</p></div>
         @foreach (var window in State.Windows.OrderBy(w => w.Id))
         {
             <ErpWindow @key="window.Id" Window="window" />
@@ -26,7 +26,7 @@
     private ElementReference root;
     private IJSObjectReference? module;
     private DotNetObjectReference<ErpDesktop>? reference;
-    private readonly MudTheme theme = new() { Typography = new Typography { Default = new DefaultTypography { FontFamily = ["Vazirmatn", "Tahoma", "sans-serif"] } } };
+    private readonly MudTheme theme = new() { PaletteLight = new PaletteLight { Primary = "#1b3281", Secondary = "#00b0b1", Background = "#f0f5f8" }, PaletteDark = new PaletteDark { Primary = "#55d6d6", Secondary = "#00b0b1", Background = "#111a2b" }, Typography = new Typography { Default = new DefaultTypography { FontFamily = ["Vazirmatn", "Tahoma", "sans-serif"] } } };
     protected override void OnInitialized() => State.Changed += Update;
     protected override void OnParametersSet()
     {
