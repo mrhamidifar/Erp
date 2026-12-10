@@ -13,6 +13,13 @@ public class ShellUxTests
         ctx.Services.AddMudServices(); ctx.Services.AddScoped<DesktopState>();
         ctx.Services.AddSingleton<IWindowRegistry>(new InMemoryWindowRegistry()); return ctx;
     }
+    [Fact] public async Task PaletteArrowDownEnterOpensSecondApplication()
+    {
+        await using var ctx = Context(); WindowDescriptor? opened = null;
+        var cut = ctx.Render<ErpCommandPalette>(p => p.Add(x => x.Visible, true).Add(x => x.OnOpen, (WindowDescriptor d) => opened = d));
+        cut.Find("input").KeyDown("ArrowDown"); cut.Find("input").KeyDown("Enter");
+        Assert.Equal("sample-form", opened?.Code);
+    }
     [Fact] public async Task OpensFromRightWithCappedSizeAnd32Cascade()
     {
         var state = new DesktopState(); state.SetViewport(1000, 600);

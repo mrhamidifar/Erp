@@ -3,12 +3,15 @@
 @inject DesktopState State
 @if (Visible) {
 <div class="palette-backdrop" @onclick="OnDismiss">
-<section class="erp-palette" role="dialog" aria-label="جستجوی برنامه‌ها" @onclick:stopPropagation>
-<input aria-label="جستجوی برنامه" placeholder="جستجوی برنامه…" @bind="query" @bind:event="oninput" autofocus />
-@foreach (var d in windows.Where(d => d.Title.Contains(query, StringComparison.OrdinalIgnoreCase) || d.Code.Contains(query, StringComparison.OrdinalIgnoreCase)))
-{ <button data-result="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)"><MudIcon Icon="@d.Icon" /> @d.Title <small>برنامه</small></button> }
-@foreach (var w in State.Windows.Where(w => w.Title.Contains(query, StringComparison.OrdinalIgnoreCase)))
-{ <button data-focus="@w.Id" @onclick="() => Focus(w)">@w.Title <small>پنجره باز</small></button> }
+<section class="erp-palette" role="dialog" aria-modal="true" aria-label="جستجوی برنامه‌ها" @onclick:stopPropagation>
+<div class="shell-search"><MudIcon Icon="@Icons.Material.Filled.Search" /><input @ref="input" aria-label="جستجوی برنامه" placeholder="جستجوی برنامه…" value="@query" @oninput="Search" @onkeydown="KeyDown" @onkeydown:stopPropagation /></div>
+@if (Apps.Count > 0) { <h3>برنامه‌ها</h3> }
+@foreach (var d in Apps)
+{ <button class="@(selected == Apps.IndexOf(d) ? "selected" : "")" data-result="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)"><MudIcon Icon="@d.Icon" /> @d.Title</button> }
+@if (OpenWindows.Count > 0) { <h3>پنجره‌های باز</h3> }
+@foreach (var w in OpenWindows)
+{ <button class="@(selected == Apps.Count + OpenWindows.IndexOf(w) ? "selected" : "")" data-focus="@w.Id" @onclick="() => Focus(w)"><MudIcon Icon="@w.Descriptor.Icon" /> @w.Title</button> }
+<footer><kbd>↑</kbd><kbd>↓</kbd> انتخاب <kbd>Enter</kbd> باز کردن <kbd>Esc</kbd> بستن</footer>
 </section></div>
 }
 @code {
@@ -16,15 +19,33 @@
     [Parameter] public EventCallback<WindowDescriptor> OnOpen { get; set; }
     [Parameter] public EventCallback OnDismiss { get; set; }
     private string query = "";
+    private int selected;
+    private bool wasVisible, focusPending;
+    private ElementReference input;
+    private List<WindowDescriptor> Apps => windows.Where(d => WindowSearch.Matches(d, query)).ToList();
+    private List<WindowInstance> OpenWindows => State.Windows.Where(w => WindowSearch.Matches(w.Descriptor, query, w.Title)).ToList();
+    protected override void OnParametersSet()
+    {
+        if (Visible && !wasVisible) { query = ""; selected = 0; focusPending = true; }
+        wasVisible = Visible;
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    { if (Visible && focusPending) { focusPending = false; await input.FocusAsync(); } }
+    private void Search(ChangeEventArgs e) { query = e.Value?.ToString() ?? ""; selected = 0; }
+    private async Task KeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        var apps = Apps; var open = OpenWindows; var count = apps.Count + open.Count;
+        if (e.Key == "Escape") { await OnDismiss.InvokeAsync(); return; }
+        if (count == 0) return;
+        if (e.Key == "ArrowDown") selected = (selected + 1) % count;
+        else if (e.Key == "ArrowUp") selected = (selected + count - 1) % count;
+        else if (e.Key == "Enter") { if (selected < apps.Count) await OnOpen.InvokeAsync(apps[selected]); else await Focus(open[selected - apps.Count]); }
+    }
     private readonly CancellationTokenSource lifetime = new();
     private IReadOnlyList<WindowDescriptor> windows = [];
     protected override async Task OnInitializedAsync()
     {
-        try
-        {
-            var result = await Registry.GetWindowsAsync(lifetime.Token);
-            if (!lifetime.IsCancellationRequested) windows = result;
-        }
+        try { var result = await Registry.GetWindowsAsync(lifetime.Token); if (!lifetime.IsCancellationRequested) windows = result; }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
     }
     public void Dispose() { lifetime.Cancel(); lifetime.Dispose(); }
