@@ -4,6 +4,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 CSS = ROOT / 'src/Erp.UI.Shared/wwwroot/css/erp-desktop.css'
 class ShellContracts(unittest.TestCase):
+    def test_content_cap_can_be_opted_out_by_content(self):
+        css = CSS.read_text()
+        self.assertIn('.window-content-inner{max-width:1200px', css)
+        self.assertIn('.window-content:has(.erp-content-fluid)', css)
     def test_focus_surfaces(self):
         css = CSS.read_text()
         self.assertIn('--erp-title-active:', css)
