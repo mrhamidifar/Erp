@@ -1,7 +1,5 @@
 ﻿@page "/"
-
-<PageTitle>Home</PageTitle>
-
-<h1>Hello, world!</h1>
-
-Welcome to your new app.
+@page "/w/{Code}"
+<PageTitle>میز کار | ERP</PageTitle>
+<Erp.UI.Shared.Desktop.ErpDesktop Code="@Code" />
+@code { [Parameter] public string? Code { get; set; } }

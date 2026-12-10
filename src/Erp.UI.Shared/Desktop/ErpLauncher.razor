@@ -1,0 +1,27 @@
+@implements IDisposable
+@inject IWindowRegistry Registry
+<nav class="erp-launcher" hidden="@(!Visible)" aria-label="فهرست برنامه‌ها">
+<h2>برنامه‌ها</h2>
+@foreach (var group in windows.GroupBy(w => w.ModulePath))
+{
+<details open><summary>@group.Key</summary>
+@foreach (var d in group) { <button data-launch="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)">@d.Icon @d.Title <small>+</small></button> }
+</details>
+}
+</nav>
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<WindowDescriptor> OnOpen { get; set; }
+    private readonly CancellationTokenSource lifetime = new();
+    private IReadOnlyList<WindowDescriptor> windows = [];
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var result = await Registry.GetWindowsAsync(lifetime.Token);
+            if (!lifetime.IsCancellationRequested) windows = result;
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+    }
+    public void Dispose() { lifetime.Cancel(); lifetime.Dispose(); }
+}

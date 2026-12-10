@@ -1,10 +1,17 @@
 using Erp.App.Web.Components;
+using Erp.UI.Shared.Desktop.State;
+using Erp.UI.Shared.Registry;
+using MudBlazor.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+builder.Services.AddMudServices();
+builder.Services.AddScoped<DesktopState>();
+builder.Services.AddScoped<IWindowRegistry, InMemoryWindowRegistry>();
 
 var app = builder.Build();
 

@@ -1,0 +1,26 @@
+@implements IDisposable
+@inject DesktopState State
+<footer class="erp-taskbar">
+<button class="launcher-toggle" @onclick="OnLauncher" aria-label="برنامه‌ها">▦ <span>برنامه‌ها</span></button>
+<button @onclick="OnPalette" aria-label="جستجو">⌕</button>
+<div class="taskbar-windows">
+@foreach (var w in State.Windows.OrderBy(w => w.Id))
+{
+<button class="@(State.FocusedId == w.Id ? "active" : "")" data-task="@w.Id" @onclick="() => Activate(w)">@w.Descriptor.Icon @w.Descriptor.Title</button>
+}
+</div>
+<button @onclick="OnTheme" aria-label="تغییر پوسته">◐</button><span class="placeholder-user">کاربر مهمان</span>
+<time dir="ltr">@now.ToString("HH:mm:ss")<small>@PersianDate</small></time>
+</footer>
+@code {
+    [Parameter] public EventCallback OnLauncher { get; set; }
+    [Parameter] public EventCallback OnPalette { get; set; }
+    [Parameter] public EventCallback OnTheme { get; set; }
+    private DateTime now = DateTime.Now;
+    private System.Threading.Timer? timer;
+    private readonly System.Globalization.PersianCalendar calendar = new();
+    private string PersianDate => $"{calendar.GetYear(now):0000}/{calendar.GetMonth(now):00}/{calendar.GetDayOfMonth(now):00}";
+    protected override void OnInitialized() => timer = new(_ => { now = DateTime.Now; _ = InvokeAsync(StateHasChanged); }, null, 1000, 1000);
+    private void Activate(WindowInstance w) { if (w.Mode == WindowMode.Minimized) State.Restore(w.Id); else State.Focus(w.Id); }
+    public void Dispose() => timer?.Dispose();
+}
