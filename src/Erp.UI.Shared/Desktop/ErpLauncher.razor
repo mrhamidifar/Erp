@@ -5,7 +5,7 @@
 @foreach (var group in windows.GroupBy(w => w.ModulePath))
 {
 <details open><summary>@group.Key</summary>
-@foreach (var d in group) { <button data-launch="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)">@d.Icon @d.Title <small>+</small></button> }
+@foreach (var d in group) { <button data-launch="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)"><MudIcon Icon="@d.Icon" /> @d.Title <small>+</small></button> }
 </details>
 }
 </nav>

@@ -1,18 +1,19 @@
 @implements IDisposable
 @inject DesktopState State
 <footer class="erp-taskbar">
-<button class="launcher-toggle" @onclick="OnLauncher" aria-label="برنامه‌ها">▦ <span>برنامه‌ها</span></button>
-<button @onclick="OnPalette" aria-label="جستجو">⌕</button>
+<button class="launcher-toggle" @onclick="OnLauncher" aria-label="برنامه‌ها"><MudIcon Icon="@Icons.Material.Filled.Apps" /> <span>برنامه‌ها</span></button>
+<button @onclick="OnPalette" aria-label="جستجو"><MudIcon Icon="@Icons.Material.Filled.Search" /></button>
 <div class="taskbar-windows">
 @foreach (var w in State.Windows.OrderBy(w => w.Id))
 {
-<button class="@(State.FocusedId == w.Id ? "active" : "")" data-task="@w.Id" @onclick="() => Activate(w)">@w.Descriptor.Icon @w.Descriptor.Title</button>
+<button class="@(State.FocusedId == w.Id ? "active" : "")" data-task="@w.Id" @onclick="() => Activate(w)"><MudIcon Icon="@w.Descriptor.Icon" /> @w.Descriptor.Title</button>
 }
 </div>
-<button @onclick="OnTheme" aria-label="تغییر پوسته">◐</button><span class="placeholder-user">کاربر مهمان</span>
+<button @onclick="OnTheme" aria-label="تغییر پوسته"><MudIcon Icon="@(Dark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" /></button><span class="placeholder-user">کاربر مهمان</span>
 <time dir="ltr">@now.ToString("HH:mm:ss")<small>@PersianDate</small></time>
 </footer>
 @code {
+    [Parameter] public bool Dark { get; set; }
     [Parameter] public EventCallback OnLauncher { get; set; }
     [Parameter] public EventCallback OnPalette { get; set; }
     [Parameter] public EventCallback OnTheme { get; set; }

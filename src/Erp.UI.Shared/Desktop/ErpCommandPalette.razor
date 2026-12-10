@@ -6,7 +6,7 @@
 <section class="erp-palette" role="dialog" aria-label="جستجوی برنامه‌ها" @onclick:stopPropagation>
 <input aria-label="جستجوی برنامه" placeholder="جستجوی برنامه…" @bind="query" @bind:event="oninput" autofocus />
 @foreach (var d in windows.Where(d => d.Title.Contains(query, StringComparison.OrdinalIgnoreCase) || d.Code.Contains(query, StringComparison.OrdinalIgnoreCase)))
-{ <button data-result="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)">@d.Icon @d.Title <small>برنامه</small></button> }
+{ <button data-result="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)"><MudIcon Icon="@d.Icon" /> @d.Title <small>برنامه</small></button> }
 @foreach (var w in State.Windows.Where(w => w.Descriptor.Title.Contains(query, StringComparison.OrdinalIgnoreCase)))
 { <button data-focus="@w.Id" @onclick="() => Focus(w)">@w.Descriptor.Title <small>پنجره باز</small></button> }
 </section></div>

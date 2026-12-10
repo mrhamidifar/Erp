@@ -3,11 +3,11 @@
 @inject IJSRuntime JS
 <section @ref="element" tabindex="0" class="erp-window @(State.FocusedId == Window.Id ? "focused" : "")" data-window="@Window.Id" data-code="@Window.Descriptor.Code" data-mode="@Window.Mode" style="@Style" hidden="@(Window.Mode == WindowMode.Minimized)" @onpointerdown="() => State.Focus(Window.Id)" aria-label="@Window.Descriptor.Title">
     <header class="window-titlebar" data-drag>
-        <span class="window-icon">@Window.Descriptor.Icon</span><strong>@Window.Descriptor.Title</strong>
+        <span class="window-icon"><MudIcon Icon="@Window.Descriptor.Icon" /></span><strong>@Window.Descriptor.Title</strong>
         <div class="window-actions">
-            <button aria-label="بستن" @onclick="() => State.Close(Window.Id)">×</button>
-            <button aria-label="بزرگ کردن یا بازگردانی" @onclick="ToggleMaximize">□</button>
-            <button aria-label="کوچک کردن" @onclick="() => State.Minimize(Window.Id)">−</button>
+            <button aria-label="بستن" @onclick="() => State.Close(Window.Id)"><MudIcon Icon="@Icons.Material.Filled.Close" /></button>
+            <button aria-label="بزرگ کردن" @onclick="ToggleMaximize"><MudIcon Icon="@Icons.Material.Filled.CropSquare" /></button>
+            <button aria-label="کوچک کردن" @onclick="() => State.Minimize(Window.Id)"><MudIcon Icon="@Icons.Material.Filled.Minimize" /></button>
         </div>
     </header>
     <div class="window-content"><DynamicComponent Type="Window.Descriptor.ComponentType" /></div>
