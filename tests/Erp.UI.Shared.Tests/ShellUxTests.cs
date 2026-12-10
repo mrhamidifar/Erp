@@ -13,6 +13,13 @@ public class ShellUxTests
         ctx.Services.AddMudServices(); ctx.Services.AddScoped<DesktopState>();
         ctx.Services.AddSingleton<IWindowRegistry>(new InMemoryWindowRegistry()); return ctx;
     }
+    [Fact] public async Task LauncherFiltersAndOmitsEmptyGroups()
+    {
+        await using var ctx = Context(); var cut = ctx.Render<ErpLauncher>(p => p.Add(x => x.Visible, true));
+        cut.Find("input").Input("sample-form");
+        Assert.Single(cut.FindAll("[data-launch]")); Assert.Single(cut.FindAll("summary"));
+        Assert.Empty(cut.FindAll("h2, small"));
+    }
     [Fact] public async Task PaletteArrowDownEnterOpensSecondApplication()
     {
         await using var ctx = Context(); WindowDescriptor? opened = null;

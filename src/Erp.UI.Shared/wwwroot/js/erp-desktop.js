@@ -32,6 +32,10 @@ export function init(element, dotnet, options = {}) {
                 }
             }
         }, { signal });
+        document.addEventListener('pointerdown', e => {
+            const launcher = element.querySelector('.erp-launcher:not([hidden])');
+            if (launcher && !e.target.closest('.erp-launcher, .launcher-toggle')) dotnet.invokeMethodAsync('Shortcut', 'dismiss').catch(() => {});
+        }, { signal });
         window.addEventListener('resize', report, { signal }); report();
         return;
     }

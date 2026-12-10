@@ -1,15 +1,20 @@
 @implements IDisposable
 @inject IWindowRegistry Registry
 <nav class="erp-launcher" hidden="@(!Visible)" aria-label="فهرست برنامه‌ها">
-<h2>برنامه‌ها</h2>
-@foreach (var group in windows.GroupBy(w => w.ModulePath))
+<div class="shell-search"><MudIcon Icon="@Icons.Material.Filled.Search" /><input @ref="input" aria-label="جستجوی فهرست برنامه‌ها" placeholder="جستجوی برنامه…" @bind="query" @bind:event="oninput" /></div>
+@foreach (var group in windows.Where(d => WindowSearch.Matches(d, query)).GroupBy(w => w.ModulePath))
 {
 <details open><summary>@group.Key</summary>
-@foreach (var d in group) { <button data-launch="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)"><MudIcon Icon="@d.Icon" /> @d.Title <small>+</small></button> }
+@foreach (var d in group) { <button data-launch="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)"><MudIcon Icon="@d.Icon" /> @d.Title</button> }
 </details>
 }
 </nav>
 @code {
+    private string query = "";
+    private ElementReference input;
+    private bool wasVisible, focusPending;
+    protected override void OnParametersSet() { if (Visible && !wasVisible) { query = ""; focusPending = true; } wasVisible = Visible; }
+    protected override async Task OnAfterRenderAsync(bool firstRender) { if (Visible && focusPending) { focusPending = false; await input.FocusAsync(); } }
     [Parameter] public bool Visible { get; set; }
     [Parameter] public EventCallback<WindowDescriptor> OnOpen { get; set; }
     private readonly CancellationTokenSource lifetime = new();
