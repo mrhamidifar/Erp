@@ -46,7 +46,10 @@ with sync_playwright() as p:
     page.wait_for_timeout(300)
     assert window.count() == 1, 'open Mud popover Escape closed window'
     checks.append('open Mud popover Escape safe from titlebar')
-    page.locator('.mud-popover-open').evaluate_all('(es)=>es.forEach(e=>e.classList.remove("mud-popover-open"))')
+    page.reload()
+    window.wait_for()
+    page.wait_for_timeout(500)
+    title.evaluate('(e)=>e.setAttribute("tabindex","0")')
     page.evaluate('''() => {
         const overlay = document.createElement('div');
         overlay.className = 'mud-overlay';
@@ -67,7 +70,6 @@ with sync_playwright() as p:
         document.removeEventListener('keydown', window.recordEscape);
     }''')
     checks.append('visible Mud overlay Escape ignored without preventDefault')
-    page.locator('.mud-popover-open').evaluate_all('(es)=>es.forEach(e=>e.classList.remove("mud-popover-open"))')
     window.locator('input').first.focus()
     page.keyboard.press('Control+k')
     page.locator('.erp-palette').wait_for()
