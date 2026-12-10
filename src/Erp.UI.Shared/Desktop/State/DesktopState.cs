@@ -2,6 +2,7 @@ namespace Erp.UI.Shared.Desktop.State;
 public class DesktopState
 {
     public const int MaxOpenWindows = 12;
+    private long sequence;
     private double viewportWidth = 1440, viewportHeight = 840;
     private readonly List<WindowInstance> windows = [];
     private WindowInstance? Find(Guid id) => windows.FirstOrDefault(w => w.Id == id);
@@ -76,6 +77,7 @@ public class DesktopState
         var slots = Math.Max(1, (int)(Math.Min(viewportWidth - width, viewportHeight - height) / 32) + 1);
         var offset = windows.Count % slots * 32;
         var window = new WindowInstance(descriptor, new(viewportWidth - width - offset, offset, width, height));
+        window.Sequence = ++sequence;
         var duplicate = windows.Count(w => w.Descriptor.Code == descriptor.Code) + 1;
         if (duplicate > 1) window.Title += " (" + string.Concat(duplicate.ToString(System.Globalization.CultureInfo.InvariantCulture).Select(c => "۰۱۲۳۴۵۶۷۸۹"[c - '0'])) + ")";
         window.Geometry = Clamp(window, window.Geometry);

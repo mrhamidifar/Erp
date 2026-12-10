@@ -13,6 +13,16 @@ public class ShellUxTests
         ctx.Services.AddMudServices(); ctx.Services.AddScoped<DesktopState>();
         ctx.Services.AddSingleton<IWindowRegistry>(new InMemoryWindowRegistry()); return ctx;
     }
+    [Fact] public async Task TaskbarRetainsOpeningOrderAfterFocus()
+    {
+        await using var ctx = Context(); var state = ctx.Services.GetRequiredService<DesktopState>();
+        var cut = ctx.Render<ErpDesktop>(p => p.Add(x => x.Code, "about"));
+        var first = state.Windows[0];
+        await cut.InvokeAsync(() => { state.Open(first.Descriptor); state.Open(first.Descriptor); state.Focus(first.Id); });
+        Assert.Equal(first.Id.ToString(), cut.FindAll("[data-task]")[0].GetAttribute("data-task"));
+        Assert.DoesNotContain(":", cut.Find("time").TextContent.Split(':').Last());
+        Assert.NotEmpty(cut.FindAll(".mud-chip .mud-avatar"));
+    }
     [Fact] public async Task LauncherFiltersAndOmitsEmptyGroups()
     {
         await using var ctx = Context(); var cut = ctx.Render<ErpLauncher>(p => p.Add(x => x.Visible, true));
