@@ -13,14 +13,32 @@ export function init(element, dotnet, options = {}) {
         const report = () => { const v = viewport(); dotnet.invokeMethodAsync('Viewport', v.width, v.height).catch(() => {}); };
         document.addEventListener('keydown', e => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); dotnet.invokeMethodAsync('Shortcut', 'palette').catch(() => {}); }
-            else if (e.key === 'Escape') { e.preventDefault(); dotnet.invokeMethodAsync('Shortcut', 'escape').catch(() => {}); }
+            else if (e.key === 'Escape') {
+                const target = e.target instanceof Element ? e.target : document.activeElement;
+                const popover = document.querySelector('.mud-popover-open, .mud-dialog-container .mud-dialog') ||
+                    [...document.querySelectorAll('.mud-overlay')].some(overlay =>
+                        !overlay.hidden && getComputedStyle(overlay).visibility !== 'hidden' &&
+                        getComputedStyle(overlay).display !== 'none' && overlay.getClientRects().length > 0);
+                const editable = target?.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])');
+                const overlay = element.querySelector('.erp-palette, .erp-launcher:not([hidden])');
+                // Dismiss shell overlays without ever falling through to window close.
+                if (popover) return;
+                if (overlay) {
+                    if (!editable) e.preventDefault();
+                    dotnet.invokeMethodAsync('Shortcut', 'dismiss').catch(() => {});
+                } else if (!popover && !editable && target?.matches('.erp-window, .window-titlebar, .window-titlebar *')) {
+                    e.preventDefault();
+                    dotnet.invokeMethodAsync('Shortcut', 'escape').catch(() => {});
+                }
+            }
         }, { signal });
         window.addEventListener('resize', report, { signal }); report();
         return;
     }
     let drag = null;
     element.addEventListener('pointerdown', e => {
-        if (e.button !== 0 || e.target.closest('button,input,textarea,select')) return;
+        if (e.button !== 0 || e.target.closest('button,input,textarea,select,[contenteditable]')) return;
+        if (e.target.closest('[data-drag]')) element.focus({ preventScroll: true });
         const handle = e.target.closest('[data-resize]');
         if (!handle && !e.target.closest('[data-drag]')) return;
         if (element.dataset.mode !== 'Normal') return;

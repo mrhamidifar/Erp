@@ -1,7 +1,7 @@
 @implements IAsyncDisposable
 @inject DesktopState State
 @inject IJSRuntime JS
-<section @ref="element" class="erp-window @(State.FocusedId == Window.Id ? "focused" : "")" data-window="@Window.Id" data-code="@Window.Descriptor.Code" data-mode="@Window.Mode" style="@Style" hidden="@(Window.Mode == WindowMode.Minimized)" @onpointerdown="() => State.Focus(Window.Id)" aria-label="@Window.Descriptor.Title">
+<section @ref="element" tabindex="0" class="erp-window @(State.FocusedId == Window.Id ? "focused" : "")" data-window="@Window.Id" data-code="@Window.Descriptor.Code" data-mode="@Window.Mode" style="@Style" hidden="@(Window.Mode == WindowMode.Minimized)" @onpointerdown="() => State.Focus(Window.Id)" aria-label="@Window.Descriptor.Title">
     <header class="window-titlebar" data-drag>
         <span class="window-icon">@Window.Descriptor.Icon</span><strong>@Window.Descriptor.Title</strong>
         <div class="window-actions">
