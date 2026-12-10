@@ -39,19 +39,34 @@ export function init(element, dotnet, options = {}) {
         window.addEventListener('resize', report, { signal }); report();
         return;
     }
-    let drag = null;
-    element.addEventListener('pointerdown', e => {
+    let drag = null, pending = null, restoring = false, capture = element;
+    element.addEventListener('pointerdown', async e => {
         if (e.button !== 0 || e.target.closest('button,input,textarea,select,[contenteditable]')) return;
         if (e.target.closest('[data-drag]')) element.focus({ preventScroll: true });
         const handle = e.target.closest('[data-resize]');
         if (!handle && !e.target.closest('[data-drag]')) return;
-        if (element.dataset.mode !== 'Normal') return;
+        capture = handle ? element : element.querySelector('[data-drag]');
+        if (element.dataset.mode !== 'Normal') {
+            if (handle) return;
+            capture.setPointerCapture(e.pointerId); if (handle) e.preventDefault();
+            pending = { id: e.pointerId, x: e.clientX, y: e.clientY };
+            return;
+        }
         const rect = element.getBoundingClientRect();
         const parent = element.parentElement.getBoundingClientRect();
         drag = { id: e.pointerId, px: e.clientX, py: e.clientY, x: rect.x - parent.x, y: rect.y - parent.y, w: rect.width, h: rect.height, direction: handle?.dataset.resize || '', final: null };
-        element.setPointerCapture(e.pointerId); e.preventDefault();
+        capture.setPointerCapture(e.pointerId); if (handle) e.preventDefault();
     }, { signal });
-    element.addEventListener('pointermove', e => {
+    element.addEventListener('pointermove', async e => {
+        if (pending && !restoring && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) > 3) {
+            restoring = true;
+            const point = pending, parent = element.parentElement.getBoundingClientRect();
+            const g = await dotnet.invokeMethodAsync('RestoreForDrag', e.clientX - parent.x, e.clientY - parent.y);
+            restoring = false;
+            if (!pending || !capture.hasPointerCapture(point.id)) return;
+            pending = null;
+            drag = { id: point.id, px: e.clientX, py: e.clientY, x: g.x, y: g.y, w: g.width, h: g.height, direction: '', final: null };
+        }
         if (!drag || drag.id !== e.pointerId) return;
         const v = viewport(), d = drag, dx = e.clientX - d.px, dy = e.clientY - d.py;
         const minW = Math.min(options.minWidth, v.width), minH = Math.min(options.minHeight, v.height);
@@ -68,6 +83,7 @@ export function init(element, dotnet, options = {}) {
         element.style.width = `${w}px`; element.style.height = `${h}px`;
     }, { signal });
     const finish = e => {
+        pending = null;
         if (!drag || drag.id !== e.pointerId) return;
         const d = drag, f = d.final || { x: d.x, y: d.y, w: d.w, h: d.h }, v = viewport();
         let snap = 'Normal';
@@ -78,7 +94,7 @@ export function init(element, dotnet, options = {}) {
             else if (e.clientX >= v.width - 12) snap = 'SnappedLeft';
         }
         drag = null;
-        if (element.hasPointerCapture(e.pointerId)) element.releasePointerCapture(e.pointerId);
+        if (capture.hasPointerCapture(e.pointerId)) capture.releasePointerCapture(e.pointerId);
         dotnet.invokeMethodAsync('CommitGeometry', f.x, f.y, f.w, f.h, snap, v.width, v.height).catch(() => {});
     };
     element.addEventListener('pointerup', finish, { signal });

@@ -13,6 +13,14 @@ public class ShellUxTests
         ctx.Services.AddMudServices(); ctx.Services.AddScoped<DesktopState>();
         ctx.Services.AddSingleton<IWindowRegistry>(new InMemoryWindowRegistry()); return ctx;
     }
+    [Fact] public async Task DoubleClickRestoresMaximizedTitlebar()
+    {
+        await using var ctx = Context(); var state = ctx.Services.GetRequiredService<DesktopState>();
+        var cut = ctx.Render<ErpDesktop>(p => p.Add(x => x.Code, "about"));
+        await cut.InvokeAsync(() => state.Maximize(state.Windows[0].Id, 1366, 704));
+        cut.Find(".window-titlebar").DoubleClick();
+        Assert.Equal(WindowMode.Normal, state.Windows[0].Mode);
+    }
     [Fact] public async Task WelcomeDisappearsEvenWhenWindowMinimized()
     {
         await using var ctx = Context(); var state = ctx.Services.GetRequiredService<DesktopState>();
