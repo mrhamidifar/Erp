@@ -74,12 +74,13 @@ public class DesktopState
         if (windows.Count >= MaxOpenWindows) throw new InvalidOperationException("حداکثر 12 پنجره مجاز است.");
         var width = Math.Min(descriptor.DefaultSize.Width, viewportWidth * .7);
         var height = Math.Min(descriptor.DefaultSize.Height, viewportHeight * .75);
-        var slots = Math.Max(1, (int)(Math.Min(viewportWidth - width, viewportHeight - height) / 32) + 1);
-        var offset = windows.Count % slots * 32;
+        const int inset = 24;
+        var slots = Math.Max(1, (int)(Math.Max(0, Math.Min(viewportWidth - width, viewportHeight - height) - inset) / 32) + 1);
+        var offset = inset + windows.Count % slots * 32;
         var window = new WindowInstance(descriptor, new(viewportWidth - width - offset, offset, width, height));
         window.Sequence = ++sequence;
         var duplicate = windows.Count(w => w.Descriptor.Code == descriptor.Code) + 1;
-        if (duplicate > 1) window.Title += " (" + string.Concat(duplicate.ToString(System.Globalization.CultureInfo.InvariantCulture).Select(c => "۰۱۲۳۴۵۶۷۸۹"[c - '0'])) + ")";
+        if (duplicate > 1) window.Title += " (" + PersianDigits.Format(duplicate.ToString(System.Globalization.CultureInfo.InvariantCulture)) + ")";
         window.Geometry = Clamp(window, window.Geometry);
         window.NormalGeometry = window.Geometry;
         windows.Add(window);

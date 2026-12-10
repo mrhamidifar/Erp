@@ -16,7 +16,7 @@
     <ErpTaskbar Dark="dark" OnLauncher="() => launcher = !launcher" OnPalette="() => palette = !palette" OnTheme="() => dark = !dark" />
     <ErpLauncher Visible="launcher" OnOpen="OpenNew" />
     <ErpCommandPalette Visible="palette" OnOpen="OpenOrFocus" OnDismiss="() => palette = false" />
-    @if (error is not null) { <div role="alert" class="desktop-error" @onclick="() => error = null">@error</div> }
+    @if (error is not null) { <div role="alert" class="desktop-error" @onclick="() => error = null">@PersianDigits.Format(error)</div> }
 </div>
 </MudRTLProvider>
 @code {

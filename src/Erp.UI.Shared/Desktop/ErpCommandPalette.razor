@@ -7,10 +7,10 @@
 <div class="shell-search"><MudIcon Icon="@Icons.Material.Filled.Search" /><input @ref="input" aria-label="جستجوی برنامه" placeholder="جستجوی برنامه…" value="@query" @oninput="Search" @onkeydown="KeyDown" @onkeydown:stopPropagation /></div>
 @if (Apps.Count > 0) { <h3>برنامه‌ها</h3> }
 @foreach (var d in Apps)
-{ <button class="@(selected == Apps.IndexOf(d) ? "selected" : "")" data-result="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)"><MudIcon Icon="@d.Icon" /> @d.Title</button> }
+{ <button class="@(selected == Apps.IndexOf(d) ? "selected" : "")" data-result="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)"><MudIcon Icon="@d.Icon" /> @PersianDigits.Format(d.Title)</button> }
 @if (OpenWindows.Count > 0) { <h3>پنجره‌های باز</h3> }
 @foreach (var w in OpenWindows)
-{ <button class="@(selected == Apps.Count + OpenWindows.IndexOf(w) ? "selected" : "")" data-focus="@w.Id" @onclick="() => Focus(w)"><MudIcon Icon="@w.Descriptor.Icon" /> @w.Title</button> }
+{ <button class="@(selected == Apps.Count + OpenWindows.IndexOf(w) ? "selected" : "")" data-focus="@w.Id" @onclick="() => Focus(w)"><MudIcon Icon="@w.Descriptor.Icon" /> @PersianDigits.Format(w.Title)</button> }
 <footer><kbd>↑</kbd><kbd>↓</kbd> انتخاب <kbd>Enter</kbd> باز کردن <kbd>Esc</kbd> بستن</footer>
 </section></div>
 }

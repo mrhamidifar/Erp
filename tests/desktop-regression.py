@@ -94,6 +94,32 @@ with sync_playwright() as p:
     page.wait_for_timeout(300)
     assert window.count() == 0, 'titlebar Escape did not close'
     checks.append('titlebar Escape closes')
+    # Geometry of the actual SVGs matters: RTL DOM order alone is not proof.
+    for theme in ['light', 'dark']:
+        page.goto(args.url + '/w/about')
+        page.locator('.window-actions button').first.wait_for()
+        page.wait_for_timeout(500)
+        if theme == 'dark':
+            page.locator('[aria-label="تغییر پوسته"]').click()
+        for mode in ['normal', 'maximized']:
+            if mode == 'maximized':
+                page.locator('[aria-label="بزرگ کردن"]').click()
+                page.wait_for_timeout(200)
+            controls = page.locator('.window-actions button')
+            labels = controls.evaluate_all('(es)=>es.map(e=>e.ariaLabel)')
+            assert labels == ['بستن', 'بازگردانی' if mode == 'maximized' else 'بزرگ کردن', 'کوچک کردن']
+            for target in [controls, controls.locator('svg')]:
+                xs = target.evaluate_all('(es)=>es.map(e=>e.getBoundingClientRect().x)')
+                assert xs[0] > xs[1] > xs[2], (theme, mode, xs)
+            paths = controls.evaluate_all('(es)=>es.map(e=>[...e.querySelectorAll("path")].map(p=>p.getAttribute("d")))')
+            assert any('M19 6.41' in d for d in paths[0]), paths
+            assert 'M19 13H5v-2h14v2z' in paths[2], paths
+            group = page.locator('.window-actions').bounding_box()
+            title_rect = page.locator('.window-titlebar').bounding_box()
+            assert group is not None and title_rect is not None
+            assert 0 <= group['x'] - title_rect['x'] <= 16
+            page.screenshot(path=str(out / f'physical-order-{theme}-{mode}.png'))
+            checks.append(f'{theme} {mode}: SVG close/max/min RTL at physical left')
     assert not errors, errors
     browser.close()
 result = {'passed': len(checks), 'checks': checks, 'screenshot': str(out / 'erp036-038-desktop.png'), 'page_errors': errors}

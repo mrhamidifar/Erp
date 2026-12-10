@@ -6,11 +6,11 @@
 <div class="taskbar-windows">
 @foreach (var w in State.Windows.OrderBy(w => w.Sequence))
 {
-<button class="@(State.FocusedId == w.Id ? "active" : "") @(w.Mode == WindowMode.Minimized ? "minimized" : "")" data-task="@w.Id" @onclick="() => Activate(w)"><MudIcon Icon="@w.Descriptor.Icon" /> @w.Title</button>
+<button class="@(State.FocusedId == w.Id ? "active" : "") @(w.Mode == WindowMode.Minimized ? "minimized" : "")" data-task="@w.Id" @onclick="() => Activate(w)"><MudIcon Icon="@w.Descriptor.Icon" /> @PersianDigits.Format(w.Title)</button>
 }
 </div>
 <button @onclick="OnTheme" aria-label="تغییر پوسته"><MudIcon Icon="@(Dark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" /></button><MudChip T="string" Class="guest-user"><AvatarContent><MudAvatar Size="Size.Small">م</MudAvatar></AvatarContent><ChildContent>کاربر مهمان</ChildContent></MudChip>
-<time dir="ltr">@now.ToString("HH:mm")<small>@PersianDate</small></time>
+<time dir="ltr">@PersianDigits.Format(now.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture))<small>@PersianDigits.Format(PersianDate)</small></time>
 </footer>
 @code {
     [Parameter] public bool Dark { get; set; }

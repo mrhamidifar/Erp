@@ -17,6 +17,19 @@ class ShellContracts(unittest.TestCase):
                     self.assertNotRegex(declaration, r'#[0-9a-fA-F]{3,8}\b')
         self.assertIn('.erp-palette{border-radius:12px', css)
         self.assertIn('.window-actions button{border-radius:8px', css)
+    def test_search_wrapper_owns_focus_ring(self):
+        css = CSS.read_text()
+        self.assertIn('.shell-search:focus-within{outline:2px solid var(--erp-brand-turquoise)', css)
+        self.assertIn('.shell-search input:focus-visible{outline:none', css)
+    def test_launcher_meets_taskbar_with_square_bottom(self):
+        css = CSS.read_text()
+        self.assertIn('.erp-launcher{bottom:var(--erp-taskbar-height);border-radius:12px 12px 0 0;', css)
+    def test_focus_and_selection_use_brand_turquoise(self):
+        css = CSS.read_text()
+        self.assertIn('button:focus-visible,input:focus-visible{outline:2px solid var(--erp-brand-turquoise)', css)
+        self.assertIn('.erp-palette button.selected{background:var(--erp-input);outline:2px solid var(--erp-brand-turquoise)', css)
+    def test_inactive_titlebar_uses_workspace_background(self):
+        self.assertIn('.window-titlebar{background:var(--erp-bg);', CSS.read_text())
     def test_focus_surfaces(self):
         css = CSS.read_text()
         self.assertIn('--erp-title-active:', css)

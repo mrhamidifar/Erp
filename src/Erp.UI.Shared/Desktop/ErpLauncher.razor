@@ -4,8 +4,8 @@
 <div class="shell-search"><MudIcon Icon="@Icons.Material.Filled.Search" /><input @ref="input" aria-label="جستجوی فهرست برنامه‌ها" placeholder="جستجوی برنامه…" @bind="query" @bind:event="oninput" /></div>
 @foreach (var group in windows.Where(d => WindowSearch.Matches(d, query)).GroupBy(w => w.ModulePath))
 {
-<details open><summary>@group.Key</summary>
-@foreach (var d in group) { <button data-launch="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)"><MudIcon Icon="@d.Icon" /> @d.Title</button> }
+<details open><summary>@PersianDigits.Format(group.Key)</summary>
+@foreach (var d in group) { <button data-launch="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)"><MudIcon Icon="@d.Icon" /> @PersianDigits.Format(d.Title)</button> }
 </details>
 }
 </nav>
