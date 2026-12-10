@@ -20,8 +20,8 @@ with sync_playwright() as p:
     window = page.locator('[data-code="sample-form"]')
     window.wait_for()
     page.wait_for_timeout(1000)
-    assert page.locator('.desktop-brand').evaluate('(e)=>e.complete && e.naturalWidth>0')
-    checks.append('local logo loaded')
+    assert page.locator('.desktop-brand').count() == 0
+    checks.append('welcome hidden when window open')
     for selector in ['input', 'textarea']:
         window.locator(selector).first.focus()
         page.keyboard.press('Escape')
@@ -79,7 +79,7 @@ with sync_playwright() as p:
     assert page.locator('.erp-palette').count() == 0 and window.count() == 1
     checks.append('palette dismiss never closes underlying window')
     buttons = window.locator('.window-actions button')
-    assert buttons.all_text_contents() == ['×', '□', '−'], buttons.all_text_contents()
+    assert buttons.evaluate_all('(es)=>es.map(e=>e.getAttribute("aria-label"))') == ['بستن', 'بزرگ کردن', 'کوچک کردن']
     rects = buttons.evaluate_all('(es)=>es.map(e=>e.getBoundingClientRect().x)')
     assert rects[0] > rects[1] > rects[2], rects
     group_box = window.locator('.window-actions').bounding_box()

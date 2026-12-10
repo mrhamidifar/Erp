@@ -8,6 +8,15 @@ class ShellContracts(unittest.TestCase):
         css = CSS.read_text()
         self.assertIn('.window-content-inner{max-width:1200px', css)
         self.assertIn('.window-content:has(.erp-content-fluid)', css)
+    def test_colors_and_shadows_are_tokens(self):
+        import re
+        css = CSS.read_text()
+        for body in re.findall(r'\{([^{}]*)\}', css):
+            for declaration in body.split(';'):
+                if not declaration.strip().startswith('--'):
+                    self.assertNotRegex(declaration, r'#[0-9a-fA-F]{3,8}\b')
+        self.assertIn('.erp-palette{border-radius:12px', css)
+        self.assertIn('.window-actions button{border-radius:8px', css)
     def test_focus_surfaces(self):
         css = CSS.read_text()
         self.assertIn('--erp-title-active:', css)

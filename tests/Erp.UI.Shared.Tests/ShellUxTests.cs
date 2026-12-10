@@ -13,6 +13,26 @@ public class ShellUxTests
         ctx.Services.AddMudServices(); ctx.Services.AddScoped<DesktopState>();
         ctx.Services.AddSingleton<IWindowRegistry>(new InMemoryWindowRegistry()); return ctx;
     }
+    [Fact] public async Task ContentCanRenameItsCascadedWindow()
+    {
+        await using var ctx = Context(); var state = ctx.Services.GetRequiredService<DesktopState>();
+        var d = (await new InMemoryWindowRegistry().GetWindowsAsync(CancellationToken.None))[0] with { ComponentType = typeof(RenameContent) };
+        state.Open(d);
+        var cut = ctx.Render<ErpDesktop>();
+        cut.Find("[data-rename]").Click();
+        Assert.Equal("عنوان سفارشی", cut.Find(".window-titlebar strong").TextContent);
+        Assert.Contains("عنوان سفارشی", cut.Find("[data-task]").TextContent);
+    }
+    public class RenameContent : Microsoft.AspNetCore.Components.ComponentBase
+    {
+        [Microsoft.AspNetCore.Components.CascadingParameter] public WindowContext Context { get; set; } = default!;
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder b)
+        {
+            b.OpenElement(0, "button"); b.AddAttribute(1, "data-rename", "");
+            b.AddAttribute(2, "onclick", Microsoft.AspNetCore.Components.EventCallback.Factory.Create(this, () => Context.SetTitle("عنوان سفارشی")));
+            b.CloseElement();
+        }
+    }
     [Fact] public async Task DoubleClickRestoresMaximizedTitlebar()
     {
         await using var ctx = Context(); var state = ctx.Services.GetRequiredService<DesktopState>();
