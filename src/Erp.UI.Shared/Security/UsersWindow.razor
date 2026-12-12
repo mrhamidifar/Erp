@@ -1,0 +1,50 @@
+<MudStack Class="pa-4" Spacing="2"><MudText Typo="Typo.h6">کاربران</MudText>
+@if (error is not null) { <MudAlert>@error</MudAlert> }
+<MudTextField @bind-Value="search" Label="جستجوی کاربر" /><MudButton OnClick="Search">جستجو</MudButton>
+@if (Can("create") || editing is not null && Can("edit")) {
+<MudPaper Class="pa-3" Outlined="true">
+<MudTextField @bind-Value="userName" Label="نام کاربری" ReadOnly="@(editing is not null)" HelperText="نام کاربری پس از ایجاد مطابق قرارداد API ثابت است." />
+<MudTextField @bind-Value="displayName" Label="نام نمایشی" />
+@if (editing is null) { <MudTextField @bind-Value="password" InputType="InputType.Password" Label="رمز اولیه" /> }
+<MudSelect T="Guid" MultiSelection="true" SelectedValues="selectedRoles" SelectedValuesChanged="v => selectedRoles = v.ToArray()" Label="نقش‌ها">@foreach (var role in roles) { <MudSelectItem Value="role.Id">@role.Name</MudSelectItem> }</MudSelect>
+@if (editing is not null) { <MudCheckBox T="bool" @bind-Value="active" Label="فعال" /> }
+@if (editing is null) { <MudCheckBox T="bool" @bind-Value="mustChange" Label="الزام تغییر رمز" /> }
+<MudButton data-mutate="save" OnClick="Save">@(editing is null ? "ایجاد کاربر" : "ذخیره کاربر")</MudButton><MudButton OnClick="Clear">انصراف</MudButton>
+</MudPaper>
+}
+@if (resetId is not null && Can("reset_password")) {
+<MudPaper Class="pa-3"><MudTextField @bind-Value="password" InputType="InputType.Password" Label="رمز جدید" /><MudCheckBox T="bool" @bind-Value="mustChange" Label="الزام تغییر رمز" /><MudButton data-mutate="reset-save" OnClick="Reset">ثبت بازنشانی رمز</MudButton></MudPaper>
+}
+<MudTable Items="rows" Dense="true"><HeaderContent><MudTh>نام کاربری</MudTh><MudTh>نام نمایشی</MudTh><MudTh>فعال</MudTh><MudTh>نقش‌ها</MudTh><MudTh>تغییر رمز</MudTh><MudTh>عملیات</MudTh></HeaderContent><RowTemplate>
+<MudTd>@context.UserName</MudTd><MudTd>@context.DisplayName</MudTd><MudTd>@(context.IsActive ? "بله" : "خیر")</MudTd><MudTd>@string.Join("، ",context.Roles)</MudTd><MudTd>@(context.MustChangePassword ? "الزامی" : "خیر")</MudTd>
+<MudTd>
+@if (Can("edit")) { <MudButton data-mutate="edit" OnClick="() => Edit(context)">ویرایش</MudButton> }
+@if (Can("toggle_active")) { <MudButton data-mutate="active" OnClick="() => Toggle(context)">فعال/غیرفعال</MudButton> }
+@if (Can("reset_password")) { <MudButton data-mutate="reset" OnClick="() => BeginReset(context.Id)">بازنشانی رمز</MudButton> }
+@if (Can("delete")) { <MudButton data-mutate="delete" Color="Color.Error" OnClick="() => Delete(context)">حذف</MudButton> }
+</MudTd></RowTemplate></MudTable>
+<MudStack Row="true"><MudButton Disabled="@(page == 1)" OnClick="Previous">قبلی</MudButton><MudText>صفحه @(page) — @total کاربر</MudText><MudButton Disabled="@(page*25 >= total)" OnClick="Next">بعدی</MudButton></MudStack>
+</MudStack>
+@code {
+    private IReadOnlyList<UserListItem> rows = [];
+    private List<RoleListItem> roles = [];
+    private IReadOnlyCollection<Guid> selectedRoles = [];
+    private Guid? editing, resetId;
+    private string search = "", userName = "", displayName = "", password = "";
+    private bool active = true, mustChange = true;
+    private int page = 1, total;
+    private string? error;
+    private bool Can(string action) => CurrentUser.HasPermission("security.users.user_list.main." + action);
+    protected override async Task OnInitializedAsync() { await Load(); if (Can("create") || Can("edit")) { try { roles = await Api.GetAsync<List<RoleListItem>>("/api/security/roles"); } catch (Exception ex) { error = ex.Message; } } }
+    private async Task Load() { try { var result = await Api.GetAsync<PagedResult<UserListItem>>(page == 1 && search.Length == 0 ? "/api/security/users" : $"/api/security/users?page={page}&search={Uri.EscapeDataString(search)}"); rows = result.Items; total = result.Total; } catch (Exception ex) { error = ex.Message; } }
+    private void Edit(UserListItem row) { editing = row.Id; resetId = null; userName = row.UserName; displayName = row.DisplayName; active = row.IsActive; selectedRoles = roles.Where(x => row.Roles.Contains(x.Name)).Select(x => x.Id).ToArray(); }
+    private void Clear() { editing = resetId = null; userName = displayName = password = ""; selectedRoles = []; active = mustChange = true; }
+    private void BeginReset(Guid id) { Clear(); resetId = id; }
+    private async Task Save() { try { if (editing is { } id) await Api.SendAsync(HttpMethod.Put, "/api/security/users/" + id, new UpdateUserRequest(displayName, active, selectedRoles.ToArray())); else await Api.SendAsync(HttpMethod.Post, "/api/security/users", new CreateUserRequest(userName, displayName, password, selectedRoles.ToArray(), mustChange)); Clear(); await Load(); } catch (Exception ex) { error = ex.Message; } finally { password = ""; } }
+    private async Task Reset() { try { await Api.SendAsync(HttpMethod.Post, $"/api/security/users/{resetId}/reset-password", new ResetPasswordRequest(password, mustChange)); Clear(); await Load(); } catch (Exception ex) { error = ex.Message; } finally { password = ""; } }
+    private async Task Toggle(UserListItem row) { try { await Api.SendAsync(HttpMethod.Post, $"/api/security/users/{row.Id}/toggle-active"); await Load(); } catch (Exception ex) { error = ex.Message; } }
+    private async Task Delete(UserListItem row) { try { await Api.SendAsync(HttpMethod.Delete, "/api/security/users/" + row.Id); await Load(); } catch (Exception ex) { error = ex.Message; } }
+    private async Task Search() { page = 1; await Load(); }
+    private async Task Previous() { page--; await Load(); }
+    private async Task Next() { page++; await Load(); }
+}
