@@ -4,6 +4,8 @@ namespace Erp.Application.Security;
 public interface IPermissionService
 {
     Task<bool> HasAsync(Guid userId, string key, CancellationToken ct = default);
+    Task<IReadOnlyList<string>> ListGrantedKeysAsync(Guid userId, CancellationToken ct = default);
+    Task<long> GetVersionAsync(CancellationToken ct = default);
 }
 
 public interface ISecuritySettings
