@@ -9,6 +9,12 @@
 - App.Web decorates registry discovery and rejects descriptors without a page permission key. Existing sample descriptors remain useful in standalone shell tests, but are deliberately hidden by the secured host. No security administration windows are added in stage 3; those are stage 4.
 - `/api/me` refreshes grants and prefix authorization in the current circuit. Permission notifications remount launcher/palette discovery and close windows no longer present in the authorized registry.
 
+## Dev credentials policy (ERP-049)
+
+Until final release, local development configuration is loaded from `src/Erp.Api/appsettings.Development.json` (`ConnectionStrings:Erp`, `Security:Jwt:SigningKey`, `Security:AdminInitialPassword`) and `src/Erp.App.Web/appsettings.Development.json` (`Api:BaseUrl`). This temporary owner-approved exception makes the local API and Web runnable without injecting secrets through the shell. These files are ignored and removed from the Git index; tracked `.example.json` files contain placeholders only. Base `appsettings.json` must not contain credentials.
+
+Before release, restore user-secrets/environment-variable configuration, rotate all development passwords and signing keys, and audit/clean Git history of any accidentally committed secrets. Do not commit the local files. `AdminInitialPassword` seeds an empty database only: it does not reset an existing administrator's password. Web still requires HTTPS for its Secure cookie; use `https://localhost:5088` for browser login while API listens at `http://127.0.0.1:5091`.
+
 ## Verification
 
 `dotnet build Erp.sln --nologo`
