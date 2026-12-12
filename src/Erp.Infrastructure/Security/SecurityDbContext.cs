@@ -2,6 +2,7 @@ using Erp.Domain.Security;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Erp.Infrastructure.Security;
 
@@ -196,6 +197,27 @@ public sealed class SecurityDbContext(DbContextOptions<SecurityDbContext> option
             e.HasIndex(x => x.At);
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         });
+
+        if (!IsSqlServer)
+        {
+            // SQLite stores DateTimeOffset as TEXT and cannot order or compare it in SQL. The test provider
+            // therefore keeps UTC ticks (ordered, comparable) while SQL Server keeps native datetimeoffset.
+            foreach (var property in b.Model.GetEntityTypes().SelectMany(x => x.GetProperties()))
+            {
+                if (property.ClrType == typeof(DateTimeOffset))
+                {
+                    property.SetValueConverter(new ValueConverter<DateTimeOffset, long>(
+                        value => value.UtcTicks,
+                        ticks => new DateTimeOffset(ticks, TimeSpan.Zero)));
+                }
+                else if (property.ClrType == typeof(DateTimeOffset?))
+                {
+                    property.SetValueConverter(new ValueConverter<DateTimeOffset?, long?>(
+                        value => value.HasValue ? value.Value.UtcTicks : null,
+                        ticks => ticks.HasValue ? new DateTimeOffset(ticks.Value, TimeSpan.Zero) : null));
+                }
+            }
+        }
     }
 
     public DbSet<PermissionNode> PermissionNodes => Set<PermissionNode>();
