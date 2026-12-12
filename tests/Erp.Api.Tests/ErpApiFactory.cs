@@ -1,0 +1,162 @@
+using Erp.Domain.Security;
+using Erp.Infrastructure.Security;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Erp.Api.Tests;
+
+/// <summary>
+/// Hosts the real API pipeline on an isolated in-memory SQLite database. The SQL Server provider is
+/// replaced only for the test host; the production registration is exercised by the migration checks.
+/// </summary>
+public sealed class ErpApiFactory : WebApplicationFactory<Program>
+{
+    public const string OperatorUserName = "operator";
+    public const string ViewerUserName = "viewer";
+    public const string LockoutUserName = "lockout";
+    public const string NewbieUserName = "newbie";
+    public const string OperatorPassword = "Operator-Pass-1!";
+    public const string ViewerPassword = "Viewer-Pass-1!";
+    public const string LockoutPassword = "Lockout-Pass-1!";
+    public const string NewbiePassword = "Newbie-Pass-1!";
+    public const string ChangedPassword = "Newbie-New-Pass-9!";
+    public const string JwtSigningKey = "integration-test-signing-key-0123456789abcdef";
+
+    private readonly SqliteConnection connection = new("Data Source=:memory:");
+    private readonly SemaphoreSlim gate = new(1, 1);
+    private bool initialized;
+
+    public ErpApiFactory()
+    {
+        // WebApplicationFactory applies ConfigureAppConfiguration only while the host is built, which is
+        // after Program reads builder.Configuration. Environment variables are part of the default
+        // configuration sources and are therefore visible to the entry point on the first line.
+        Environment.SetEnvironmentVariable("ConnectionStrings__Erp", "Server=127.0.0.1;Database=ErpApiTests;User Id=sa;Password=Not-Used-1!;TrustServerCertificate=true");
+        Environment.SetEnvironmentVariable("Security__Jwt__Issuer", "Erp.Tests");
+        Environment.SetEnvironmentVariable("Security__Jwt__Audience", "Erp.Tests");
+        Environment.SetEnvironmentVariable("Security__Jwt__SigningKey", JwtSigningKey);
+        Environment.SetEnvironmentVariable("Security__BootstrapOnStartup", "false");
+        Environment.SetEnvironmentVariable("Security__ApplyMigrationsOnStartup", "false");
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.UseEnvironment("Development");
+        builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Erp"] = "Server=127.0.0.1;Database=ErpApiTests;User Id=sa;Password=Not-Used-1!;TrustServerCertificate=true",
+                ["Security:Jwt:Issuer"] = "Erp.Tests",
+                ["Security:Jwt:Audience"] = "Erp.Tests",
+                ["Security:Jwt:SigningKey"] = JwtSigningKey,
+                ["Security:BootstrapOnStartup"] = "false",
+                ["Security:ApplyMigrationsOnStartup"] = "false"
+            }));
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<SecurityDbContext>();
+            services.RemoveAll<DbContextOptions<SecurityDbContext>>();
+            services.RemoveAll<IDbContextOptionsConfiguration<SecurityDbContext>>();
+            services.AddDbContext<SecurityDbContext>(options =>
+            {
+                options.UseSqlite(connection);
+                options.ReplaceService<IModelCacheKeyFactory, SecurityModelCacheKeyFactory>();
+            });
+        });
+    }
+
+    public async Task<HttpClient> CreateApiClientAsync()
+    {
+        await EnsureSeededAsync();
+        return CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing)
+        {
+            gate.Dispose();
+            connection.Dispose();
+        }
+    }
+
+    private async Task EnsureSeededAsync()
+    {
+        if (initialized)
+        {
+            return;
+        }
+
+        await gate.WaitAsync();
+        try
+        {
+            if (initialized)
+            {
+                return;
+            }
+
+            await connection.OpenAsync();
+            using var scope = Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<SecurityDbContext>();
+            await db.Database.EnsureCreatedAsync();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var roles = scope.ServiceProvider.GetRequiredService<RoleManager<ApplicationRole>>();
+            var administrator = await roles.FindByNameAsync("administrator")
+                ?? throw new InvalidOperationException("The administrator role seed is missing.");
+
+            await AddUserAsync(users, OperatorUserName, "Operator", OperatorPassword, administrator.Name, mustChangePassword: false);
+            await AddUserAsync(users, ViewerUserName, "Viewer", ViewerPassword, null, mustChangePassword: false);
+            await AddUserAsync(users, LockoutUserName, "Lockout", LockoutPassword, null, mustChangePassword: false);
+            await AddUserAsync(users, NewbieUserName, "Newbie", NewbiePassword, null, mustChangePassword: true);
+            initialized = true;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private static async Task AddUserAsync(
+        UserManager<ApplicationUser> users,
+        string userName,
+        string displayName,
+        string password,
+        string? roleName,
+        bool mustChangePassword)
+    {
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = userName,
+            DisplayName = displayName,
+            IsActive = true,
+            MustChangePassword = mustChangePassword,
+            LockoutEnabled = true,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        var created = await users.CreateAsync(user, password);
+        if (!created.Succeeded)
+        {
+            throw new InvalidOperationException(string.Join(" ", created.Errors.Select(x => x.Description)));
+        }
+
+        if (roleName is { } name)
+        {
+            var assigned = await users.AddToRoleAsync(user, name);
+            if (!assigned.Succeeded)
+            {
+                throw new InvalidOperationException(string.Join(" ", assigned.Errors.Select(x => x.Description)));
+            }
+        }
+    }
+}
