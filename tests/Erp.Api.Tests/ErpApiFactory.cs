@@ -23,12 +23,12 @@ public sealed class ErpApiFactory : WebApplicationFactory<Program>
     public const string ViewerUserName = "viewer";
     public const string LockoutUserName = "lockout";
     public const string NewbieUserName = "newbie";
-    public const string OperatorPassword = "Operator-Pass-1!";
-    public const string ViewerPassword = "Viewer-Pass-1!";
-    public const string LockoutPassword = "Lockout-Pass-1!";
-    public const string NewbiePassword = "Newbie-Pass-1!";
-    public const string ChangedPassword = "Newbie-New-Pass-9!";
-    public const string JwtSigningKey = "integration-test-signing-key-0123456789abcdef";
+    public static readonly string OperatorPassword = "Aa9!" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+    public static readonly string ViewerPassword = "Aa9!" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+    public static readonly string LockoutPassword = "Aa9!" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+    public static readonly string NewbiePassword = "Aa9!" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+    public static readonly string ChangedPassword = "Aa9!" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+    public static readonly string JwtSigningKey = "Aa9!" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
 
     private readonly SqliteConnection connection = new("Data Source=:memory:");
     private readonly SemaphoreSlim gate = new(1, 1);

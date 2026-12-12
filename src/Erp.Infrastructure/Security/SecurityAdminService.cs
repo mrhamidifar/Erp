@@ -20,6 +20,11 @@ public sealed class SecurityAdminService(
     PermissionNodeService nodes,
     ISecuritySettings settings) : ISecurityAdminService
 {
+    public async Task<IReadOnlyList<NodeKindDto>> ListKindsAsync(CancellationToken ct = default) =>
+        await db.NodeKinds.AsNoTracking().OrderBy(x => x.Depth).Select(x => new NodeKindDto(x.Id,x.Code,x.Title,x.Depth)).ToListAsync(ct);
+    public async Task<IReadOnlyList<ActionCatalogDto>> ListActionsAsync(CancellationToken ct = default) =>
+        await db.Actions.AsNoTracking().OrderBy(x => x.SortOrder).Select(x => new ActionCatalogDto(x.Id,x.Code,x.Title,x.SortOrder)).ToListAsync(ct);
+
     private const string AdministratorRoleName = "administrator";
 
     public async Task<PagedResult<UserListItem>> ListUsersAsync(string? search, int page, int pageSize, CancellationToken ct = default)

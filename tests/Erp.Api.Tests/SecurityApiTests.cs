@@ -11,6 +11,20 @@ public class SecurityApiTests(ErpApiFactory factory) : IClassFixture<ErpApiFacto
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     [Fact]
+    public async Task Catalogs_are_real_and_permission_protected()
+    {
+        var client = await factory.CreateApiClientAsync();
+        var login = await LoginAsync(client, ErpApiFactory.OperatorUserName, ErpApiFactory.OperatorPassword);
+        Authorize(client, login.AccessToken);
+        var kinds = await client.GetAsync("/api/security/permissions/kinds"); Assert.Equal(HttpStatusCode.OK,kinds.StatusCode);
+        var kindRows = await kinds.Content.ReadFromJsonAsync<List<NodeKindDto>>(); Assert.Equal(5,kindRows!.Count);
+        var actions = await client.GetAsync("/api/security/permissions/actions"); Assert.Equal(HttpStatusCode.OK,actions.StatusCode);
+        var actionRows = await actions.Content.ReadFromJsonAsync<List<ActionCatalogDto>>(); Assert.Equal(12,actionRows!.Count);
+        var viewer = await LoginAsync(client, ErpApiFactory.ViewerUserName, ErpApiFactory.ViewerPassword); Authorize(client,viewer.AccessToken);
+        Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync("/api/security/permissions/actions")).StatusCode);
+    }
+
+    [Fact]
     public async Task Anonymous_request_is_rejected_with_a_json_envelope()
     {
         var client = await factory.CreateApiClientAsync();

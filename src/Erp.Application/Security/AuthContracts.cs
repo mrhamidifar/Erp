@@ -58,6 +58,8 @@ public interface ISecurityAdminService
     Task<RoleListItem> UpdateRoleAsync(Guid id, RoleRequest request, CancellationToken ct = default);
     Task DeleteRoleAsync(Guid id, CancellationToken ct = default);
 
+    Task<IReadOnlyList<NodeKindDto>> ListKindsAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<ActionCatalogDto>> ListActionsAsync(CancellationToken ct = default);
     Task<IReadOnlyList<PermissionNodeDto>> ListNodesAsync(CancellationToken ct = default);
     Task<PermissionNodeDto> CreateNodeAsync(CreateNodeRequest request, CancellationToken ct = default);
     Task<PermissionNodeDto> UpdateNodeAsync(Guid id, UpdateNodeRequest request, CancellationToken ct = default);

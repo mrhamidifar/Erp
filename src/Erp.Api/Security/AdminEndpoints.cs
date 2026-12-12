@@ -86,6 +86,8 @@ public static class AdminEndpoints
             Results.Ok(await service.SetRolePermissionsAsync(id, request, ct)))
             .RequireAuthorization(SecurityPermissionKeys.RolePermissionsEdit);
 
+        security.MapGet("/permissions/kinds", async (ISecurityAdminService service, CancellationToken ct) => Results.Ok(await service.ListKindsAsync(ct))).RequireAuthorization(SecurityPermissionKeys.NodesView);
+        security.MapGet("/permissions/actions", async (ISecurityAdminService service, CancellationToken ct) => Results.Ok(await service.ListActionsAsync(ct))).RequireAuthorization(SecurityPermissionKeys.NodesView);
         var nodes = security.MapGroup("/permissions/nodes");
         nodes.MapGet("", async (ISecurityAdminService service, CancellationToken ct) =>
             Results.Ok(await service.ListNodesAsync(ct)))

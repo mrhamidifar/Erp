@@ -25,6 +25,9 @@ public sealed record RoleListItem(Guid Id, string Name, string? Description, int
 
 public sealed record RoleRequest(string Name, string? Description);
 
+public sealed record NodeKindDto(int Id, string Code, string Title, int Depth);
+public sealed record ActionCatalogDto(int Id, string Code, string Title, int SortOrder);
+
 public sealed record PermissionNodeDto(
     Guid Id,
     Guid? ParentId,
