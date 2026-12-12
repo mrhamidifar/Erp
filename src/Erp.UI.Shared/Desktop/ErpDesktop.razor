@@ -1,4 +1,5 @@
 @implements IAsyncDisposable
+@using Erp.UI.Shared.Security
 @inject DesktopState State
 @inject IWindowRegistry Registry
 @inject IJSRuntime JS
@@ -13,21 +14,38 @@
             <ErpWindow @key="window.Id" Window="window" />
         }
     </main>
-    <ErpTaskbar Dark="dark" OnLauncher="() => launcher = !launcher" OnPalette="() => palette = !palette" OnTheme="() => dark = !dark" />
-    <ErpLauncher Visible="launcher" OnOpen="OpenNew" />
-    <ErpCommandPalette Visible="palette" OnOpen="OpenOrFocus" OnDismiss="() => palette = false" />
+    <ErpTaskbar DisplayName="@DisplayName" Dark="dark" OnLauncher="() => launcher = !launcher" OnPalette="() => palette = !palette" OnTheme="() => dark = !dark" />
+    <ErpLauncher @key="registryVersion" Visible="launcher" OnOpen="OpenNew" />
+    <ErpCommandPalette @key="(registryVersion, true)" Visible="palette" OnOpen="OpenOrFocus" OnDismiss="() => palette = false" />
     @if (error is not null) { <div role="alert" class="desktop-error" @onclick="() => error = null">@PersianDigits.Format(error)</div> }
 </div>
 </MudRTLProvider>
 @code {
     [Parameter] public string? Code { get; set; }
+    [Parameter] public EventCallback OnActivity { get; set; }
+    [JSInvokable] public Task Activity() => OnActivity.InvokeAsync();
+    [Parameter] public int IdleTimeoutMinutes { get; set; }
+    [Parameter] public string? DisplayName { get; set; }
     private bool dark, launcher, palette;
     private string? lastCode, error;
     private ElementReference root;
     private IJSObjectReference? module;
     private DotNetObjectReference<ErpDesktop>? reference;
     private readonly MudTheme theme = new() { PaletteLight = new PaletteLight { Primary = "#1b3281", Secondary = "#00b0b1", Background = "#f0f5f8" }, PaletteDark = new PaletteDark { Primary = "#55d6d6", Secondary = "#00b0b1", Background = "#111a2b" }, Typography = new Typography { Default = new DefaultTypography { FontFamily = ["Vazirmatn", "Tahoma", "sans-serif"] } } };
-    protected override void OnInitialized() => State.Changed += Update;
+    private int registryVersion;
+    protected override void OnInitialized()
+    {
+        State.Changed += Update;
+        if (Registry is IPermissionRefreshNotifier notifier) notifier.Changed += PermissionsChanged;
+    }
+    private void PermissionsChanged() => _ = InvokeAsync(async () =>
+    {
+        var allowed = await Registry.GetWindowsAsync(lifetime.Token);
+        foreach (var window in State.Windows.ToArray())
+            if (!allowed.Any(d => d.Code == window.Descriptor.Code)) State.Close(window.Id);
+        registryVersion++;
+        StateHasChanged();
+    });
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? discovery;
     protected override async Task OnParametersSetAsync()
@@ -68,7 +86,7 @@
         if (!first) return;
         module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Erp.UI.Shared/js/erp-desktop.js");
         reference = DotNetObjectReference.Create(this);
-        await module.InvokeVoidAsync("init", root, reference, new { shell = true });
+        await module.InvokeVoidAsync("init", root, reference, new { shell = true, idleTimeoutMinutes = IdleTimeoutMinutes });
     }
     [JSInvokable] public void Viewport(double width, double height) => State.SetViewport(width, height);
     [JSInvokable] public void Shortcut(string key)
@@ -84,6 +102,7 @@
         discovery?.Dispose();
         lifetime.Dispose();
         State.Changed -= Update;
+        if (Registry is IPermissionRefreshNotifier notifier) notifier.Changed -= PermissionsChanged;
         if (module is not null) { try { await module.InvokeVoidAsync("dispose", root); await module.DisposeAsync(); } catch (JSDisconnectedException) { } }
         reference?.Dispose();
     }

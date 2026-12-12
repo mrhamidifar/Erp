@@ -1,0 +1,74 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@using Erp.App.Web.Security
+@using Erp.UI.Shared.Desktop.State
+<PageTitle>ورود | ERP</PageTitle>
+
+<div class="account-page" dir="rtl">
+    <section class="account-card" aria-labelledby="login-title">
+        <img class="account-brand" src="_content/Erp.UI.Shared/img/niam-plastic.svg" alt="نیام پلاستیک" />
+        <h1 id="login-title">ورود به سامانه</h1>
+        <p class="account-hint">برای ادامه، نام کاربری و رمز عبور خود را وارد کنید.</p>
+
+        @if (!string.IsNullOrEmpty(Notice))
+        {
+            <div class="account-notice" role="status">@Notice</div>
+        }
+        @if (!string.IsNullOrEmpty(ErrorMessage))
+        {
+            <div class="account-error" role="alert">@ErrorMessage</div>
+        }
+
+        <form method="post" action="/account/login" class="account-form">
+            <AntiforgeryToken />
+            <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+            <label for="userName">نام کاربری</label>
+            <input id="userName" name="userName" autocomplete="username" autofocus required />
+            <label for="password">رمز عبور</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required />
+            <button type="submit" class="account-submit">ورود</button>
+        </form>
+        <p class="account-foot">دسترسی‌ها بر پایهٔ نقش تعیین می‌شود.</p>
+    </section>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "error")] public string? Error { get; set; }
+    [SupplyParameterFromQuery(Name = "until")] public string? Until { get; set; }
+    [SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery(Name = "changed")] public string? Changed { get; set; }
+    [SupplyParameterFromQuery(Name = "loggedOut")] public string? LoggedOut { get; set; }
+    [SupplyParameterFromQuery(Name = "expired")] public string? Expired { get; set; }
+
+    private string? Notice => Changed is not null
+        ? "رمز عبور تغییر کرد؛ با رمز جدید وارد شوید."
+        : LoggedOut is not null
+            ? "از حساب کاربری خارج شدید."
+            : Expired is not null
+                ? "نشست شما منقضی شده است؛ دوباره وارد شوید."
+                : null;
+
+    private string? ErrorMessage => Error switch
+    {
+        "invalid" => "نام کاربری یا رمز عبور نادرست است.",
+        "required" => "نام کاربری و رمز عبور را وارد کنید.",
+        "locked" => LockedMessage,
+        "forbidden" => "دسترسی به این بخش برای شما مجاز نیست.",
+        "server" => "خطایی رخ داد؛ لطفاً دوباره تلاش کنید.",
+        _ => null
+    };
+
+    private string LockedMessage
+    {
+        get
+        {
+            if (DateTimeOffset.TryParse(Until, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.RoundtripKind, out var until))
+            {
+                return $"حساب کاربری تا ساعت {PersianDigits.Format(until.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture))} قفل است.";
+            }
+
+            return "حساب کاربری موقتاً قفل است.";
+        }
+    }
+}

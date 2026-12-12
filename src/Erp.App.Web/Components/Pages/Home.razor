@@ -1,5 +1,83 @@
 ﻿@page "/"
 @page "/w/{Code}"
+@using Microsoft.AspNetCore.Authorization
+@using Erp.App.Web.Security
+@attribute [Authorize]
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@inject IBffSessionStore Sessions
+@inject BffSessionContext SessionContext
+@inject BffCurrentUser CurrentUser
+@inject NavigationManager Navigation
 <PageTitle>میز کار | ERP</PageTitle>
-<Erp.UI.Shared.Desktop.ErpDesktop Code="@Code" />
-@code { [Parameter] public string? Code { get; set; } }
+
+@if (loading)
+{
+    <div class="shell-loading" dir="rtl">در حال بارگذاری میز کار…</div>
+}
+else if (CurrentUser.IsAuthenticated && !CurrentUser.MustChangePassword)
+{
+    <Erp.UI.Shared.Desktop.ErpDesktop OnActivity="Activity" Code="@Code" DisplayName="@CurrentUser.DisplayName" IdleTimeoutMinutes="@CurrentUser.IdleTimeoutMinutes" />
+}
+
+@code {
+    [Parameter] public string? Code { get; set; }
+    private bool loading = true;
+    private readonly CancellationTokenSource lifetime = new();
+    private Task? polling;
+    private async Task Activity()
+    {
+        try { await Sessions.TouchAsync(SessionContext.SessionId ?? throw new BffSessionExpiredException()); }
+        catch (BffSessionExpiredException) { Navigation.NavigateTo("/login?expired=1", true); }
+    }
+    private async Task PollAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(lifetime.Token))
+            {
+                await InvokeAsync(async () =>
+                {
+                    await CurrentUser.RefreshAsync(lifetime.Token);
+                    if (CurrentUser.MustChangePassword) Navigation.NavigateTo("/change-password", true);
+                });
+            }
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (BffSessionExpiredException) { await InvokeAsync(() => Navigation.NavigateTo("/login?expired=1", true)); }
+    }
+    protected override void OnAfterRender(bool firstRender) { if (firstRender) polling = PollAsync(); }
+    public async ValueTask DisposeAsync()
+    {
+        await lifetime.CancelAsync();
+        if (polling is not null) await polling;
+        lifetime.Dispose();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await CurrentUser.LoadAsync();
+            if (CurrentUser.MustChangePassword)
+            {
+                Navigation.NavigateTo("/change-password", forceLoad: true);
+                return;
+            }
+
+            if (!CurrentUser.IsAuthenticated)
+            {
+                Navigation.NavigateTo("/login", forceLoad: true);
+                return;
+            }
+        }
+        catch (BffSessionExpiredException)
+        {
+            Navigation.NavigateTo("/login?expired=1", forceLoad: true);
+            return;
+        }
+
+        loading = false;
+    }
+}
