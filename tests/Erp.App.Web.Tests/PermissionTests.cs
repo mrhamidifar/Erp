@@ -21,7 +21,8 @@ public sealed class PermissionTests
             new Dictionary<string, string?> { ["Security:Enabled"] = "false" }).Build();
         var registry = new PermissionWindowRegistry(new InMemoryWindowRegistry(), new User(), config);
         var windows = await registry.GetWindowsAsync(default);
-        Assert.Equal(new[] { "about", "sample-form" }, windows.Select(w => w.Code));
+        Assert.Equal(new[] { "about", "sample-form", "sales-order" }, windows.Select(w => w.Code));
+        Assert.DoesNotContain(windows, w => w.Code.StartsWith("security-", StringComparison.Ordinal));
     }
 
     private sealed class Registry : IWindowRegistry

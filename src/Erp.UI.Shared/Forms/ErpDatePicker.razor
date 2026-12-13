@@ -1,0 +1,7 @@
+<MudDatePicker Label="@Label" Date="Value" DateChanged="ValueChanged" Culture="@(System.Globalization.CultureInfo.GetCultureInfo("fa-IR"))" DateFormat="yyyy/MM/dd" />
+
+@code {
+    [Parameter] public string Label { get; set; } = "تاریخ";
+    [Parameter] public DateTime? Value { get; set; }
+    [Parameter] public EventCallback<DateTime?> ValueChanged { get; set; }
+}

@@ -32,6 +32,7 @@ builder.Services.AddSingleton<BffTokenProvider>();
 builder.Services.AddTransient<BffTokenHandler>();
 builder.Services.AddScoped<BffApiClient>();
 builder.Services.AddScoped<Erp.Contracts.Security.ISecurityApi, BffSecurityApi>();
+builder.Services.AddScoped<Erp.Contracts.Sales.ISalesApi, Erp.App.Web.Sales.BffSalesApi>();
 builder.Services.AddScoped<BffAccountService>();
 builder.Services.AddScoped<BffCurrentUser>();
 builder.Services.AddScoped<ICurrentUser>(provider => provider.GetRequiredService<BffCurrentUser>());

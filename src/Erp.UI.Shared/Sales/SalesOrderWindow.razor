@@ -1,0 +1,93 @@
+@using Erp.Contracts.Sales
+@using Erp.UI.Shared.Forms
+@inject ISalesApi Api
+
+<div dir="rtl" class="pa-4" data-testid="sales-order-window">
+    <MudText Typo="Typo.h6">سفارش فروش مشتری</MudText>
+    @if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
+    @if (saved is not null) { <MudAlert Severity="Severity.Success">سفارش @saved.OrderNumber با شناسه @saved.Id ثبت شد.</MudAlert> }
+    <MudButton OnClick="LoadAsync" Disabled="busy">بارگذاری مجدد اطلاعات</MudButton>
+    <MudAutocomplete T="SalesLookup" Label="جستجوی مشتری" Value="customer" ValueChanged="@(value => customer = value)" SearchFunc="SearchCustomers" ToStringFunc="@(x => x?.Title ?? "")" Clearable="true" />
+    <MudSelect T="long" Label="گروه کالا" Value="groupId" ValueChanged="GroupChanged">
+        @foreach (var group in groups) { <MudSelectItem T="long" Value="group.Id">@group.Title</MudSelectItem> }
+    </MudSelect>
+    <MudSelect T="long" Label="کالا" @bind-Value="productId">
+        @foreach (var product in products) { <MudSelectItem T="long" Value="product.Id">@product.Title</MudSelectItem> }
+    </MudSelect>
+    <MudNumericField T="decimal" Label="مقدار" @bind-Value="quantity" Min="0.0001m" />
+    <MudSelect T="int" Label="واحد" @bind-Value="unitId">
+        @foreach (var unit in config.Units) { <MudSelectItem T="int" Value="@((int)unit.Id)">@unit.Title</MudSelectItem> }
+    </MudSelect>
+    <MudTextField T="string" Label="یادداشت قلم" @bind-Value="itemNotes" MaxLength="1000" />
+    <MudButton OnClick="AddItem" Disabled="@(busy || productId <= 0 || unitId <= 0 || quantity <= 0)">افزودن قلم</MudButton>
+    @foreach (var item in items.ToArray())
+    {
+        <MudPaper Class="pa-2 my-2"><span>@item.Title — @item.Request.Quantity</span><MudButton OnClick="@(() => items.Remove(item))">حذف</MudButton></MudPaper>
+    }
+    <MudTextField T="string" Label="شماره سفارش" @bind-Value="number" Required="true" MaxLength="50" />
+    <ErpDatePicker Label="تاریخ سفارش" @bind-Value="date" />
+    <MudSelect T="int" Label="نوع فروش" @bind-Value="salesTypeId">
+        @foreach (var type in config.SalesTypes) { <MudSelectItem T="int" Value="@((int)type.Id)">@type.Title</MudSelectItem> }
+    </MudSelect>
+    <MudTextField T="string" Label="توضیحات سفارش" @bind-Value="notes" Lines="2" MaxLength="2000" />
+    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Register" Disabled="@(busy || !loaded || customer is null || items.Count == 0 || string.IsNullOrWhiteSpace(number) || date is null || salesTypeId <= 0)">ثبت سفارش</MudButton>
+</div>
+
+@code {
+    private SalesConfiguration config = new([], [], []);
+    private IReadOnlyList<SalesLookup> customers = [], groups = [], products = [];
+    private SalesLookup? customer;
+    private long groupId, productId;
+    private int unitId, salesTypeId;
+    private decimal quantity = 1;
+    private string number = "";
+    private string? notes, itemNotes, error;
+    private DateTime? date = DateTime.Today;
+    private bool busy, loaded;
+    private SalesOrderResponse? saved;
+    private readonly List<(SalesOrderItemRequest Request, string Title)> items = [];
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync()
+    {
+        busy = true; loaded = false; error = null;
+        try
+        {
+            config = await Api.GetAsync<SalesConfiguration>("/api/sales/configuration");
+            customers = await Api.GetAsync<List<SalesLookup>>("/api/sales/customers?state=2");
+            groups = await Api.GetAsync<List<SalesLookup>>("/api/sales/product-groups?groupingId=576");
+            loaded = true;
+        }
+        catch (Exception e) { error = e.Message; }
+        finally { busy = false; }
+    }
+    private Task<IEnumerable<SalesLookup>> SearchCustomers(string search, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(customers.Where(x => string.IsNullOrEmpty(search) || x.Title.Contains(search, StringComparison.CurrentCultureIgnoreCase)));
+    }
+    private async Task GroupChanged(long value)
+    {
+        groupId = value; productId = 0; products = []; error = null;
+        try { products = await Api.GetAsync<List<SalesLookup>>($"/api/sales/product-groups/{value}/products?groupingId=576"); }
+        catch (Exception e) { error = e.Message; }
+    }
+    private void AddItem()
+    {
+        var product = products.SingleOrDefault(x => x.Id == productId);
+        if (product is null || quantity <= 0 || unitId <= 0) return;
+        items.Add((new(productId, quantity, unitId, itemNotes), product.Title)); itemNotes = null;
+    }
+    private async Task Register()
+    {
+        if (customer is null || date is null) return;
+        busy = true; error = null; saved = null;
+        try
+        {
+            var created = await Api.CreateAsync(new(number, customer.Id, DateOnly.FromDateTime(date.Value), salesTypeId, notes, items.Select(x => x.Request).ToList()));
+            saved = await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{created.Id}");
+            items.Clear(); number = "";
+        }
+        catch (Exception e) { error = e.Message; }
+        finally { busy = false; }
+    }
+}
