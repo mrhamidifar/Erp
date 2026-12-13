@@ -5,6 +5,7 @@
 @attribute [Authorize]
 @rendermode InteractiveServer
 @implements IAsyncDisposable
+@inject IConfiguration Configuration
 @inject IBffSessionStore Sessions
 @inject BffSessionContext SessionContext
 @inject BffCurrentUser CurrentUser
@@ -27,6 +28,7 @@ else if (CurrentUser.IsAuthenticated && !CurrentUser.MustChangePassword)
     private Task? polling;
     private async Task Activity()
     {
+        if (!Configuration.GetValue("Security:Enabled", true)) return;
         try { await Sessions.TouchAsync(SessionContext.SessionId ?? throw new BffSessionExpiredException()); }
         catch (BffSessionExpiredException) { Navigation.NavigateTo("/login?expired=1", true); }
     }

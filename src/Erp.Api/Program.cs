@@ -63,13 +63,14 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseAuthentication();
+app.UseMiddleware<DevelopmentIdentityMiddleware>();
 app.UseMiddleware<MustChangePasswordMiddleware>();
 app.UseAuthorization();
 
 app.MapAuthEndpoints();
 app.MapAdminEndpoints();
 
-if (app.Configuration.GetValue("Security:BootstrapOnStartup", true))
+if (app.Configuration.GetValue("Security:Enabled", true) && app.Configuration.GetValue("Security:BootstrapOnStartup", true))
 {
     using var scope = app.Services.CreateScope();
     var bootstrapper = scope.ServiceProvider.GetRequiredService<SecurityBootstrapper>();

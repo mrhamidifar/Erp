@@ -59,6 +59,7 @@ public static class SecurityServiceCollectionExtensions
         services.AddScoped<JwtTokenService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IMeService, MeService>();
+        services.AddScoped<IDevelopmentAdminResolver, DevelopmentAdminResolver>();
         services.AddScoped<ISessionService, SessionService>();
         services.AddScoped<ISecurityAdminService, SecurityAdminService>();
         services.AddScoped<SecurityBootstrapper>();

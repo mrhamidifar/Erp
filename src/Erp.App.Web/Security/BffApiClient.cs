@@ -19,7 +19,8 @@ public sealed record ApiResult<T>(bool Success, int StatusCode, T? Value, string
 public sealed class BffApiClient(
     IHttpClientFactory httpClientFactory,
     IBffSessionStore store,
-    BffSessionContext context)
+    BffSessionContext context,
+    IConfiguration? configuration = null)
 {
     private HttpClient Client => httpClientFactory.CreateClient(BffHttpClients.Api);
 
@@ -107,6 +108,9 @@ public sealed class BffApiClient(
 
     private async Task<HttpResponseMessage> SendCoreAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        if (configuration?.GetValue("Security:Enabled", true) == false)
+            return await httpClientFactory.CreateClient(BffHttpClients.Direct).SendAsync(request, cancellationToken);
+
         request.Options.Set(BffTokenHandler.SessionKey, SessionId);
         return await Client.SendAsync(request, cancellationToken);
     }

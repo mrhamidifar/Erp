@@ -16,7 +16,7 @@ builder.Services.AddRazorComponents()
 builder.Services.AddMudServices();
 builder.Services.AddScoped<DesktopState>();
 builder.Services.AddScoped<InMemoryWindowRegistry>();
-builder.Services.AddScoped<IWindowRegistry>(provider => new PermissionWindowRegistry(provider.GetRequiredService<InMemoryWindowRegistry>(), provider.GetRequiredService<ICurrentUser>()));
+builder.Services.AddScoped<IWindowRegistry>(provider => new PermissionWindowRegistry(provider.GetRequiredService<InMemoryWindowRegistry>(), provider.GetRequiredService<ICurrentUser>(), provider.GetRequiredService<IConfiguration>()));
 
 // ---------------------------------------------------------------------------
 // BFF: the browser gets a Data-Protection-protected session cookie; tokens stay here.
@@ -71,7 +71,11 @@ builder.Services
             }
         };
     });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    if (!builder.Configuration.GetValue("Security:Enabled", true))
+        options.DefaultPolicy = new AuthorizationPolicyBuilder().RequireAssertion(_ => true).Build();
+});
 
 var app = builder.Build();
 

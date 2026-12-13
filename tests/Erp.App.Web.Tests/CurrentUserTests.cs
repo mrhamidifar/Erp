@@ -4,6 +4,7 @@ using System.Security.Claims;
 using Erp.App.Web.Security;
 using Erp.Contracts.Security;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.Extensions.Configuration;
 
 namespace Erp.App.Web.Tests;
 
@@ -21,6 +22,21 @@ public sealed class CurrentUserTests
         Assert.True(current.MustChangePassword); Assert.Equal(2, current.IdleTimeoutMinutes);
         transport.Missing = true; await Assert.ThrowsAsync<BffSessionExpiredException>(() => current.RefreshAsync());
     }
+    [Fact]
+    public async Task BypassLoadsActualProfileWithoutSessionAndDisablesIdleRedirects()
+    {
+        var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Security:Enabled"] = "false" }).Build();
+        var context = new BffSessionContext();
+        var current = new BffCurrentUser(new AuthState(), new BffApiClient(new Factory { Forced = true }, TokenTests.Store(), context, config), context, config);
+        await current.LoadAsync();
+        Assert.Equal(1, current.UserId);
+        Assert.Null(context.SessionId);
+        Assert.False(current.MustChangePassword);
+        Assert.Equal(0, current.IdleTimeoutMinutes);
+        Assert.True(current.HasPermission("ungranted.module"));
+    }
+
     private sealed class AuthState : AuthenticationStateProvider
     {
         public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(new ClaimsPrincipal()));

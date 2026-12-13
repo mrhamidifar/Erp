@@ -47,6 +47,8 @@ public sealed class ErpApiFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("Security__ApplyMigrationsOnStartup", "false");
     }
 
+    public bool? SecurityEnabled { get; set; } = true;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -58,6 +60,7 @@ public sealed class ErpApiFactory : WebApplicationFactory<Program>
                 ["Security:Jwt:Issuer"] = "Erp.Tests",
                 ["Security:Jwt:Audience"] = "Erp.Tests",
                 ["Security:Jwt:SigningKey"] = JwtSigningKey,
+                ["Security:Enabled"] = SecurityEnabled?.ToString(),
                 ["Security:BootstrapOnStartup"] = "false",
                 ["Security:ApplyMigrationsOnStartup"] = "false"
             }));
