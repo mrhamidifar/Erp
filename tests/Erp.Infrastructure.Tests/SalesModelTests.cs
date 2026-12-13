@@ -1,0 +1,19 @@
+using Erp.Domain.Sales;
+using Erp.Infrastructure.Sales;
+using Microsoft.EntityFrameworkCore;
+
+namespace Erp.Infrastructure.Tests;
+
+public sealed class SalesModelTests
+{
+    [Fact]
+    public void Model_has_independent_sales_schema_and_unique_identifiers()
+    {
+        using var db = new SalesDbContext(new DbContextOptionsBuilder<SalesDbContext>().UseSqlServer("Server=localhost;Database=model;Integrated Security=true").Options);
+        var order = db.Model.FindEntityType(typeof(SalesOrder))!;
+        Assert.Equal("sales", order.GetSchema());
+        Assert.Contains(order.GetIndexes(), x => x.IsUnique && x.Properties.Single().Name == "OrderNumber");
+        Assert.Contains(order.GetIndexes(), x => x.IsUnique && x.Properties.Single().Name == "RahkaranProformaId" && x.GetFilter() == "[RahkaranProformaId] IS NOT NULL");
+        Assert.Equal(3, order.GetForeignKeys().Count(x => x.PrincipalEntityType.GetTableName() == "User"));
+    }
+}
