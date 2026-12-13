@@ -15,5 +15,10 @@ public sealed class SalesModelTests
         Assert.Contains(order.GetIndexes(), x => x.IsUnique && x.Properties.Single().Name == "OrderNumber");
         Assert.Contains(order.GetIndexes(), x => x.IsUnique && x.Properties.Single().Name == "RahkaranProformaId" && x.GetFilter() == "[RahkaranProformaId] IS NOT NULL");
         Assert.Equal(3, order.GetForeignKeys().Count(x => x.PrincipalEntityType.GetTableName() == "User"));
+        var item = db.Model.FindEntityType(typeof(SalesOrderItem))!;
+        Assert.Contains(item.GetIndexes(), x => x.IsUnique && x.Properties.Single().Name == "ItemNumber");
+        var counter = db.Model.FindEntityType(typeof(SalesOrderYearCounter))!;
+        Assert.Contains(counter.GetIndexes(), x => x.IsUnique && x.Properties.Single().Name == "PersianYear");
+        Assert.Equal(3, counter.GetForeignKeys().Count());
     }
 }

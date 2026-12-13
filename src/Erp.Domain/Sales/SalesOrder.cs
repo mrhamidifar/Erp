@@ -6,6 +6,7 @@ public sealed class SalesOrder : AuditedEntity
 {
     public int Id { get; set; }
     public string OrderNumber { get; set; } = "";
+    public long? HeaderProductGroupId { get; set; }
     public long? RahkaranProformaId { get; set; }
     public long CustomerId { get; set; }
     public string CustomerNumber { get; set; } = "";
@@ -21,6 +22,7 @@ public sealed class SalesOrderItem : AuditedEntity
 {
     public int Id { get; set; }
     public int SalesOrderId { get; set; }
+    public string? ItemNumber { get; set; }
     public long ProductId { get; set; }
     public string ProductNumber { get; set; } = "";
     public string ProductName { get; set; } = "";

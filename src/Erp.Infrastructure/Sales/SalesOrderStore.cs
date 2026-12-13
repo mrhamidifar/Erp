@@ -7,8 +7,38 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Infrastructure.Sales;
 
-public sealed class SalesOrderStore(SalesDbContext db, IConfiguration configuration) : ISalesOrderStore
+public sealed class SalesOrderStore(SalesDbContext db, IConfiguration configuration, TimeProvider? clock = null) : ISalesOrderStore
 {
+    public async Task<SalesOrderPage> ListAsync(SalesOrderListRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Page < 1 || request.PageSize is < 1 or > 100 || request.Page > 1000000
+            || request.DateFrom > request.DateTo || request.OrderNumber?.Length > 50)
+            throw new SalesValidationException("Invalid sales paging/filter parameters.");
+        var query = db.Orders.AsNoTracking();
+        if (request.CustomerId is { } customer) query = query.Where(x => x.CustomerId == customer);
+        if (request.HeaderProductGroupId is { } group) query = query.Where(x => x.HeaderProductGroupId == group);
+        if (!string.IsNullOrWhiteSpace(request.OrderNumber)) query = query.Where(x => x.OrderNumber.Contains(request.OrderNumber.Trim()));
+        if (request.DateFrom is { } from) query = query.Where(x => x.OrderDate >= from);
+        if (request.DateTo is { } to) query = query.Where(x => x.OrderDate <= to);
+        var count = await query.CountAsync(cancellationToken);
+        var sorted = (request.SortBy, request.Descending) switch
+        {
+            ("id", false) => query.OrderBy(x => x.Id),
+            ("id", true) => query.OrderByDescending(x => x.Id),
+            ("orderNumber", false) => query.OrderBy(x => x.OrderNumber),
+            ("orderNumber", true) => query.OrderByDescending(x => x.OrderNumber),
+            ("orderDate", false) => query.OrderBy(x => x.OrderDate),
+            ("orderDate", true) => query.OrderByDescending(x => x.OrderDate),
+            ("customerName", false) => query.OrderBy(x => x.CustomerName),
+            ("customerName", true) => query.OrderByDescending(x => x.CustomerName),
+            _ => throw new SalesValidationException("Unsupported sales sort field.")
+        };
+        var items = await sorted.ThenBy(x => x.Id).Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)
+            .Select(x => new SalesOrderListRow(x.Id, x.OrderNumber, x.CustomerId, x.CustomerName, x.HeaderProductGroupId,
+                x.OrderDate, x.OrderStatusId, x.Items.Sum(i => i.Quantity))).ToListAsync(cancellationToken);
+        return new(items, count, request.Page, request.PageSize);
+    }
+
     public async Task<SalesConfiguration> GetConfigurationAsync(CancellationToken cancellationToken) => new(
         await db.SalesTypes.Select(x => new SalesLookup(x.Id, x.Title)).ToListAsync(cancellationToken),
         await db.Units.Select(x => new SalesLookup(x.Id, x.Title)).ToListAsync(cancellationToken),
@@ -19,8 +49,48 @@ public sealed class SalesOrderStore(SalesDbContext db, IConfiguration configurat
         // Bypass actor is approved, but its security.User row must already exist. Never seed security here.
         if (!configuration.GetValue("Security:Enabled", true) && !await db.Set<SalesAuditUser>().AnyAsync(x => x.Id == 1, cancellationToken))
             throw new SalesUnavailableException("Development audit actor security.User Id=1 does not exist. Architect must provision/approve audit actor.");
+        if (order.Items.Count is < 1 or > 99 || order.HeaderProductGroupId is null or <= 0)
+            throw new SalesValidationException("A header product group and 1–99 items are required.");
+        var zoneId = configuration["Sales:NumberingTimeZoneId"];
+        if (string.IsNullOrWhiteSpace(zoneId))
+            throw new SalesUnavailableException("Sales:NumberingTimeZoneId requires an approved explicit time zone (for example UTC or Asia/Tehran).");
+        TimeZoneInfo zone;
+        try { zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId); }
+        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
+        { throw new SalesUnavailableException("Sales:NumberingTimeZoneId is invalid."); }
+        var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime((clock ?? TimeProvider.System).GetUtcNow(), zone).DateTime);
+        var year = SalesOrderNumber.Year(date);
+        if (!db.Database.IsSqlServer()) throw new SalesUnavailableException("Atomic sales numbering requires SQL Server.");
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // Transaction-owned application lock serializes even the first allocation for a year.
+        // No process-local lock, unguarded MAX+1, or separately committed counter allocation.
+        var resource = $"sales:order-number:{year}";
+        try
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                DECLARE @result int;
+                EXEC @result = sys.sp_getapplock @Resource={resource}, @LockMode='Exclusive',
+                    @LockOwner='Transaction', @LockTimeout=15000;
+                IF @result < 0 THROW 51001, 'Sales numbering lock unavailable.', 1;
+                """, cancellationToken);
+        }
+        catch (Microsoft.Data.SqlClient.SqlException e) when (e.Number is 51001 or 1205)
+        { throw new SalesUnavailableException("Sales numbering is busy; retry the request."); }
+        var counter = await db.YearCounters.IgnoreQueryFilters().SingleOrDefaultAsync(x => x.PersianYear == year, cancellationToken);
+        if (counter is null)
+        {
+            counter = new SalesOrderYearCounter { PersianYear = year };
+            db.YearCounters.Add(counter);
+        }
+        if (counter.LastValue >= 9999) throw new SalesConflictException("Yearly sales order counter exhausted (9999).");
+        order.OrderNumber = SalesOrderNumber.Header(date, ++counter.LastValue);
+        for (var i = 0; i < order.Items.Count; i++) order.Items[i].ItemNumber = SalesOrderNumber.Item(order.OrderNumber, i + 1);
         db.Orders.Add(order);
-        try { await db.SaveChangesAsync(cancellationToken); }
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
         catch (DbUpdateException e) when (e.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
         { throw new SalesConflictException("شماره سفارش یا شناسه پیش‌فاکتور تکراری است."); }
     }

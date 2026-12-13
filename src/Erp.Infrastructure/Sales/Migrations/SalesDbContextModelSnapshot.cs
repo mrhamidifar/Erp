@@ -115,6 +115,9 @@ namespace Erp.Infrastructure.Sales.Migrations
                     b.Property<int?>("DeletedBy")
                         .HasColumnType("int");
 
+                    b.Property<long?>("HeaderProductGroupId")
+                        .HasColumnType("bigint");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2");
 
@@ -184,6 +187,11 @@ namespace Erp.Infrastructure.Sales.Migrations
                     b.Property<int?>("DeletedBy")
                         .HasColumnType("int");
 
+                    b.Property<string>("ItemNumber")
+                        .HasMaxLength(11)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(11)");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2");
 
@@ -223,6 +231,10 @@ namespace Erp.Infrastructure.Sales.Migrations
 
                     b.HasIndex("DeletedBy");
 
+                    b.HasIndex("ItemNumber")
+                        .IsUnique()
+                        .HasFilter("[ItemNumber] IS NOT NULL");
+
                     b.HasIndex("ModifiedBy");
 
                     b.HasIndex("SalesOrderId");
@@ -232,6 +244,55 @@ namespace Erp.Infrastructure.Sales.Migrations
                     b.ToTable("SalesOrderItem", "sales", t =>
                         {
                             t.HasCheckConstraint("CK_SalesOrderItem_Quantity", "[Quantity] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Domain.Sales.SalesOrderYearCounter", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LastValue")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PersianYear")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
+                    b.HasIndex("ModifiedBy");
+
+                    b.HasIndex("PersianYear")
+                        .IsUnique();
+
+                    b.ToTable("SalesOrderYearCounter", "sales", t =>
+                        {
+                            t.HasCheckConstraint("CK_SalesOrderYearCounter_LastValue", "[LastValue] >= 0 AND [LastValue] <= 9999");
                         });
                 });
 
@@ -445,6 +506,24 @@ namespace Erp.Infrastructure.Sales.Migrations
                         .HasForeignKey("UnitId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Erp.Domain.Sales.SalesOrderYearCounter", b =>
+                {
+                    b.HasOne("Erp.Infrastructure.Sales.SalesAuditUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Sales.SalesAuditUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Sales.SalesAuditUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Erp.Domain.Sales.SalesType", b =>

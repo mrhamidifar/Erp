@@ -4,9 +4,9 @@ namespace Erp.Contracts.Sales;
 public sealed record SalesLookup(long Id, string Title, string? Code = null);
 public sealed record SalesConfiguration(IReadOnlyList<SalesLookup> SalesTypes, IReadOnlyList<SalesLookup> Units, IReadOnlyList<SalesLookup> Statuses);
 public sealed record SalesOrderItemRequest(long ProductId, decimal Quantity, int UnitId, string? Notes);
-public sealed record CreateSalesOrderRequest(string OrderNumber, long CustomerId, DateOnly OrderDate, int SalesTypeId, string? Notes, IReadOnlyList<SalesOrderItemRequest> Items);
-public sealed record SalesOrderItemResponse(int Id, long ProductId, decimal Quantity, int UnitId, string? Notes);
-public sealed record SalesOrderResponse(int Id, string OrderNumber, long CustomerId, DateOnly OrderDate, int SalesTypeId, int OrderStatusId, long? RahkaranProformaId, string? Notes, IReadOnlyList<SalesOrderItemResponse> Items);
+public sealed record CreateSalesOrderRequest(string OrderNumber, long CustomerId, DateOnly OrderDate, int SalesTypeId, string? Notes, IReadOnlyList<SalesOrderItemRequest> Items, long HeaderProductGroupId = 0);
+public sealed record SalesOrderItemResponse(int Id, long ProductId, decimal Quantity, int UnitId, string? Notes, string? ItemNumber = null);
+public sealed record SalesOrderResponse(int Id, string OrderNumber, long CustomerId, DateOnly OrderDate, int SalesTypeId, int OrderStatusId, long? RahkaranProformaId, string? Notes, IReadOnlyList<SalesOrderItemResponse> Items, long? HeaderProductGroupId = null);
 public interface ISalesApi
 {
     Task<T> GetAsync<T>(string path, CancellationToken cancellationToken = default);

@@ -10,14 +10,34 @@ public sealed class SalesOrderServiceTests
     {
         var store = new Store();
         var service = new SalesOrderService(store, new Gateway());
-        var created = await service.CreateAsync(new("SO-1", 12, new DateOnly(2026, 12, 13), 1, "header", [new(41, 2, 1, "line")]));
+        var created = await service.CreateAsync(new("SO-1", 12, new DateOnly(2026, 12, 13), 1, "header", [new(41, 2, 1, "line")], 8));
         Assert.Equal(1, created.Id);
+        Assert.Equal(8, created.HeaderProductGroupId);
         var read = await service.GetAsync(created.Id);
-        Assert.Equal("SO-1", read!.OrderNumber);
+        Assert.Equal(8, read!.HeaderProductGroupId);
         Assert.Equal(2, Assert.Single(read.Items).Quantity);
     }
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(999, 1)]
+    [InlineData(8, 100)]
+    public async Task Missing_or_unknown_group_and_too_many_items_are_rejected(long groupId, int count)
+    {
+        var service = new SalesOrderService(new Store(), new Gateway());
+        await Assert.ThrowsAsync<SalesValidationException>(() => service.CreateAsync(new("ignored", 12, new(2026, 12, 13), 1, null,
+            Enumerable.Range(0, count).Select(_ => new SalesOrderItemRequest(41, 1, 1, null)).ToList(), groupId)));
+    }
+
+    [Fact]
+    public async Task Product_outside_selected_group_is_rejected()
+    {
+        var service = new SalesOrderService(new Store(), new Gateway());
+        await Assert.ThrowsAsync<SalesValidationException>(() => service.CreateAsync(new("", 12, new(2026, 12, 13), 1, null, [new(99, 1, 1, null)], 8)));
+    }
+
     private sealed class Store : ISalesOrderStore
     {
+        public Task<SalesOrderPage> ListAsync(SalesOrderListRequest request, CancellationToken ct) => Task.FromResult(new SalesOrderPage([], 0, request.Page, request.PageSize));
         private Erp.Domain.Sales.SalesOrder? order;
         public Task<SalesConfiguration> GetConfigurationAsync(CancellationToken ct) => Task.FromResult(new SalesConfiguration([new(1,"Normal")], [new(1,"Piece")], [new(1,"Registered")]));
         public Task<bool> OrderNumberExistsAsync(string number, CancellationToken ct) => Task.FromResult(false);

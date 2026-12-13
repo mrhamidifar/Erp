@@ -13,6 +13,7 @@ public sealed class SalesAuditUser { public int Id { get; set; } }
 
 public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options, SecurityAuditInterceptor? audit = null) : DbContext(options)
 {
+    public DbSet<SalesOrderYearCounter> YearCounters => Set<SalesOrderYearCounter>();
     public DbSet<SalesOrder> Orders => Set<SalesOrder>();
     public DbSet<SalesOrderItem> Items => Set<SalesOrderItem>();
     public DbSet<SalesType> SalesTypes => Set<SalesType>();
@@ -25,6 +26,11 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options, Sec
     {
         b.HasDefaultSchema("sales");
         b.Entity<SalesAuditUser>().ToTable("User", "security", t => t.ExcludeFromMigrations());
+        b.Entity<SalesOrderYearCounter>(e =>
+        {
+            e.ToTable("SalesOrderYearCounter", t => t.HasCheckConstraint("CK_SalesOrderYearCounter_LastValue", "[LastValue] >= 0 AND [LastValue] <= 9999"));
+            e.HasIndex(x => x.PersianYear).IsUnique();
+        });
         b.Entity<SalesOrder>(e =>
         {
             e.ToTable("SalesOrder");
@@ -41,6 +47,8 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options, Sec
         b.Entity<SalesOrderItem>(e =>
         {
             e.ToTable("SalesOrderItem", t => t.HasCheckConstraint("CK_SalesOrderItem_Quantity", "[Quantity] > 0"));
+            e.Property(x => x.ItemNumber).HasMaxLength(11).IsUnicode(false);
+            e.HasIndex(x => x.ItemNumber).IsUnique().HasFilter("[ItemNumber] IS NOT NULL");
             e.Property(x => x.ProductNumber).HasMaxLength(100);
             e.Property(x => x.ProductName).HasMaxLength(500);
             e.Property(x => x.Quantity).HasPrecision(18, 4);

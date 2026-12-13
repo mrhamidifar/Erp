@@ -1,0 +1,85 @@
+@using Erp.Contracts.Sales
+@using Erp.UI.Shared.Forms
+@using System.Globalization
+@inject ISalesApi Api
+
+<MudRTLProvider RightToLeft="true">
+<div dir="rtl" class="pa-4" data-testid="sales-order-list">
+@if (selectedId is { } id)
+{
+    <MudButton OnClick="Back">بازگشت به لیست سفارشات</MudButton>
+    <SalesOrderWindow @key="id" OrderId="id" />
+}
+else
+{
+    <MudText Typo="Typo.h6">لیست سفارشات</MudText>
+    <MudStack Row="true" Wrap="Wrap.Wrap" Class="my-3">
+        <MudTextField T="string" Label="شماره سفارش" @bind-Value="number" />
+        <MudSelect T="long?" Label="مشتری" @bind-Value="customerId" Clearable="true">
+            @foreach (var value in customers) { <MudSelectItem T="long?" Value="@((long?)value.Id)">@value.Title</MudSelectItem> }
+        </MudSelect>
+        <MudSelect T="long?" Label="گروه کالا" @bind-Value="groupId" Clearable="true">
+            @foreach (var value in groups) { <MudSelectItem T="long?" Value="@((long?)value.Id)">@value.Title</MudSelectItem> }
+        </MudSelect>
+        <ErpDatePicker Label="از تاریخ" @bind-Value="from" />
+        <ErpDatePicker Label="تا تاریخ" @bind-Value="to" />
+        <MudButton OnClick="Filter">جستجو</MudButton>
+    </MudStack>
+    @if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
+    <MudDataGrid T="SalesOrderListRow" @ref="grid" ServerData="Load" RowClick="Open" SortMode="SortMode.Single" RowsPerPage="20">
+        <Columns>
+            <PropertyColumn Property="x => x.OrderNumber" Title="شماره سفارش" SortBy="x => x.OrderNumber">
+                <CellTemplate><bdi>@PersianDigits.Format(context.Item.OrderNumber)</bdi></CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.CustomerName" Title="مشتری" />
+            <PropertyColumn Property="x => x.OrderDate" Title="تاریخ سفارش">
+                <CellTemplate>@PersianDigits.Format(context.Item.OrderDate.ToDateTime(TimeOnly.MinValue).ToString("yyyy/MM/dd", CultureInfo.GetCultureInfo("fa-IR")))</CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="x => x.TotalQuantity" Title="جمع مقدار" Sortable="false">
+                <CellTemplate>@SalesNumber.Format(context.Item.TotalQuantity)</CellTemplate>
+            </PropertyColumn>
+        </Columns>
+        <PagerContent><MudDataGridPager T="SalesOrderListRow" /></PagerContent>
+    </MudDataGrid>
+}
+</div>
+</MudRTLProvider>
+
+@code {
+    private MudDataGrid<SalesOrderListRow>? grid;
+    private IReadOnlyList<SalesLookup> customers = [], groups = [];
+    private long? customerId, groupId;
+    private string? number, error;
+    private DateTime? from, to;
+    private int? selectedId;
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            customers = await Api.GetAsync<List<SalesLookup>>("/api/sales/customers?state=2");
+            groups = await Api.GetAsync<List<SalesLookup>>("/api/sales/product-groups?groupingId=576");
+        }
+        catch (Exception e) { error = e.Message; }
+    }
+    private async Task<GridData<SalesOrderListRow>> Load(GridState<SalesOrderListRow> state, CancellationToken ct)
+    {
+        try
+        {
+            error = null;
+            var sort = state.SortDefinitions.FirstOrDefault();
+            var key = sort?.SortBy switch { nameof(SalesOrderListRow.OrderNumber) => "orderNumber", nameof(SalesOrderListRow.OrderDate) => "orderDate", nameof(SalesOrderListRow.CustomerName) => "customerName", _ => "id" };
+            var path = $"/api/sales/orders?page={state.Page + 1}&pageSize={state.PageSize}&sortBy={key}&descending={(sort?.Descending ?? true).ToString().ToLowerInvariant()}";
+            if (customerId is { } c) path += $"&customerId={c}";
+            if (groupId is { } g) path += $"&headerProductGroupId={g}";
+            if (!string.IsNullOrWhiteSpace(number)) path += "&orderNumber=" + Uri.EscapeDataString(SalesNumber.Normalize(number));
+            if (from is { } f) path += "&dateFrom=" + f.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (to is { } t) path += "&dateTo=" + t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var result = await Api.GetAsync<SalesOrderPage>(path, ct);
+            return new() { Items = result.Items, TotalItems = result.TotalCount };
+        }
+        catch (Exception e) { error = e.Message; return new() { Items = [], TotalItems = 0 }; }
+    }
+    private async Task Filter() { if (grid is not null) { grid.NavigateTo(Page.First); await grid.ReloadServerData(); } }
+    private void Open(DataGridRowClickEventArgs<SalesOrderListRow> args) => selectedId = args.Item.Id;
+    private void Back() => selectedId = null;
+}

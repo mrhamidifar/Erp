@@ -179,7 +179,7 @@ public sealed class SalesOrderInteractionTests
         var customer = cut.FindComponents<MudAutocomplete<SalesLookup>>()[0];
         await cut.InvokeAsync(() => customer.Instance.ValueChanged.InvokeAsync(new SalesLookup(20001, "مشتری آزمایشی")));
         var number = cut.FindComponents<MudTextField<string>>().Single(x => x.Instance.Label == "شماره سفارش");
-        number.Find("input").Input("۱۲۳۴");
+        Assert.True(number.Instance.ReadOnly);
         var salesType = cut.FindComponents<MudSelect<int?>>().Single(x => x.Instance.Label == "نوع فروش");
         await cut.InvokeAsync(() => salesType.Instance.ValueChanged.InvokeAsync((int?)1));
         cut.Find("[data-add-row]").Click();
@@ -195,12 +195,13 @@ public sealed class SalesOrderInteractionTests
         Assert.False(cut.Find("[data-register]").HasAttribute("disabled"));
         cut.Find("[data-register]").Click();
         cut.WaitForAssertion(() => Assert.NotNull(api.Created));
-        Assert.Equal("1234", api.Created!.OrderNumber);
+        Assert.Equal(997, api.Created!.HeaderProductGroupId);
+        Assert.Equal("", api.Created.OrderNumber);
         Assert.Equal(new decimal[] { 12.5m, 3m }, api.Created.Items.Select(x => x.Quantity));
         Assert.Equal(new long[] { 410001, 410002 }, api.Created.Items.Select(x => x.ProductId));
         Assert.Contains("/api/sales/orders/67891", api.Paths);
         Assert.DoesNotContain("67891", cut.Find("[data-testid='sales-order-window']").TextContent);
-        Assert.Contains("۱۲۳۴", cut.Find(".mud-alert").TextContent);
+        Assert.Contains("۰۵۲۶۸۰۰۰۱", cut.Find(".mud-alert").TextContent);
         cut.Find("[data-cancel]").Click();
         Assert.Single(cut.FindAll("tbody tr"));
         Assert.Equal("", number.Find("input").GetAttribute("value"));
@@ -238,6 +239,33 @@ public sealed class SalesOrderInteractionTests
         Assert.True(cut.Find("[data-register]").HasAttribute("disabled"));
     }
 
+    [Fact]
+    public async Task Order_readback_is_readonly_and_never_resubmits()
+    {
+        var api = new FakeSalesApi();
+        await api.CreateAsync(new("", 20001, new(2026, 12, 13), 1, null, [new(410001, 2, 2, null)], 997));
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderWindow>(p => p.Add(x => x.OrderId, 67891));
+        cut.WaitForAssertion(() => Assert.Contains("۰۵۲۶۸۰۰۰۱۰۱", cut.Find("tbody").TextContent));
+        Assert.True(cut.Find("[data-register]").HasAttribute("disabled"));
+        Assert.True(cut.Find("input[data-quantity]").HasAttribute("disabled"));
+        Assert.Contains("/api/sales/orders/67891", api.Paths);
+    }
+
+    [Fact]
+    public async Task Server_list_loads_page_and_rowclick_opens_exact_readback()
+    {
+        var api = new FakeSalesApi();
+        await api.CreateAsync(new("", 20001, new(2026, 12, 13), 1, null, [new(410001, 2, 2, null)], 997));
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderListWindow>();
+        cut.WaitForAssertion(() => Assert.Contains(api.Paths, x => x.StartsWith("/api/sales/orders?page=1&pageSize=20", StringComparison.Ordinal)));
+        var grid = cut.FindComponent<MudDataGrid<SalesOrderListRow>>();
+        await cut.InvokeAsync(() => grid.Instance.RowClick.InvokeAsync(new DataGridRowClickEventArgs<SalesOrderListRow>(new(), new(67891, "052680001", 20001, "مشتری آزمایشی", 997, new(2026, 12, 13), 1, 2), 0)));
+        cut.WaitForAssertion(() => Assert.Equal(67891, cut.FindComponent<SalesOrderWindow>().Instance.OrderId));
+        Assert.Contains("/api/sales/orders/67891", api.Paths);
+    }
+
     internal sealed class FakeSalesApi : ISalesApi
     {
         public List<string> Paths { get; } = [];
@@ -253,6 +281,7 @@ public sealed class SalesOrderInteractionTests
                 "/api/sales/product-groups?groupingId=576" => new List<SalesLookup> { new(997, "گروه اصلی"), new(998, "گروه دوم") },
                 "/api/sales/configuration" => new SalesConfiguration([new(1, "داخلی")], [new(2, "کیلوگرم")], []),
                 _ when path.Contains("/products", StringComparison.Ordinal) => ProductLoader is null ? Products : await ProductLoader(path),
+                _ when path.StartsWith("/api/sales/orders?", StringComparison.Ordinal) => new SalesOrderPage([new(67891, "052680001", 20001, "مشتری آزمایشی", 997, new(2026, 12, 13), 1, 2)], 1, 1, 20),
                 _ when path.StartsWith("/api/sales/orders/", StringComparison.Ordinal) => Response(Created!),
                 _ => throw new InvalidOperationException(path)
             };
@@ -263,6 +292,6 @@ public sealed class SalesOrderInteractionTests
             Created = request;
             return Task.FromResult(Response(request));
         }
-        private static SalesOrderResponse Response(CreateSalesOrderRequest request) => new(67891, request.OrderNumber, request.CustomerId, request.OrderDate, request.SalesTypeId, 1, null, request.Notes, []);
+        private static SalesOrderResponse Response(CreateSalesOrderRequest request) => new(67891, "052680001", request.CustomerId, request.OrderDate, request.SalesTypeId, 1, null, request.Notes, request.Items.Select((x, i) => new SalesOrderItemResponse(i + 1, x.ProductId, x.Quantity, x.UnitId, x.Notes, "052680001" + (i + 1).ToString("D2"))).ToList(), request.HeaderProductGroupId);
     }
 }
