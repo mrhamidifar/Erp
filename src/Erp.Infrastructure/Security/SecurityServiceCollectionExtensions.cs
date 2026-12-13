@@ -14,8 +14,13 @@ public static class SecurityServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        var jwt = JwtOptions.FromConfiguration(configuration);
-        services.AddSingleton(jwt);
+        if (configuration.GetValue("Security:Enabled", true))
+        {
+            services.AddSingleton(JwtOptions.FromConfiguration(configuration));
+            services.AddScoped<JwtTokenService>();
+            services.AddScoped<IAuthService, AuthService>();
+        }
+
         services.AddSingleton(TimeProvider.System);
         services.AddMemoryCache();
         services.AddHttpContextAccessor();
@@ -56,8 +61,7 @@ public static class SecurityServiceCollectionExtensions
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
         services.AddScoped<IPermissionNodeStore, PermissionNodeStore>();
         services.AddScoped<PermissionNodeService>();
-        services.AddScoped<JwtTokenService>();
-        services.AddScoped<IAuthService, AuthService>();
+
         services.AddScoped<IMeService, MeService>();
         services.AddScoped<IDevelopmentAdminResolver, DevelopmentAdminResolver>();
         services.AddScoped<ISessionService, SessionService>();

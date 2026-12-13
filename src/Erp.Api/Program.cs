@@ -13,38 +13,46 @@ builder.Services.AddHsts(options =>
     options.IncludeSubDomains = true;
 });
 
-var jwt = JwtOptions.FromConfiguration(builder.Configuration);
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
+var securityEnabled = builder.Configuration.GetValue("Security:Enabled", true);
+if (securityEnabled)
 {
-    options.MapInboundClaims = false;
-    options.TokenValidationParameters = new TokenValidationParameters
+    var jwt = JwtOptions.FromConfiguration(builder.Configuration);
+    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
     {
-        ValidateIssuer = true,
-        ValidIssuer = jwt.Issuer,
-        ValidateAudience = true,
-        ValidAudience = jwt.Audience,
-        ValidateIssuerSigningKey = true,
-        IssuerSigningKey = jwt.CreateSigningKey(),
-        ValidateLifetime = true,
-        ClockSkew = TimeSpan.FromSeconds(30),
-        NameClaimType = "name",
-        RoleClaimType = "role"
-    };
-    options.Events = new JwtBearerEvents
-    {
-        OnChallenge = async context =>
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
         {
-            context.HandleResponse();
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            await context.Response.WriteAsJsonAsync(new { code = "unauthorized", message = "Authentication is required." });
-        },
-        OnForbidden = async context =>
+            ValidateIssuer = true,
+            ValidIssuer = jwt.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwt.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = jwt.CreateSigningKey(),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+            NameClaimType = "name",
+            RoleClaimType = "role"
+        };
+        options.Events = new JwtBearerEvents
         {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            await context.Response.WriteAsJsonAsync(new { code = "forbidden", message = "The user lacks the required permission." });
-        }
-    };
-});
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                await context.Response.WriteAsJsonAsync(new { code = "unauthorized", message = "Authentication is required." });
+            },
+            OnForbidden = async context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsJsonAsync(new { code = "forbidden", message = "The user lacks the required permission." });
+            }
+        };
+    });
+}
+else
+{
+    builder.Services.AddAuthentication();
+}
 
 builder.Services.AddAuthorization(options =>
 {

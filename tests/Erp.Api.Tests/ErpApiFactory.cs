@@ -34,7 +34,11 @@ public sealed class ErpApiFactory : WebApplicationFactory<Program>
     private readonly SemaphoreSlim gate = new(1, 1);
     private bool initialized;
 
-    public ErpApiFactory()
+    public ErpApiFactory() : this(false)
+    {
+    }
+
+    internal ErpApiFactory(bool omitJwtConfiguration)
     {
         // WebApplicationFactory applies ConfigureAppConfiguration only while the host is built, which is
         // after Program reads builder.Configuration. Environment variables are part of the default
@@ -42,24 +46,28 @@ public sealed class ErpApiFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("ConnectionStrings__Erp", "Server=127.0.0.1;Database=ErpApiTests;User Id=sa;Password=***;TrustServerCertificate=true");
         Environment.SetEnvironmentVariable("Security__Jwt__Issuer", "Erp.Tests");
         Environment.SetEnvironmentVariable("Security__Jwt__Audience", "Erp.Tests");
-        Environment.SetEnvironmentVariable("Security__Jwt__SigningKey", JwtSigningKey);
+        OmitJwtConfiguration = omitJwtConfiguration;
+        Environment.SetEnvironmentVariable("Security__Jwt__SigningKey", omitJwtConfiguration ? null : JwtSigningKey);
         Environment.SetEnvironmentVariable("Security__BootstrapOnStartup", "false");
         Environment.SetEnvironmentVariable("Security__ApplyMigrationsOnStartup", "false");
     }
 
     public bool? SecurityEnabled { get; set; } = true;
+    public bool OmitJwtConfiguration { get; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        builder.UseEnvironment("Development");
+        Environment.SetEnvironmentVariable("Security__Enabled", SecurityEnabled?.ToString());
+        // Avoid local Development settings/user-secrets supplying the key omitted by this regression.
+        builder.UseEnvironment("Testing");
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Erp"] = "Server=127.0.0.1;Database=ErpApiTests;User Id=sa;Password=***;TrustServerCertificate=true",
                 ["Security:Jwt:Issuer"] = "Erp.Tests",
                 ["Security:Jwt:Audience"] = "Erp.Tests",
-                ["Security:Jwt:SigningKey"] = JwtSigningKey,
+                ["Security:Jwt:SigningKey"] = OmitJwtConfiguration ? null : JwtSigningKey,
                 ["Security:Enabled"] = SecurityEnabled?.ToString(),
                 ["Security:BootstrapOnStartup"] = "false",
                 ["Security:ApplyMigrationsOnStartup"] = "false"
