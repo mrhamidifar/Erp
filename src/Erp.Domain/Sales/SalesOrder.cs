@@ -1,0 +1,59 @@
+using Erp.Domain.Security;
+
+namespace Erp.Domain.Sales;
+
+public sealed class SalesOrder : AuditedEntity
+{
+    public int Id { get; set; }
+    public string OrderNumber { get; set; } = "";
+    public long? RahkaranProformaId { get; set; }
+    public long CustomerId { get; set; }
+    public string CustomerNumber { get; set; } = "";
+    public string CustomerName { get; set; } = "";
+    public DateOnly OrderDate { get; set; }
+    public int SalesTypeId { get; set; }
+    public int OrderStatusId { get; set; }
+    public string? Notes { get; set; }
+    public List<SalesOrderItem> Items { get; set; } = [];
+}
+
+public sealed class SalesOrderItem : AuditedEntity
+{
+    public int Id { get; set; }
+    public int SalesOrderId { get; set; }
+    public long ProductId { get; set; }
+    public string ProductNumber { get; set; } = "";
+    public string ProductName { get; set; } = "";
+    public decimal Quantity { get; set; }
+    public int UnitId { get; set; }
+    public string? Notes { get; set; }
+
+    public static SalesOrderItem Create(long productId, decimal quantity, int unitId, string? notes)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(productId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(unitId);
+        return new() { ProductId = productId, Quantity = quantity, UnitId = unitId, Notes = notes };
+    }
+}
+
+public sealed class SalesType : AuditedEntity
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = "";
+    public string Title { get; set; } = "";
+}
+
+public sealed class Unit : AuditedEntity
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = "";
+    public string Title { get; set; } = "";
+}
+
+public sealed class OrderStatus : AuditedEntity
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = "";
+    public string Title { get; set; } = "";
+}
