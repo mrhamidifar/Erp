@@ -1,0 +1,32 @@
+<MudStack Spacing="2" Class="pa-4">
+<MudText Typo="Typo.h6">نقش‌ها</MudText>
+@if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
+@if (Can("create") || editing is not null && Can("edit")) {
+<MudTextField @bind-Value="name" Label="نام نقش" />
+<MudTextField @bind-Value="description" Label="شرح" />
+<MudButton data-action="create" OnClick="Save" Disabled="busy">@(editing is null ? "ایجاد نقش" : "ذخیره نقش")</MudButton>
+}
+<MudTable Items="rows" Dense="true" Hover="true"><HeaderContent><MudTh>نام</MudTh><MudTh>شرح</MudTh><MudTh>کاربران</MudTh><MudTh>عملیات</MudTh></HeaderContent><RowTemplate>
+<MudTd>@context.Name</MudTd><MudTd>@context.Description</MudTd><MudTd>@context.UserCount</MudTd><MudTd>
+@if (Can("edit")) { <MudButton OnClick="() => Edit(context)">ویرایش</MudButton> }
+@if (Can("delete")) { <MudButton Color="Color.Error" OnClick="() => Delete(context)">حذف</MudButton> }
+</MudTd></RowTemplate></MudTable>
+</MudStack>
+@code {
+    private List<RoleListItem> rows = [];
+    private int? editing;
+    private string name = "", description = "";
+    private string? error;
+    private bool busy;
+    private bool Can(string action) => CurrentUser.HasPermission("security.roles.role_list.main." + action);
+    protected override Task OnInitializedAsync() => Load();
+    private async Task Load() { try { rows = await Api.GetAsync<List<RoleListItem>>("/api/security/roles"); } catch (Exception ex) { error = ex.Message; } }
+    private void Edit(RoleListItem row) { editing = row.Id; name = row.Name; description = row.Description ?? ""; }
+    private async Task Save()
+    {
+        busy = true; error = null;
+        try { await Api.SendAsync(editing is null ? HttpMethod.Post : HttpMethod.Put, "/api/security/roles" + (editing is null ? "" : "/" + editing), new RoleRequest(name, description)); editing = null; name = description = ""; await Load(); }
+        catch (Exception ex) { error = ex.Message; } finally { busy = false; }
+    }
+    private async Task Delete(RoleListItem row) { try { await Api.SendAsync(HttpMethod.Delete, "/api/security/roles/" + row.Id); await Load(); } catch (Exception ex) { error = ex.Message; } }
+}

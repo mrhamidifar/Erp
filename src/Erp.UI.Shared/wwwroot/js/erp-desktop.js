@@ -1,3 +1,4 @@
+import { startIdle } from "./erp-idle.js";
 const bindings = new WeakMap();
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
 export function init(element, dotnet, options = {}) {
@@ -10,6 +11,8 @@ export function init(element, dotnet, options = {}) {
         return { width: workspace.clientWidth, height: workspace.clientHeight };
     };
     if (options.shell) {
+        const stopIdle = startIdle(options.idleTimeoutMinutes, () => dotnet.invokeMethodAsync("Activity").catch(() => {}));
+        signal.addEventListener("abort", stopIdle, { once: true });
         const report = () => { const v = viewport(); dotnet.invokeMethodAsync('Viewport', v.width, v.height).catch(() => {}); };
         document.addEventListener('keydown', e => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); dotnet.invokeMethodAsync('Shortcut', 'palette').catch(() => {}); }

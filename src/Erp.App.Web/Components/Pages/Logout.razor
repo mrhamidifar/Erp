@@ -1,0 +1,9 @@
+@page "/logout"
+@attribute [AllowAnonymous]
+<PageTitle>خروج | ERP</PageTitle>
+<div class="account-page" dir="rtl"><section class="account-card">
+<h1>خروج از حساب کاربری</h1>
+<p>برای پایان نشست و ورود دوباره، خروج را تأیید کنید.</p>
+<form method="post" action="/account/logout"><AntiforgeryToken /><button class="account-submit" type="submit">تأیید خروج</button></form>
+<a href="/" data-enhance-nav="false">بازگشت</a>
+</section></div>

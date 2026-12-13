@@ -1,0 +1,19 @@
+@inject NavigationManager Navigation
+<MudStack Class="pa-4" Spacing="2"><MudText Typo="Typo.h6">نشست‌های من</MudText>
+@if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
+<MudButton OnClick="Load">بازخوانی</MudButton>
+@if (CanRevoke) { <MudButton Color="Color.Error" data-revoke="all" OnClick="LogoutAll">خروج از همهٔ دستگاه‌ها</MudButton> }
+<MudTable Items="rows" Dense="true"><HeaderContent><MudTh>دستگاه</MudTh><MudTh>نشانی</MudTh><MudTh>ایجاد</MudTh><MudTh>انقضا</MudTh><MudTh>عملیات</MudTh></HeaderContent><RowTemplate>
+<MudTd>@context.DeviceName @if (context.IsCurrent) { <MudChip T="string" Color="Color.Primary">این دستگاه</MudChip> }<small>@context.UserAgent</small></MudTd>
+<MudTd><bdi>@context.Ip</bdi></MudTd><MudTd>@context.CreatedAt.ToLocalTime()</MudTd><MudTd>@context.ExpiresAt.ToLocalTime()</MudTd>
+<MudTd>@if (CanRevoke) { <MudButton data-revoke="@context.Id" OnClick="() => Revoke(context)">ابطال</MudButton> }</MudTd>
+</RowTemplate></MudTable></MudStack>
+@code {
+    private IReadOnlyList<SessionResponse> rows = [];
+    private string? error;
+    private bool CanRevoke => CurrentUser.HasPermission("security.sessions.my_sessions.main.revoke");
+    protected override Task OnInitializedAsync() => Load();
+    private async Task Load() { try { rows = await Api.SessionsAsync(); } catch (Exception ex) { error = ex.Message; } }
+    private async Task Revoke(SessionResponse row) { try { await Api.SendAsync(HttpMethod.Delete, "/api/security/sessions/" + row.Id); if (row.IsCurrent) Navigation.NavigateTo("/logout", true); else await Load(); } catch (Exception ex) { error = ex.Message; } }
+    private async Task LogoutAll() { try { await Api.SendAsync(HttpMethod.Post, "/api/auth/logout-all"); Navigation.NavigateTo("/logout", true); } catch (Exception ex) { error = ex.Message; } }
+}

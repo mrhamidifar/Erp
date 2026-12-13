@@ -1,0 +1,6 @@
+.account-page{min-height:100vh;display:grid;place-items:center;padding:2rem;background:#f0f5f8}
+.account-card{width:min(28rem,100%);padding:2rem;background:#fff;border-radius:1rem;box-shadow:0 12px 40px #102a431f}
+.account-brand{display:block;width:9rem;margin:0 auto 1rem}
+.account-form{display:grid;gap:.65rem}.account-form input{padding:.7rem;border:1px solid #cbd5e1;border-radius:.4rem}
+.account-submit{padding:.75rem;border:0;border-radius:.4rem;background:#1b3281;color:white;font-weight:700}
+.account-error{color:#b42318;margin:.75rem 0}.account-notice{color:#067647;margin:.75rem 0}

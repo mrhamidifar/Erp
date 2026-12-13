@@ -1,0 +1,70 @@
+{
+  "http_anonymous": 401,
+  "http_forbidden": 403,
+  "seven_pages": {
+    "users": "rendered real API data",
+    "roles": "rendered real API data",
+    "role-permissions": "rendered real API data",
+    "nodes": "rendered real API data",
+    "sessions": "rendered real API data",
+    "audit": "rendered real API data",
+    "settings": "rendered real API data"
+  },
+  "users_crud_reset_toggle_browser": true,
+  "roles_crud_browser": true,
+  "tree_five_levels_inheritance_save": true,
+  "nodes_create_rename_deactivate_browser": true,
+  "sessions_current": true,
+  "csv_export_browser": true,
+  "settings_save_browser": true,
+  "denied_deeplink": true,
+  "live_revoke_closes_window": true,
+  "restore_same_login": true,
+  "signalr_known_http_tokens_absent": {
+    "frames": 443,
+    "scope": "known HTTP probe token values; BFF tokens not obtained"
+  },
+  "browser_errors": [],
+  "cleanup": "independent exact-target SQL readback passed",
+  "revoke_single_browser": true,
+  "ERP041_order": [
+    473,
+    505,
+    537
+  ],
+  "launcher_palette_denied": true,
+  "live_revoke_menu_removed": true,
+  "logout_all_browser": true,
+  "tests": {
+    "Domain": 14,
+    "Application": 6,
+    "Infrastructure": 10,
+    "Api": 9,
+    "App.Web": 18,
+    "UI.Shared": 38
+  },
+  "test_total": 95,
+  "limitations": [
+    "Remote 192.168.11.82/Erp2 not accessed: credentials blocked",
+    "SignalR check covers known HTTP probe tokens, not BFF-issued token values",
+    "Node move and action catalog selection not exercised in browser",
+    "Audit date paging/filter behavior not fully exercised in browser",
+    "ERP041 geometry measured normal light mode only",
+    "TDD not exhaustive: initial component rendering tests cover read-only behavior, mutation functions not individually RED/GREEN",
+    "Tree screenshot scrolled after save; inheritance asserted in DOM but screenshot does not show inherited subtree"
+  ],
+  "screenshots": [
+    {
+      "path": "/home/mr/.hermes/profiles/erp-developer/cache/scratch/bff-probe/stage4-evidence/login.png",
+      "sha256": "0db0d45ff235076da33a32b85b85a66e29cf3155270cb053004e565cd65f002a"
+    },
+    {
+      "path": "/home/mr/.hermes/profiles/erp-developer/cache/scratch/bff-probe/stage4-evidence/tree.png",
+      "sha256": "be85c121efa3290cfb4e2d67f20482da7f15dbe4c41fb0bce4a08cf714c62ed1"
+    },
+    {
+      "path": "/home/mr/.hermes/profiles/erp-developer/cache/scratch/bff-probe/stage4-evidence/sessions.png",
+      "sha256": "b942705f77f2d15b0e035c172b02aca9798b27b6286f2faed94c642c173e5a58"
+    }
+  ]
+}

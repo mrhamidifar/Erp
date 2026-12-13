@@ -1,0 +1,29 @@
+<MudStack Class="pa-4" Spacing="2"><MudText Typo="Typo.h6">مجوزهای نقش</MudText>
+@if (error is not null) { <MudAlert>@error</MudAlert> }
+<MudSelect T="int" Label="نقش" Value="roleId" ValueChanged="SelectRole">@foreach (var role in roles) { <MudSelectItem Value="role.Id">@role.Name</MudSelectItem> }</MudSelect>
+@if (tree is not null) {
+@foreach (var node in nodes.OrderBy(x => x.Key, StringComparer.Ordinal)) {
+<div data-node="@node.Key" data-depth="@node.Depth" style="padding-inline-start:@((node.Depth-1)*20)px; color:@(tree.IsInherited(node.Id) ? "#777" : "inherit")">
+<MudCheckBox T="bool?" TriState="true" Value="tree.Checked(node.Id)" ValueChanged="v => Toggle(node.Id,v)" Disabled="@(!CanEdit || tree.IsInherited(node.Id))" Label="@node.Title" />
+<small><bdi>@node.Key</bdi> @if (tree.IsInherited(node.Id)) { <span>ارث‌بری از والد</span> }</small>
+</div>
+}
+@if (CanEdit) { <MudButton data-save="permissions" OnClick="Save">ذخیره مجوزها</MudButton> }
+}
+</MudStack>
+@code {
+    private List<RoleListItem> roles = [];
+    private List<PermissionNodeDto> nodes = [];
+    private PermissionTreeState? tree;
+    private int roleId;
+    private string? error;
+    private bool CanEdit => CurrentUser.HasPermission("security.roles.role_permissions.tree.edit");
+    protected override async Task OnInitializedAsync()
+    {
+        try { roles = await Api.GetAsync<List<RoleListItem>>("/api/security/roles"); nodes = await Api.GetAsync<List<PermissionNodeDto>>("/api/security/permissions/nodes"); }
+        catch (Exception ex) { error = ex.Message; }
+    }
+    private async Task SelectRole(int id) { roleId = id; try { var grants = await Api.GetAsync<RolePermissionsResponse>($"/api/security/roles/{id}/permissions"); tree = new(nodes, grants.NodeIds); } catch (Exception ex) { error = ex.Message; } }
+    private void Toggle(int id, bool? value) => tree?.Toggle(id, value != false);
+    private async Task Save() { try { await Api.SendAsync(HttpMethod.Put, $"/api/security/roles/{roleId}/permissions", new UpdateRolePermissionsRequest(tree!.Grants.ToArray())); error = "ذخیره شد."; } catch (Exception ex) { error = ex.Message; } }
+}

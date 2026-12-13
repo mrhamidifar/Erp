@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Erp.Domain\Erp.Domain.csproj" />
+    <ProjectReference Include="..\Erp.Contracts\Erp.Contracts.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

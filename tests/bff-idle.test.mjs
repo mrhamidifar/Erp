@@ -1,0 +1,15 @@
+import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+let now = 0, tick, navigated, activity;
+Date.now = () => now;
+globalThis.window = { setInterval: fn => { tick = fn; return 1; }, clearInterval: () => {}, location: { assign: url => navigated = url } };
+globalThis.document = { addEventListener: (name, fn) => { if (name === 'pointerdown') activity = fn; } };
+const source = await readFile(new URL('../src/Erp.UI.Shared/wwwroot/js/erp-idle.js', import.meta.url), 'utf8');
+const { startIdle } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+let touches = 0;
+const stop = startIdle(1, () => touches++);
+now = 59000; tick(); assert.equal(navigated, undefined);
+activity({isTrusted: true}); assert.equal(touches, 1);
+now = 118000; tick(); assert.equal(navigated, undefined);
+now = 120000; tick(); assert.equal(navigated, '/logout?expired=1');
+stop(); console.log('PASS settings-based 1m idle, activity-only renewal, confirmation navigation');

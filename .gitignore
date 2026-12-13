@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# Local development credentials (ERP-049); examples remain tracked
+appsettings.Development.json
+
 # User-specific files
 *.rsuser
 *.suo
