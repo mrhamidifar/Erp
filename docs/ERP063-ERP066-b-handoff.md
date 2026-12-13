@@ -12,7 +12,7 @@ ERP-067 explicitly approves **Asia/Tehran** as the numbering timezone. `Sales:Nu
 - POST response and GET `/api/sales/orders/{id}` include server `orderNumber`, `headerProductGroupId`, and each item's `itemNumber`. Readback display is readonly and cannot resubmit. Existing snapshot names `CustomerNumber/Name`, `ProductNumber/Name` are retained, not duplicated.
 - GET `/api/sales/orders`: `page` (1-based), `pageSize` (1–100), optional `customerId`, `headerProductGroupId`, `orderNumber` (substring), inclusive business `dateFrom` / `dateTo` (`yyyy-MM-dd`); `sortBy` allowlist `id`, `orderNumber`, `orderDate`, `customerName`; `descending` boolean (default true). Stable Id tie-breaker. Response `{items,totalCount,page,pageSize}`; list rows `{id,orderNumber,customerId,customerName,headerProductGroupId,orderDate,orderStatusId,totalQuantity}`.
 - Validation 400 `sales_validation`; exhaustion/uniqueness 409 `sales_conflict`; prerequisite failure 503 `sales_unavailable`.
-- Registry `sales-order-list`, title «لیست سفارشات», module «برنامه‌ریزی», existing sales permission key. ServerData MudDataGrid row click opens `SalesOrderWindow OrderId=...`, loads exact order via GET rather than POST.
+- Registry `sales-order-list`, title «لیست سفارشات», module «فروش» (ERP-069 reversed the ERP-060 Planning placement), existing sales permission key. ServerData MudDataGrid row click opens `SalesOrderWindow OrderId=...`, loads exact order via GET rather than POST.
 
 ## Schema / migration
 

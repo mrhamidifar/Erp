@@ -1,8 +1,8 @@
 # ERP-056/057/058 sales implementation evidence
 
-# ERP-060 ownership
+# ERP-069 ownership reversal (supersedes ERP-060)
 
-The sales customer-need form is owned by the **Planning (برنامه‌ریزی)** module. Follow-up concerns—sourcing, readiness date, and dispatch—belong to Planning. The existing code and database schema remain under the current `sales` names for now; no rename is performed in ERP-060. The launcher label and form title identify the module as Planning.
+ERP-060 had moved the sales customer-need form to the **Planning (برنامه‌ریزی)** module. ERP-069 (owner approval) reverses that: the form is back under **Sales (فروش)** with the launcher label **فروش ← ثبت سفارش مشتری**. Boundary: Sales = ثبت نیاز مشتری (customer need registration); Planning = a separate module for sourcing (warehouse/production + readiness date). The existing code and database schema remain under the current `sales` names; no rename is performed. The order list window also lives under Sales.
 
 
 Independent `SalesDbContext`, schema `sales`, separate migration history `sales.__EFMigrationsHistory`.
