@@ -6,9 +6,11 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Erp.Infrastructure.Security;
 
-public sealed class SecurityDbContext(DbContextOptions<SecurityDbContext> options)
-    : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>(options)
+public sealed class SecurityDbContext(DbContextOptions<SecurityDbContext> options, SecurityAuditInterceptor? audit = null)
+    : IdentityDbContext<ApplicationUser, ApplicationRole, int, ApplicationUserClaim, ApplicationUserRole, ApplicationUserLogin, ApplicationRoleClaim, ApplicationUserToken>(options)
 {
+    public int? AuditActorId => audit?.CurrentUserId;
+
     private bool IsSqlServer => Database.ProviderName?.Contains("SqlServer", StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>
@@ -86,15 +88,17 @@ public sealed class SecurityDbContext(DbContextOptions<SecurityDbContext> option
 
     private bool HasPermissionChanges() => ChangeTracker.Entries().Any(e =>
         e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
-        && e.Entity is PermissionNode or RolePermission or IdentityUserRole<Guid>);
+        && e.Entity is PermissionNode or RolePermission or ApplicationUserRole or ApplicationRole or ApplicationUser);
 
     private string PermissionVersionSql => IsSqlServer
-        ? "UPDATE [security].[SecuritySetting] SET [Value] = CAST(CAST([Value] AS bigint) + 1 AS varchar(30)) WHERE [Key] = 'PermissionVersion'"
-        : "UPDATE \"SecuritySetting\" SET \"Value\" = CAST(CAST(\"Value\" AS integer) + 1 AS varchar(30)) WHERE \"Key\" = 'PermissionVersion'";
+        ? "UPDATE [security].[SecuritySetting] SET [Value] = CAST(CAST([Value] AS bigint) + 1 AS varchar(30))  , [ModifiedAt] = {0}, [ModifiedBy] = {1} WHERE [Key] = 'PermissionVersion'"
+        : "UPDATE \"SecuritySetting\" SET \"Value\" = CAST(CAST(\"Value\" AS integer) + 1 AS varchar(30)), \"ModifiedAt\" = {0}, \"ModifiedBy\" = {1} WHERE \"Key\" = 'PermissionVersion'";
+
+    private object[] PermissionVersionAuditParameters => [IsSqlServer ? (object)DateTime.UtcNow : DateTimeOffset.UtcNow.UtcTicks, (object?)AuditActorId!];
 
     private void IncrementPermissionVersion()
     {
-        if (Database.ExecuteSqlRaw(PermissionVersionSql) != 1)
+        if (Database.ExecuteSqlRaw(PermissionVersionSql, PermissionVersionAuditParameters) != 1)
         {
             throw new InvalidOperationException("The PermissionVersion security setting is missing.");
         }
@@ -102,10 +106,16 @@ public sealed class SecurityDbContext(DbContextOptions<SecurityDbContext> option
 
     private async Task IncrementPermissionVersionAsync(CancellationToken cancellationToken)
     {
-        if (await Database.ExecuteSqlRawAsync(PermissionVersionSql, cancellationToken) != 1)
+        if (await Database.ExecuteSqlRawAsync(PermissionVersionSql, PermissionVersionAuditParameters, cancellationToken) != 1)
         {
             throw new InvalidOperationException("The PermissionVersion security setting is missing.");
         }
+    }
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        optionsBuilder.AddInterceptors(audit ?? new SecurityAuditInterceptor());
+        base.OnConfiguring(optionsBuilder);
     }
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -118,16 +128,16 @@ public sealed class SecurityDbContext(DbContextOptions<SecurityDbContext> option
         b.Entity<ApplicationUser>().Property(x => x.DisplayName).HasMaxLength(256);
         b.Entity<ApplicationRole>().ToTable("Role");
         b.Entity<ApplicationRole>().Property(x => x.Description).HasMaxLength(1000);
-        b.Entity<IdentityUserRole<Guid>>().ToTable("UserRole");
-        b.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaim");
-        b.Entity<IdentityUserLogin<Guid>>().ToTable("UserLogin");
-        b.Entity<IdentityUserToken<Guid>>().ToTable("UserToken");
-        b.Entity<IdentityRoleClaim<Guid>>().ToTable("RoleClaim");
+        b.Entity<ApplicationUserRole>().ToTable("UserRole");
+        b.Entity<ApplicationUserClaim>().ToTable("UserClaim");
+        b.Entity<ApplicationUserLogin>().ToTable("UserLogin");
+        b.Entity<ApplicationUserToken>().ToTable("UserToken");
+        b.Entity<ApplicationRoleClaim>().ToTable("RoleClaim");
 
         b.Entity<NodeKind>(e =>
         {
             e.ToTable("NodeKind");
-            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
             e.Property(x => x.Code).HasMaxLength(30);
             e.Property(x => x.Title).HasMaxLength(100);
             e.HasIndex(x => x.Code).IsUnique();
@@ -135,7 +145,7 @@ public sealed class SecurityDbContext(DbContextOptions<SecurityDbContext> option
         b.Entity<ActionCatalog>(e =>
         {
             e.ToTable("ActionCatalog");
-            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
             e.Property(x => x.Code).HasMaxLength(64);
             e.Property(x => x.Title).HasMaxLength(100);
             e.HasIndex(x => x.Code).IsUnique();
@@ -162,14 +172,16 @@ public sealed class SecurityDbContext(DbContextOptions<SecurityDbContext> option
         b.Entity<RolePermission>(e =>
         {
             e.ToTable("RolePermission");
-            e.HasKey(x => new { x.RoleId, x.NodeId });
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.RoleId, x.NodeId }).IsUnique().HasFilter("[DeletedAt] IS NULL");
             e.HasOne<ApplicationRole>().WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<PermissionNode>().WithMany().HasForeignKey(x => x.NodeId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<SecuritySetting>(e =>
         {
             e.ToTable("SecuritySetting");
-            e.HasKey(x => x.Key);
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.Key).IsUnique();
             e.Property(x => x.Key).HasMaxLength(100);
             e.Property(x => x.Value).HasMaxLength(1000);
             e.Property(x => x.Title).HasMaxLength(256);
@@ -185,7 +197,7 @@ public sealed class SecurityDbContext(DbContextOptions<SecurityDbContext> option
             e.Property(x => x.Ip).HasMaxLength(64);
             e.HasIndex(x => new { x.UserId, x.FamilyId });
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<RefreshToken>().WithMany().HasForeignKey(x => x.ReplacedByTokenHash).HasPrincipalKey(x => x.TokenHash).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<RefreshToken>().WithMany().HasForeignKey(x => x.ReplacedByTokenId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<LoginAudit>(e =>
         {
@@ -197,6 +209,32 @@ public sealed class SecurityDbContext(DbContextOptions<SecurityDbContext> option
             e.HasIndex(x => x.At);
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         });
+
+        foreach (var entity in b.Model.GetEntityTypes().Where(x => typeof(IAuditedEntity).IsAssignableFrom(x.ClrType)))
+        {
+            var e = b.Entity(entity.ClrType);
+            foreach (var name in new[] { "CreatedBy", "ModifiedBy", "DeletedBy" })
+                e.HasOne(typeof(ApplicationUser)).WithMany().HasForeignKey(name).OnDelete(DeleteBehavior.Restrict);
+            foreach (var name in new[] { "CreatedAt", "ModifiedAt", "DeletedAt" })
+            {
+                var property = e.Property(name);
+                if (IsSqlServer)
+                {
+                    property.HasColumnType("datetime2");
+                    if (name == "CreatedAt") property.HasConversion(new ValueConverter<DateTimeOffset, DateTime>(v => v.UtcDateTime, v => new DateTimeOffset(DateTime.SpecifyKind(v, DateTimeKind.Utc))));
+                    else property.HasConversion(new ValueConverter<DateTimeOffset?, DateTime?>(v => v.HasValue ? v.Value.UtcDateTime : null, v => v.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(v.Value, DateTimeKind.Utc)) : null));
+                }
+            }
+            // Refresh history and login evidence must remain visible to replay detection / investigation.
+            if (entity.ClrType != typeof(RefreshToken) && entity.ClrType != typeof(LoginAudit))
+            {
+                var parameter = System.Linq.Expressions.Expression.Parameter(entity.ClrType, "e");
+                e.HasQueryFilter(System.Linq.Expressions.Expression.Lambda(
+                    System.Linq.Expressions.Expression.Equal(System.Linq.Expressions.Expression.Property(parameter, "DeletedAt"), System.Linq.Expressions.Expression.Constant(null, typeof(DateTimeOffset?))), parameter));
+            }
+            var key = entity.FindPrimaryKey()!;
+            if (key.Properties.Count == 1) e.Property(key.Properties[0].Name).ValueGeneratedOnAdd();
+        }
 
         if (!IsSqlServer)
         {

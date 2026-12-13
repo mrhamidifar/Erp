@@ -68,7 +68,7 @@ public sealed class AccountTests
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) { request.Options.TryGetValue(BffTokenHandler.SessionKey, out owner.LastSid); return Task.FromResult(new HttpResponseMessage(owner.MissingMe && request.RequestUri!.AbsolutePath == "/api/me" ? HttpStatusCode.Unauthorized : HttpStatusCode.OK)
             {
                 Content = request.RequestUri!.AbsolutePath == "/api/me"
-                    ? JsonContent.Create(new MeResponse(Guid.NewGuid(), "probe", "کاربر آزمایش", [], [], 1, false, 1, 15))
+                    ? JsonContent.Create(new MeResponse(1, "probe", "کاربر آزمایش", [], [], 1, false, 1, 15))
                     : JsonContent.Create(new LoginResponse(TokenTests.Ephemeral(), TokenTests.Ephemeral(), DateTimeOffset.UtcNow.AddMinutes(10), false))
             }); }
         }

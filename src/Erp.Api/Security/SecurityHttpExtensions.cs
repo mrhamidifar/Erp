@@ -5,8 +5,8 @@ namespace Erp.Api.Security;
 
 internal static class SecurityHttpExtensions
 {
-    public static Guid? UserId(this ClaimsPrincipal principal) =>
-        Guid.TryParse(principal.FindFirstValue("sub"), out var id) ? id : null;
+    public static int? UserId(this ClaimsPrincipal principal) =>
+        int.TryParse(principal.FindFirstValue("sub"), out var id) ? id : null;
 
     public static RequestContext ToRequestContext(this HttpContext context) => new(
         context.Connection.RemoteIpAddress?.ToString(),

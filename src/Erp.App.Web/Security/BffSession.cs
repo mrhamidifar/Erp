@@ -6,7 +6,7 @@ namespace Erp.App.Web.Security;
 /// </summary>
 public sealed record BffSession(
     string SessionId,
-    Guid UserId,
+    int UserId,
     string UserName,
     string DisplayName,
     IReadOnlyList<string> Roles,

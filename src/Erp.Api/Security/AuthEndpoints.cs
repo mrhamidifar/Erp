@@ -109,7 +109,7 @@ public static class AuthEndpoints
             return Results.Ok(list);
         }).RequireAuthorization();
 
-        sessions.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal principal, ISessionService service, CancellationToken ct) =>
+        sessions.MapDelete("/{id:int}", async (int id, ClaimsPrincipal principal, ISessionService service, CancellationToken ct) =>
         {
             if (principal.UserId() is not { } userId)
             {

@@ -14,7 +14,7 @@ public static class NodeKindIds
         : throw new ArgumentOutOfRangeException(nameof(depth), "Permission hierarchy depth must be between 1 and 5.");
 }
 
-public sealed class NodeKind
+public sealed class NodeKind : AuditedEntity
 {
     public int Id { get; set; }
     public string Code { get; set; } = "";
@@ -22,7 +22,7 @@ public sealed class NodeKind
     public int Depth { get; set; }
 }
 
-public sealed class ActionCatalog
+public sealed class ActionCatalog : AuditedEntity
 {
     public int Id { get; set; }
     public string Code { get; set; } = "";
@@ -30,10 +30,10 @@ public sealed class ActionCatalog
     public int SortOrder { get; set; }
 }
 
-public sealed class PermissionNode
+public sealed class PermissionNode : AuditedEntity
 {
-    public Guid Id { get; set; }
-    public Guid? ParentId { get; set; }
+    public int Id { get; set; }
+    public int? ParentId { get; set; }
     public int NodeKindId { get; set; }
     public string Code { get; set; } = "";
     public string Title { get; set; } = "";
@@ -43,33 +43,34 @@ public sealed class PermissionNode
     public int Depth { get; set; }
 }
 
-public sealed class RolePermission
+public sealed class RolePermission : AuditedEntity
 {
-    public Guid RoleId { get; set; }
-    public Guid NodeId { get; set; }
+    public int Id { get; set; }
+    public int RoleId { get; set; }
+    public int NodeId { get; set; }
 }
 
-public sealed class RefreshToken
+public sealed class RefreshToken : AuditedEntity
 {
-    public Guid Id { get; set; }
-    public Guid UserId { get; set; }
+    public int Id { get; set; }
+    public int UserId { get; set; }
     public Guid FamilyId { get; set; }
     public string TokenHash { get; set; } = "";
     public string? DeviceName { get; set; }
     public string? UserAgent { get; set; }
     public string? Ip { get; set; }
-    public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset AbsoluteExpiresAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
+    public int? ReplacedByTokenId { get; set; }
     public string? ReplacedByTokenHash { get; set; }
 }
 
-public sealed class LoginAudit
+public sealed class LoginAudit : AuditedEntity
 {
-    public Guid Id { get; set; }
+    public int Id { get; set; }
     public string UserName { get; set; } = "";
-    public Guid? UserId { get; set; }
+    public int? UserId { get; set; }
     public bool Succeeded { get; set; }
     public string? Reason { get; set; }
     public string? Ip { get; set; }
@@ -77,8 +78,9 @@ public sealed class LoginAudit
     public DateTimeOffset At { get; set; }
 }
 
-public sealed class SecuritySetting
+public sealed class SecuritySetting : AuditedEntity
 {
+    public int Id { get; set; }
     public string Key { get; set; } = "";
     public string Value { get; set; } = "";
     public string Title { get; set; } = "";

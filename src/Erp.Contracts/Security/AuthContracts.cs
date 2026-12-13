@@ -11,7 +11,7 @@ public sealed record ChangePasswordRequest(string CurrentPassword, string NewPas
 public sealed record LoginResponse(string AccessToken, string RefreshToken, DateTimeOffset ExpiresAt, bool MustChangePassword);
 
 public sealed record MeResponse(
-    Guid Id,
+    int Id,
     string UserName,
     string DisplayName,
     IReadOnlyList<string> Roles,
@@ -22,7 +22,7 @@ public sealed record MeResponse(
     int AccessTokenMinutes);
 
 public sealed record SessionResponse(
-    Guid Id,
+    int Id,
     string? DeviceName,
     string? UserAgent,
     string? Ip,

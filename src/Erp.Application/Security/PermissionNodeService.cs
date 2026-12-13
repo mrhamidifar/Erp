@@ -17,7 +17,7 @@ public interface IPermissionNodeStore
 /// </summary>
 public sealed class PermissionNodeService(IPermissionNodeStore store)
 {
-    public Task MoveAsync(Guid id, Guid? parentId, CancellationToken ct = default) => store.ExecuteAsync(async token =>
+    public Task MoveAsync(int id, int? parentId, CancellationToken ct = default) => store.ExecuteAsync(async token =>
     {
         var nodes = await store.LoadAsync(token);
         var node = nodes.Single(x => x.Id == id);
@@ -42,7 +42,7 @@ public sealed class PermissionNodeService(IPermissionNodeStore store)
         await store.SaveAsync(token);
     }, ct);
 
-    public Task RenameAsync(Guid id, string code, CancellationToken ct = default) => store.ExecuteAsync(async token =>
+    public Task RenameAsync(int id, string code, CancellationToken ct = default) => store.ExecuteAsync(async token =>
     {
         if (!PermissionKey.IsValidCode(code))
         {
@@ -67,7 +67,7 @@ public sealed class PermissionNodeService(IPermissionNodeStore store)
         await store.SaveAsync(token);
     }, ct);
 
-    public async Task<PermissionNode> CreateAsync(Guid? parentId, string code, string title, CancellationToken ct = default)
+    public async Task<PermissionNode> CreateAsync(int? parentId, string code, string title, CancellationToken ct = default)
     {
         PermissionNode? result = null;
         await store.ExecuteAsync(async token =>
@@ -103,7 +103,6 @@ public sealed class PermissionNodeService(IPermissionNodeStore store)
 
             result = new PermissionNode
             {
-                Id = Guid.NewGuid(),
                 ParentId = parentId,
                 Code = code,
                 Title = title,
@@ -116,9 +115,9 @@ public sealed class PermissionNodeService(IPermissionNodeStore store)
 
             if (depth == NodeKindIds.Page)
             {
+                await store.SaveAsync(token);
                 store.Add(new PermissionNode
                 {
-                    Id = Guid.NewGuid(),
                     ParentId = result.Id,
                     Code = "main",
                     Title = "اصلی",

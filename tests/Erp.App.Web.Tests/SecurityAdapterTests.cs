@@ -12,7 +12,7 @@ public sealed class SecurityAdapterTests
         var api = new BffApiClient(transport,store,new BffSessionContext { SessionId = session.SessionId });
         var type = typeof(BffApiClient).Assembly.GetType("Erp.App.Web.Security.BffSecurityApi"); Assert.NotNull(type);
         var adapter = (ISecurityApi)Activator.CreateInstance(type,api)!;
-        await adapter.SendAsync(HttpMethod.Delete,"/api/security/roles/" + Guid.NewGuid());
+        await adapter.SendAsync(HttpMethod.Delete,"/api/security/roles/" + 1);
         Assert.Equal("Api",transport.Name); Assert.True(transport.HasSid);
     }
     private sealed class Factory : IHttpClientFactory

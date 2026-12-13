@@ -16,7 +16,7 @@ public class SecurityEntityTests
     {
         var type = Assembly.Load("Erp.Domain").GetType("Erp.Domain.Security." + name);
         Assert.NotNull(type);
-        Assert.Equal(typeof(object), type.BaseType);
+        Assert.Equal(typeof(Erp.Domain.Security.AuditedEntity), type.BaseType);
         foreach (var field in fields.Split(',')) Assert.NotNull(type.GetProperty(field));
     }
 }

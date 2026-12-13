@@ -47,20 +47,20 @@ public static class AdminEndpoints
         users.MapPost("", async (CreateUserRequest request, ISecurityAdminService service, CancellationToken ct) =>
             Results.Created("/api/security/users", await service.CreateUserAsync(request, ct)))
             .RequireAuthorization(SecurityPermissionKeys.UsersCreate);
-        users.MapPut("/{id:guid}", async (Guid id, UpdateUserRequest request, ISecurityAdminService service, CancellationToken ct) =>
+        users.MapPut("/{id:int}", async (int id, UpdateUserRequest request, ISecurityAdminService service, CancellationToken ct) =>
             Results.Ok(await service.UpdateUserAsync(id, request, ct)))
             .RequireAuthorization(SecurityPermissionKeys.UsersEdit);
-        users.MapDelete("/{id:guid}", async (Guid id, ISecurityAdminService service, CancellationToken ct) =>
+        users.MapDelete("/{id:int}", async (int id, ISecurityAdminService service, CancellationToken ct) =>
         {
             await service.DeleteUserAsync(id, ct);
             return Results.NoContent();
         }).RequireAuthorization(SecurityPermissionKeys.UsersDelete);
-        users.MapPost("/{id:guid}/reset-password", async (Guid id, ResetPasswordRequest request, ISecurityAdminService service, CancellationToken ct) =>
+        users.MapPost("/{id:int}/reset-password", async (int id, ResetPasswordRequest request, ISecurityAdminService service, CancellationToken ct) =>
         {
             await service.ResetPasswordAsync(id, request, ct);
             return Results.NoContent();
         }).RequireAuthorization(SecurityPermissionKeys.UsersResetPassword);
-        users.MapPost("/{id:guid}/toggle-active", async (Guid id, ISecurityAdminService service, CancellationToken ct) =>
+        users.MapPost("/{id:int}/toggle-active", async (int id, ISecurityAdminService service, CancellationToken ct) =>
             Results.Ok(await service.ToggleUserActiveAsync(id, ct)))
             .RequireAuthorization(SecurityPermissionKeys.UsersToggleActive);
 
@@ -71,18 +71,18 @@ public static class AdminEndpoints
         roles.MapPost("", async (RoleRequest request, ISecurityAdminService service, CancellationToken ct) =>
             Results.Created("/api/security/roles", await service.CreateRoleAsync(request, ct)))
             .RequireAuthorization(SecurityPermissionKeys.RolesCreate);
-        roles.MapPut("/{id:guid}", async (Guid id, RoleRequest request, ISecurityAdminService service, CancellationToken ct) =>
+        roles.MapPut("/{id:int}", async (int id, RoleRequest request, ISecurityAdminService service, CancellationToken ct) =>
             Results.Ok(await service.UpdateRoleAsync(id, request, ct)))
             .RequireAuthorization(SecurityPermissionKeys.RolesEdit);
-        roles.MapDelete("/{id:guid}", async (Guid id, ISecurityAdminService service, CancellationToken ct) =>
+        roles.MapDelete("/{id:int}", async (int id, ISecurityAdminService service, CancellationToken ct) =>
         {
             await service.DeleteRoleAsync(id, ct);
             return Results.NoContent();
         }).RequireAuthorization(SecurityPermissionKeys.RolesDelete);
-        roles.MapGet("/{id:guid}/permissions", async (Guid id, ISecurityAdminService service, CancellationToken ct) =>
+        roles.MapGet("/{id:int}/permissions", async (int id, ISecurityAdminService service, CancellationToken ct) =>
             Results.Ok(await service.GetRolePermissionsAsync(id, ct)))
             .RequireAuthorization(SecurityPermissionKeys.RolePermissionsView);
-        roles.MapPut("/{id:guid}/permissions", async (Guid id, UpdateRolePermissionsRequest request, ISecurityAdminService service, CancellationToken ct) =>
+        roles.MapPut("/{id:int}/permissions", async (int id, UpdateRolePermissionsRequest request, ISecurityAdminService service, CancellationToken ct) =>
             Results.Ok(await service.SetRolePermissionsAsync(id, request, ct)))
             .RequireAuthorization(SecurityPermissionKeys.RolePermissionsEdit);
 
@@ -95,13 +95,13 @@ public static class AdminEndpoints
         nodes.MapPost("", async (CreateNodeRequest request, ISecurityAdminService service, CancellationToken ct) =>
             Results.Created("/api/security/permissions/nodes", await service.CreateNodeAsync(request, ct)))
             .RequireAuthorization(SecurityPermissionKeys.NodesCreate);
-        nodes.MapPut("/{id:guid}", async (Guid id, UpdateNodeRequest request, ISecurityAdminService service, CancellationToken ct) =>
+        nodes.MapPut("/{id:int}", async (int id, UpdateNodeRequest request, ISecurityAdminService service, CancellationToken ct) =>
             Results.Ok(await service.UpdateNodeAsync(id, request, ct)))
             .RequireAuthorization(SecurityPermissionKeys.NodesEdit);
-        nodes.MapPost("/{id:guid}/move", async (Guid id, MoveNodeRequest request, ISecurityAdminService service, CancellationToken ct) =>
+        nodes.MapPost("/{id:int}/move", async (int id, MoveNodeRequest request, ISecurityAdminService service, CancellationToken ct) =>
             Results.Ok(await service.MoveNodeAsync(id, request, ct)))
             .RequireAuthorization(SecurityPermissionKeys.NodesEdit);
-        nodes.MapDelete("/{id:guid}", async (Guid id, ISecurityAdminService service, CancellationToken ct) =>
+        nodes.MapDelete("/{id:int}", async (int id, ISecurityAdminService service, CancellationToken ct) =>
         {
             await service.DeactivateNodeAsync(id, ct);
             return Results.NoContent();

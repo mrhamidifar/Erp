@@ -39,7 +39,7 @@ public sealed class ErpApiFactory : WebApplicationFactory<Program>
         // WebApplicationFactory applies ConfigureAppConfiguration only while the host is built, which is
         // after Program reads builder.Configuration. Environment variables are part of the default
         // configuration sources and are therefore visible to the entry point on the first line.
-        Environment.SetEnvironmentVariable("ConnectionStrings__Erp", "Server=127.0.0.1;Database=ErpApiTests;User Id=sa;Password=Not-Used-1!;TrustServerCertificate=true");
+        Environment.SetEnvironmentVariable("ConnectionStrings__Erp", "Server=127.0.0.1;Database=ErpApiTests;User Id=sa;Password=***;TrustServerCertificate=true");
         Environment.SetEnvironmentVariable("Security__Jwt__Issuer", "Erp.Tests");
         Environment.SetEnvironmentVariable("Security__Jwt__Audience", "Erp.Tests");
         Environment.SetEnvironmentVariable("Security__Jwt__SigningKey", JwtSigningKey);
@@ -54,7 +54,7 @@ public sealed class ErpApiFactory : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
-                ["ConnectionStrings:Erp"] = "Server=127.0.0.1;Database=ErpApiTests;User Id=sa;Password=Not-Used-1!;TrustServerCertificate=true",
+                ["ConnectionStrings:Erp"] = "Server=127.0.0.1;Database=ErpApiTests;User Id=sa;Password=***;TrustServerCertificate=true",
                 ["Security:Jwt:Issuer"] = "Erp.Tests",
                 ["Security:Jwt:Audience"] = "Erp.Tests",
                 ["Security:Jwt:SigningKey"] = JwtSigningKey,
@@ -136,7 +136,6 @@ public sealed class ErpApiFactory : WebApplicationFactory<Program>
     {
         var user = new ApplicationUser
         {
-            Id = Guid.NewGuid(),
             UserName = userName,
             DisplayName = displayName,
             IsActive = true,

@@ -6,7 +6,7 @@ namespace Erp.Infrastructure.Security;
 
 public sealed class SessionService(SecurityDbContext db, TimeProvider clock) : ISessionService
 {
-    public async Task<IReadOnlyList<SessionResponse>> ListAsync(Guid userId, string? currentRefreshToken, CancellationToken ct = default)
+    public async Task<IReadOnlyList<SessionResponse>> ListAsync(int userId, string? currentRefreshToken, CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
         var currentHash = string.IsNullOrEmpty(currentRefreshToken) ? null : TokenHashing.Hash(currentRefreshToken);
@@ -18,20 +18,20 @@ public sealed class SessionService(SecurityDbContext db, TimeProvider clock) : I
         return sessions;
     }
 
-    public async Task<bool> RevokeAsync(Guid userId, Guid sessionId, CancellationToken ct = default)
+    public async Task<bool> RevokeAsync(int userId, int sessionId, CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
         var affected = await db.RefreshTokens
             .Where(x => x.Id == sessionId && x.UserId == userId && x.RevokedAt == null)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, now), ct);
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, now).SetProperty(x => x.ModifiedAt, now).SetProperty(x => x.ModifiedBy, db.AuditActorId), ct);
         return affected == 1;
     }
 
-    public async Task RevokeAllAsync(Guid userId, CancellationToken ct = default)
+    public async Task RevokeAllAsync(int userId, CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
         await db.RefreshTokens
             .Where(x => x.UserId == userId && x.RevokedAt == null)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, now), ct);
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, now).SetProperty(x => x.ModifiedAt, now).SetProperty(x => x.ModifiedBy, db.AuditActorId), ct);
     }
 }

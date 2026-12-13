@@ -50,12 +50,12 @@ public class StoreTests
         await connection.OpenAsync();
         await using var db = new SecurityDbContext(SecurityDbContextOptions.Build(x => x.UseSqlite(connection)));
         await db.Database.EnsureCreatedAsync();
-        var user = new ApplicationUser { Id = Guid.NewGuid() };
+        var user = new ApplicationUser { Id = 1 };
         db.Users.Add(user);
         await db.SaveChangesAsync();
         var store = new RefreshTokenStore(db);
         var family = Guid.NewGuid();
-        await store.AddAsync(new RefreshToken { Id = Guid.NewGuid(), UserId = user.Id, FamilyId = family, TokenHash = "test-hash-only", CreatedAt = DateTimeOffset.UtcNow, ExpiresAt = DateTimeOffset.UtcNow.AddHours(8), AbsoluteExpiresAt = DateTimeOffset.UtcNow.AddDays(7) });
+        await store.AddAsync(new RefreshToken { Id = 1, UserId = user.Id, FamilyId = family, TokenHash = "test-hash-only", CreatedAt = DateTimeOffset.UtcNow, ExpiresAt = DateTimeOffset.UtcNow.AddHours(8), AbsoluteExpiresAt = DateTimeOffset.UtcNow.AddDays(7) });
         await store.RevokeFamilyAsync(user.Id, family, DateTimeOffset.UtcNow);
         Assert.NotNull((await store.FindAsync("test-hash-only"))!.RevokedAt);
     }

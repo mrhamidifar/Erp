@@ -210,7 +210,7 @@ public class SecurityApiTests(ErpApiFactory factory) : IClassFixture<ErpApiFacto
         var securityId = nodesBody.RootElement.EnumerateArray()
             .Single(x => x.GetProperty("key").GetString() == "security")
             .GetProperty("id")
-            .GetGuid();
+            .GetInt32();
 
         var created = await client.PostAsJsonAsync(
             "/api/security/permissions/nodes",
@@ -218,7 +218,7 @@ public class SecurityApiTests(ErpApiFactory factory) : IClassFixture<ErpApiFacto
             Json);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         using var createdBody = await ReadJsonAsync(created);
-        var nodeId = createdBody.RootElement.GetProperty("id").GetGuid();
+        var nodeId = createdBody.RootElement.GetProperty("id").GetInt32();
         Assert.Equal("security.tenant", createdBody.RootElement.GetProperty("key").GetString());
         Assert.Equal(2, createdBody.RootElement.GetProperty("depth").GetInt32());
 

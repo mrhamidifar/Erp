@@ -68,7 +68,6 @@ public sealed class SecurityAdminService(
         var roleNames = await ResolveRolesAsync(request.RoleIds, ct);
         var user = new ApplicationUser
         {
-            Id = Guid.NewGuid(),
             UserName = userName,
             DisplayName = request.DisplayName.Trim(),
             IsActive = true,
@@ -94,7 +93,7 @@ public sealed class SecurityAdminService(
         return new UserListItem(user.Id, user.UserName!, user.DisplayName, user.IsActive, user.MustChangePassword, roleNames.Order(StringComparer.Ordinal).ToList());
     }
 
-    public async Task<UserListItem> UpdateUserAsync(Guid id, UpdateUserRequest request, CancellationToken ct = default)
+    public async Task<UserListItem> UpdateUserAsync(int id, UpdateUserRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new KeyNotFoundException("User not found.");
@@ -137,7 +136,7 @@ public sealed class SecurityAdminService(
         return new UserListItem(user.Id, user.UserName ?? "", user.DisplayName, user.IsActive, user.MustChangePassword, roleNames.Order(StringComparer.Ordinal).ToList());
     }
 
-    public async Task DeleteUserAsync(Guid id, CancellationToken ct = default)
+    public async Task DeleteUserAsync(int id, CancellationToken ct = default)
     {
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new KeyNotFoundException("User not found.");
         if (await db.LoginAudits.AnyAsync(x => x.UserId == id, ct) || await db.RefreshTokens.AnyAsync(x => x.UserId == id, ct))
@@ -152,7 +151,7 @@ public sealed class SecurityAdminService(
         }
     }
 
-    public async Task ResetPasswordAsync(Guid id, ResetPasswordRequest request, CancellationToken ct = default)
+    public async Task ResetPasswordAsync(int id, ResetPasswordRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new KeyNotFoundException("User not found.");
@@ -168,7 +167,7 @@ public sealed class SecurityAdminService(
         await RevokeSessionsAsync(id, ct);
     }
 
-    public async Task<UserListItem> ToggleUserActiveAsync(Guid id, CancellationToken ct = default)
+    public async Task<UserListItem> ToggleUserActiveAsync(int id, CancellationToken ct = default)
     {
         var user = await users.FindByIdAsync(id.ToString()) ?? throw new KeyNotFoundException("User not found.");
         user.IsActive = !user.IsActive;
@@ -208,7 +207,7 @@ public sealed class SecurityAdminService(
             throw new InvalidOperationException("A role with this name already exists.");
         }
 
-        var role = new ApplicationRole { Id = Guid.NewGuid(), Name = name, Description = request.Description?.Trim() };
+        var role = new ApplicationRole { Name = name, Description = request.Description?.Trim() };
         var created = await roles.CreateAsync(role);
         if (!created.Succeeded)
         {
@@ -218,7 +217,7 @@ public sealed class SecurityAdminService(
         return new RoleListItem(role.Id, role.Name, role.Description, 0, 0);
     }
 
-    public async Task<RoleListItem> UpdateRoleAsync(Guid id, RoleRequest request, CancellationToken ct = default)
+    public async Task<RoleListItem> UpdateRoleAsync(int id, RoleRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         var role = await roles.FindByIdAsync(id.ToString()) ?? throw new KeyNotFoundException("Role not found.");
@@ -254,7 +253,7 @@ public sealed class SecurityAdminService(
         return new RoleListItem(role.Id, role.Name, role.Description, userCount, grantCount);
     }
 
-    public async Task DeleteRoleAsync(Guid id, CancellationToken ct = default)
+    public async Task DeleteRoleAsync(int id, CancellationToken ct = default)
     {
         var role = await roles.FindByIdAsync(id.ToString()) ?? throw new KeyNotFoundException("Role not found.");
         if (string.Equals(role.NormalizedName, AdministratorRoleName.ToUpperInvariant(), StringComparison.Ordinal))
@@ -289,7 +288,7 @@ public sealed class SecurityAdminService(
         return Map(created, kinds);
     }
 
-    public async Task<PermissionNodeDto> UpdateNodeAsync(Guid id, UpdateNodeRequest request, CancellationToken ct = default)
+    public async Task<PermissionNodeDto> UpdateNodeAsync(int id, UpdateNodeRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         var node = await db.PermissionNodes.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new KeyNotFoundException("Permission node not found.");
@@ -310,7 +309,7 @@ public sealed class SecurityAdminService(
         return Map(node, kinds);
     }
 
-    public async Task<PermissionNodeDto> MoveNodeAsync(Guid id, MoveNodeRequest request, CancellationToken ct = default)
+    public async Task<PermissionNodeDto> MoveNodeAsync(int id, MoveNodeRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         await nodes.MoveAsync(id, request.ParentId, ct);
@@ -319,7 +318,7 @@ public sealed class SecurityAdminService(
         return Map(node, kinds);
     }
 
-    public async Task DeactivateNodeAsync(Guid id, CancellationToken ct = default)
+    public async Task DeactivateNodeAsync(int id, CancellationToken ct = default)
     {
         var node = await db.PermissionNodes.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new KeyNotFoundException("Permission node not found.");
         if (!node.IsActive)
@@ -331,7 +330,7 @@ public sealed class SecurityAdminService(
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<RolePermissionsResponse> GetRolePermissionsAsync(Guid roleId, CancellationToken ct = default)
+    public async Task<RolePermissionsResponse> GetRolePermissionsAsync(int roleId, CancellationToken ct = default)
     {
         if (!await db.Roles.AnyAsync(x => x.Id == roleId, ct))
         {
@@ -342,7 +341,7 @@ public sealed class SecurityAdminService(
         return new RolePermissionsResponse(roleId, nodeIds);
     }
 
-    public async Task<RolePermissionsResponse> SetRolePermissionsAsync(Guid roleId, UpdateRolePermissionsRequest request, CancellationToken ct = default)
+    public async Task<RolePermissionsResponse> SetRolePermissionsAsync(int roleId, UpdateRolePermissionsRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (!await db.Roles.AnyAsync(x => x.Id == roleId, ct))
@@ -358,8 +357,9 @@ public sealed class SecurityAdminService(
         }
 
         var current = await db.RolePermissions.Where(x => x.RoleId == roleId).ToListAsync(ct);
-        db.RolePermissions.RemoveRange(current);
-        db.RolePermissions.AddRange(ids.Select(nodeId => new RolePermission { RoleId = roleId, NodeId = nodeId }));
+        db.RolePermissions.RemoveRange(current.Where(x => !ids.Contains(x.NodeId)));
+        var retained = current.Select(x => x.NodeId).ToHashSet();
+        db.RolePermissions.AddRange(ids.Where(nodeId => !retained.Contains(nodeId)).Select(nodeId => new RolePermission { RoleId = roleId, NodeId = nodeId }));
         await db.SaveChangesAsync(ct);
         return new RolePermissionsResponse(roleId, ids.Order().ToList());
     }
@@ -440,7 +440,7 @@ public sealed class SecurityAdminService(
         return filtered;
     }
 
-    private async Task<Dictionary<Guid, IReadOnlyList<string>>> RolesForAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    private async Task<Dictionary<int, IReadOnlyList<string>>> RolesForAsync(IReadOnlyCollection<int> userIds, CancellationToken ct)
     {
         if (userIds.Count == 0)
         {
@@ -456,7 +456,7 @@ public sealed class SecurityAdminService(
             group => (IReadOnlyList<string>)group.Select(x => x.Name).Order(StringComparer.Ordinal).ToList());
     }
 
-    private async Task<IReadOnlyList<string>> ResolveRolesAsync(IReadOnlyCollection<Guid>? roleIds, CancellationToken ct)
+    private async Task<IReadOnlyList<string>> ResolveRolesAsync(IReadOnlyCollection<int>? roleIds, CancellationToken ct)
     {
         var ids = (roleIds ?? []).Distinct().ToList();
         if (ids.Count == 0)
@@ -488,11 +488,11 @@ public sealed class SecurityAdminService(
         node.Key,
         node.Depth);
 
-    private async Task RevokeSessionsAsync(Guid userId, CancellationToken ct)
+    private async Task RevokeSessionsAsync(int userId, CancellationToken ct)
     {
         var now = DateTimeOffset.UtcNow;
         await db.RefreshTokens.Where(x => x.UserId == userId && x.RevokedAt == null)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, now), ct);
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, now).SetProperty(x => x.ModifiedAt, now).SetProperty(x => x.ModifiedBy, db.AuditActorId), ct);
     }
 
     private static string Csv(string? value) => value is null ? "" : "\"" + value.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";

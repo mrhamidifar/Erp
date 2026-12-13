@@ -12,7 +12,7 @@ public sealed class TokenTests
 {
     internal static string Ephemeral() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     internal static MemoryBffSessionStore Store() => new(new MemoryCache(new MemoryCacheOptions()), new ConfigurationBuilder().Build());
-    internal static BffSession Session() => new(BffSessionId.New(), Guid.NewGuid(), "probe", "کاربر آزمایش", [], Ephemeral(), Ephemeral(), DateTimeOffset.UtcNow.AddMinutes(10), false, 1);
+    internal static BffSession Session() => new(BffSessionId.New(), 1, "probe", "کاربر آزمایش", [], Ephemeral(), Ephemeral(), DateTimeOffset.UtcNow.AddMinutes(10), false, 1);
 
     [Fact]
     public async Task ExplicitRefreshRotatesEvenUnexpiredRejectedToken()

@@ -55,7 +55,6 @@ public sealed class SecurityBootstrapper(SecurityDbContext db, IConfiguration co
         var role = await db.Roles.SingleAsync(x => x.Name == "administrator", ct);
         var admin = new ApplicationUser
         {
-            Id = Guid.NewGuid(),
             UserName = AdminUserName,
             NormalizedUserName = AdminUserName.ToUpperInvariant(),
             DisplayName = "Administrator",
@@ -67,7 +66,8 @@ public sealed class SecurityBootstrapper(SecurityDbContext db, IConfiguration co
         };
         admin.PasswordHash = new PasswordHasher<ApplicationUser>().HashPassword(admin, password!);
         db.Users.Add(admin);
-        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = admin.Id, RoleId = role.Id });
+        await db.SaveChangesAsync(ct);
+        db.UserRoles.Add(new ApplicationUserRole { UserId = admin.Id, RoleId = role.Id });
         await db.SaveChangesAsync(ct);
     }
 }

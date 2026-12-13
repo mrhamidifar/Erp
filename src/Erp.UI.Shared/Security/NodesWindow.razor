@@ -1,7 +1,7 @@
 <MudStack Class="pa-4" Spacing="2"><MudText Typo="Typo.h6">درخت مجوزها</MudText>
 @if (error is not null) { <MudAlert>@error</MudAlert> }
 @if (Can("create") || editing is not null && Can("edit")) {
-<MudSelect T="Guid?" Label="والد / انتقال" @bind-Value="parentId"><MudSelectItem T="Guid?" Value="@((Guid?)null)">ریشه</MudSelectItem>@foreach (var n in nodes.Where(x => x.Depth < 5 && x.Id != editing)) { <MudSelectItem T="Guid?" Value="@((Guid?)n.Id)">@n.Title — @n.Key</MudSelectItem> }</MudSelect>
+<MudSelect T="int?" Label="والد / انتقال" @bind-Value="parentId"><MudSelectItem T="int?" Value="@((int?)null)">ریشه</MudSelectItem>@foreach (var n in nodes.Where(x => x.Depth < 5 && x.Id != editing)) { <MudSelectItem T="int?" Value="@((int?)n.Id)">@n.Title — @n.Key</MudSelectItem> }</MudSelect>
 <MudText>نوع: @KindTitle — سطح @Depth</MudText>
 @if (Depth == 5) { <MudSelect T="string" @bind-Value="code" Label="عملیات کاتالوگ">@foreach (var action in actions) { <MudSelectItem Value="action.Code">@action.Title</MudSelectItem> }</MudSelect> }
 else { <MudTextField @bind-Value="code" Label="کد lowercase snake_case" /> }
@@ -21,7 +21,7 @@ else { <MudTextField @bind-Value="code" Label="کد lowercase snake_case" /> }
     private List<PermissionNodeDto> nodes = [];
     private List<ActionCatalogDto> actions = [];
     private List<NodeKindDto> kinds = [];
-    private Guid? editing, parentId;
+    private int? editing, parentId;
     private string code = "", title = "";
     private string? error;
     private int Depth => parentId is null ? 1 : (nodes.FirstOrDefault(x => x.Id == parentId)?.Depth ?? 0) + 1;

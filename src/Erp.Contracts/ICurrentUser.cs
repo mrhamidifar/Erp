@@ -5,7 +5,7 @@ namespace Erp.Contracts;
 /// </summary>
 public interface ICurrentUser
 {
-    Guid? UserId { get; }
+    int? UserId { get; }
     string? UserName { get; }
     string? DisplayName { get; }
     IReadOnlyCollection<string> Roles { get; }

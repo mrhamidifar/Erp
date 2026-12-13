@@ -6,7 +6,7 @@
 <MudTextField @bind-Value="userName" Label="نام کاربری" ReadOnly="@(editing is not null)" HelperText="نام کاربری پس از ایجاد مطابق قرارداد API ثابت است." />
 <MudTextField @bind-Value="displayName" Label="نام نمایشی" />
 @if (editing is null) { <MudTextField @bind-Value="password" InputType="InputType.Password" Label="رمز اولیه" /> }
-<MudSelect T="Guid" MultiSelection="true" SelectedValues="selectedRoles" SelectedValuesChanged="v => selectedRoles = v.ToArray()" Label="نقش‌ها">@foreach (var role in roles) { <MudSelectItem Value="role.Id">@role.Name</MudSelectItem> }</MudSelect>
+<MudSelect T="int" MultiSelection="true" SelectedValues="selectedRoles" SelectedValuesChanged="v => selectedRoles = v.ToArray()" Label="نقش‌ها">@foreach (var role in roles) { <MudSelectItem Value="role.Id">@role.Name</MudSelectItem> }</MudSelect>
 @if (editing is not null) { <MudCheckBox T="bool" @bind-Value="active" Label="فعال" /> }
 @if (editing is null) { <MudCheckBox T="bool" @bind-Value="mustChange" Label="الزام تغییر رمز" /> }
 <MudButton data-mutate="save" OnClick="Save">@(editing is null ? "ایجاد کاربر" : "ذخیره کاربر")</MudButton><MudButton OnClick="Clear">انصراف</MudButton>
@@ -28,8 +28,8 @@
 @code {
     private IReadOnlyList<UserListItem> rows = [];
     private List<RoleListItem> roles = [];
-    private IReadOnlyCollection<Guid> selectedRoles = [];
-    private Guid? editing, resetId;
+    private IReadOnlyCollection<int> selectedRoles = [];
+    private int? editing, resetId;
     private string search = "", userName = "", displayName = "", password = "";
     private bool active = true, mustChange = true;
     private int page = 1, total;
@@ -39,7 +39,7 @@
     private async Task Load() { try { var result = await Api.GetAsync<PagedResult<UserListItem>>(page == 1 && search.Length == 0 ? "/api/security/users" : $"/api/security/users?page={page}&search={Uri.EscapeDataString(search)}"); rows = result.Items; total = result.Total; } catch (Exception ex) { error = ex.Message; } }
     private void Edit(UserListItem row) { editing = row.Id; resetId = null; userName = row.UserName; displayName = row.DisplayName; active = row.IsActive; selectedRoles = roles.Where(x => row.Roles.Contains(x.Name)).Select(x => x.Id).ToArray(); }
     private void Clear() { editing = resetId = null; userName = displayName = password = ""; selectedRoles = []; active = mustChange = true; }
-    private void BeginReset(Guid id) { Clear(); resetId = id; }
+    private void BeginReset(int id) { Clear(); resetId = id; }
     private async Task Save() { try { if (editing is { } id) await Api.SendAsync(HttpMethod.Put, "/api/security/users/" + id, new UpdateUserRequest(displayName, active, selectedRoles.ToArray())); else await Api.SendAsync(HttpMethod.Post, "/api/security/users", new CreateUserRequest(userName, displayName, password, selectedRoles.ToArray(), mustChange)); Clear(); await Load(); } catch (Exception ex) { error = ex.Message; } finally { password = ""; } }
     private async Task Reset() { try { await Api.SendAsync(HttpMethod.Post, $"/api/security/users/{resetId}/reset-password", new ResetPasswordRequest(password, mustChange)); Clear(); await Load(); } catch (Exception ex) { error = ex.Message; } finally { password = ""; } }
     private async Task Toggle(UserListItem row) { try { await Api.SendAsync(HttpMethod.Post, $"/api/security/users/{row.Id}/toggle-active"); await Load(); } catch (Exception ex) { error = ex.Message; } }

@@ -56,8 +56,8 @@ public sealed class RefreshTokenStore(SecurityDbContext db) : IRefreshTokenStore
         if (token.ExpiresAt > token.AbsoluteExpiresAt || token.ExpiresAt <= token.CreatedAt) throw new ArgumentException("Invalid refresh lifetime.");
         db.RefreshTokens.Add(token); await db.SaveChangesAsync(ct);
     }
-    public async Task RevokeFamilyAsync(Guid userId, Guid familyId, DateTimeOffset at, CancellationToken ct = default)
+    public async Task RevokeFamilyAsync(int userId, Guid familyId, DateTimeOffset at, CancellationToken ct = default)
     {
-        await db.RefreshTokens.Where(x => x.UserId == userId && x.FamilyId == familyId && x.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, at), ct);
+        await db.RefreshTokens.Where(x => x.UserId == userId && x.FamilyId == familyId && x.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, at).SetProperty(x => x.ModifiedAt, at).SetProperty(x => x.ModifiedBy, db.AuditActorId), ct);
     }
 }

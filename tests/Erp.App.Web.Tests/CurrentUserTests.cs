@@ -31,7 +31,7 @@ public sealed class CurrentUserTests
         public HttpClient CreateClient(string name) => new(new Transport(this)) { BaseAddress = new Uri("https://api.test") };
         private sealed class Transport(Factory owner) : HttpMessageHandler
         {
-            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(new HttpResponseMessage(owner.Missing ? HttpStatusCode.Unauthorized : HttpStatusCode.OK) { Content = JsonContent.Create(new MeResponse(Guid.NewGuid(), "probe", "آزمایش", [], ["security"], 1, owner.Forced, owner.Forced ? 2 : 1, 15)) });
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(new HttpResponseMessage(owner.Missing ? HttpStatusCode.Unauthorized : HttpStatusCode.OK) { Content = JsonContent.Create(new MeResponse(1, "probe", "آزمایش", [], ["security"], 1, owner.Forced, owner.Forced ? 2 : 1, 15)) });
         }
     }
 }

@@ -22,7 +22,7 @@ public sealed class PermissionTests
     }
     private sealed class User : ICurrentUser
     {
-        public Guid? UserId => Guid.NewGuid(); public string? UserName => "probe"; public string? DisplayName => "آزمایش";
+        public int? UserId => 1; public string? UserName => "probe"; public string? DisplayName => "آزمایش";
         public IReadOnlyCollection<string> Roles => []; public bool IsAuthenticated => true;
         public bool HasPermission(string key) => key == "Security" || key.StartsWith("Security.", StringComparison.Ordinal);
     }

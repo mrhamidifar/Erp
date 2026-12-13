@@ -97,20 +97,20 @@ public sealed class SecurityWindowTests
     }
     private sealed class Administrator : Erp.Contracts.ICurrentUser
     {
-        public Guid? UserId => Guid.NewGuid(); public string? UserName => "probe"; public string? DisplayName => "آزمایش";
+        public int? UserId => 1; public string? UserName => "probe"; public string? DisplayName => "آزمایش";
         public IReadOnlyCollection<string> Roles => []; public bool IsAuthenticated => true; public bool HasPermission(string key) => true;
     }
 
     private sealed class User : Erp.Contracts.ICurrentUser
     {
-        public Guid? UserId => Guid.NewGuid(); public string? UserName => "probe"; public string? DisplayName => "آزمایش";
+        public int? UserId => 1; public string? UserName => "probe"; public string? DisplayName => "آزمایش";
         public IReadOnlyCollection<string> Roles => []; public bool IsAuthenticated => true; public bool HasPermission(string key) => key.EndsWith(".view", StringComparison.Ordinal);
     }
     private sealed class Api : ISecurityApi
     {
-        public Task<T> GetAsync<T>(string path, CancellationToken cancellationToken = default) => Task.FromResult(path.StartsWith("/api/security/users", StringComparison.Ordinal) ? (T)(object)new PagedResult<UserListItem>([new(Guid.NewGuid(), "probe", "کاربر آزمایش", true, false, [])], 1, 25, 1) : path.StartsWith("/api/security/audit",StringComparison.Ordinal) ? (T)(object)new PagedResult<LoginAuditDto>([],1,25,0) : path.Contains("/permissions/",StringComparison.Ordinal) ? (T)(object)new List<PermissionNodeDto>() : path.EndsWith("settings", StringComparison.Ordinal) ? (T)(object)new List<SecuritySettingDto> { new("IdleTimeoutMinutes", "30", "مهلت بی‌کاری") } : (T)(object)new List<RoleListItem> { new(Guid.NewGuid(), "نقش آزمایش", null, 0, 0) });
+        public Task<T> GetAsync<T>(string path, CancellationToken cancellationToken = default) => Task.FromResult(path.StartsWith("/api/security/users", StringComparison.Ordinal) ? (T)(object)new PagedResult<UserListItem>([new(1, "probe", "کاربر آزمایش", true, false, [])], 1, 25, 1) : path.StartsWith("/api/security/audit",StringComparison.Ordinal) ? (T)(object)new PagedResult<LoginAuditDto>([],1,25,0) : path.Contains("/permissions/",StringComparison.Ordinal) ? (T)(object)new List<PermissionNodeDto>() : path.EndsWith("settings", StringComparison.Ordinal) ? (T)(object)new List<SecuritySettingDto> { new("IdleTimeoutMinutes", "30", "مهلت بی‌کاری") } : (T)(object)new List<RoleListItem> { new(1, "نقش آزمایش", null, 0, 0) });
         public Task SendAsync(HttpMethod method, string path, object? body = null, CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task<IReadOnlyList<SessionResponse>> SessionsAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<SessionResponse>>([new(Guid.NewGuid(), "Chromium", "Browser", "127.0.0.1", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddHours(1), DateTimeOffset.UtcNow.AddDays(1), true)]);
+        public Task<IReadOnlyList<SessionResponse>> SessionsAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<SessionResponse>>([new(1, "Chromium", "Browser", "127.0.0.1", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddHours(1), DateTimeOffset.UtcNow.AddDays(1), true)]);
         public Task<string> ExportAuditAsync(string query, CancellationToken cancellationToken = default) => Task.FromResult("");
     }
 }

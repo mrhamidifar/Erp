@@ -5,7 +5,7 @@ namespace Erp.Infrastructure.Security;
 
 internal static class SecuritySeeds
 {
-    internal static readonly Guid AdministratorRoleId = new("00000000-0000-0000-0000-000000000001");
+    internal const int AdministratorRoleId = 1;
 
     internal static readonly (int Id, string Code, string Title, int Depth)[] Kinds =
     [
@@ -79,7 +79,7 @@ internal static class SecuritySeeds
     {
         b.Entity<NodeKind>().HasData(Kinds.Select(k => new NodeKind { Id = k.Id, Code = k.Code, Title = k.Title, Depth = k.Depth }));
         b.Entity<ActionCatalog>().HasData(Actions.Select(a => new ActionCatalog { Id = a.Id, Code = a.Code, Title = a.Title, SortOrder = a.SortOrder }));
-        b.Entity<SecuritySetting>().HasData(Settings.Select(s => new SecuritySetting { Key = s.Key, Value = s.Value, Title = s.Title }));
+        b.Entity<SecuritySetting>().HasData(Settings.Select((s, i) => new SecuritySetting { Id = i + 1, Key = s.Key, Value = s.Value, Title = s.Title }));
 
         var actionTitles = Actions.ToDictionary(a => a.Code, a => a.Title, StringComparer.Ordinal);
         var nodes = new List<PermissionNode>();
@@ -87,7 +87,7 @@ internal static class SecuritySeeds
         foreach (var action in actions)
         {
             var segments = (path + "." + action).Split('.');
-            Guid? parent = null;
+            int? parent = null;
             for (var i = 0; i < segments.Length; i++)
             {
                 var key = string.Join('.', segments.Take(i + 1));
@@ -101,7 +101,7 @@ internal static class SecuritySeeds
                         : TitleMap.GetValueOrDefault(code, code);
                     node = new PermissionNode
                     {
-                        Id = new Guid($"10000000-0000-0000-0000-{nodes.Count + 1:000000000000}"),
+                        Id = nodes.Count + 1,
                         ParentId = parent,
                         Code = code,
                         Key = key,
@@ -128,6 +128,7 @@ internal static class SecuritySeeds
         });
         b.Entity<RolePermission>().HasData(new RolePermission
         {
+            Id = 1,
             RoleId = AdministratorRoleId,
             NodeId = nodes.Single(x => x.Key == "security").Id
         });

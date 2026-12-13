@@ -16,10 +16,11 @@ public class PermissionTests
         await connection.OpenAsync();
         await using var db = new SecurityDbContext(SecurityDbContextOptions.Build(x => x.UseSqlite(connection)));
         await db.Database.EnsureCreatedAsync();
-        var user = new ApplicationUser { Id = Guid.NewGuid(), UserName = "test", CreatedAt = DateTimeOffset.UtcNow };
+        var user = new ApplicationUser { Id = 1, UserName = "test", CreatedAt = DateTimeOffset.UtcNow };
         db.Users.Add(user);
+        await db.SaveChangesAsync();
         var role = await db.Roles.SingleAsync();
-        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = user.Id, RoleId = role.Id });
+        db.UserRoles.Add(new ApplicationUserRole { UserId = user.Id, RoleId = role.Id });
         var before = long.Parse((await db.Settings.AsNoTracking().SingleAsync(x => x.Key == "PermissionVersion")).Value);
         await db.SaveChangesAsync();
         Assert.Equal(before + 1, long.Parse((await db.Settings.AsNoTracking().SingleAsync(x => x.Key == "PermissionVersion")).Value));
@@ -39,9 +40,10 @@ public class PermissionTests
         await connection.OpenAsync();
         await using var db = new SecurityDbContext(SecurityDbContextOptions.Build(x => x.UseSqlite(connection)));
         await db.Database.EnsureCreatedAsync();
-        var user = new ApplicationUser { Id = Guid.NewGuid(), UserName = "test" };
+        var user = new ApplicationUser { Id = 1, UserName = "test" };
         db.Users.Add(user);
-        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = user.Id, RoleId = (await db.Roles.SingleAsync()).Id });
+        await db.SaveChangesAsync();
+        db.UserRoles.Add(new ApplicationUserRole { UserId = user.Id, RoleId = (await db.Roles.SingleAsync()).Id });
         await db.SaveChangesAsync();
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var service = new PermissionService(db, cache);

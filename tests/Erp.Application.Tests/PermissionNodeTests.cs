@@ -9,14 +9,14 @@ public class PermissionNodeTests
     public async Task Creating_page_creates_main_content_in_same_transaction()
     {
         var store = new NodeStore();
-        store.Nodes.Add(new() { Id = Guid.NewGuid(), Code = "security", Key = "security", Depth = 1, NodeKindId = 1 });
-        store.Nodes.Add(new() { Id = Guid.NewGuid(), ParentId = store.Nodes[0].Id, Code = "users", Key = "security.users", Depth = 2, NodeKindId = 2 });
+        store.Nodes.Add(new() { Id = 1, Code = "security", Key = "security", Depth = 1, NodeKindId = 1 });
+        store.Nodes.Add(new() { Id = 2, ParentId = store.Nodes[0].Id, Code = "users", Key = "security.users", Depth = 2, NodeKindId = 2 });
         var page = await new PermissionNodeService(store).CreateAsync(store.Nodes[1].Id, "list", "Users");
         Assert.Equal("security.users.list", page.Key);
         var content = Assert.Single(store.Nodes, x => x.ParentId == page.Id);
         Assert.Equal("security.users.list.main", content.Key);
         Assert.Equal(4, content.NodeKindId);
-        Assert.Equal(1, store.Commits);
+        Assert.Equal(2, store.Commits);
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public class PermissionNodeTests
         await service.RenameAsync(root.Id, "admin");
         Assert.Equal("admin.users.list", page.Key);
         Assert.Contains(store.Nodes, x => x.Key == "admin.users.list.main");
-        Assert.Equal(4, store.Commits);
+        Assert.Equal(5, store.Commits);
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public class PermissionNodeTests
         public Task<IReadOnlyList<PermissionNode>> LoadAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<PermissionNode>>(Nodes);
         public Task<bool> IsActionAsync(string code, CancellationToken ct) => Task.FromResult(new[] { "view", "edit" }.Contains(code));
         public Task ExecuteAsync(Func<CancellationToken, Task> operation, CancellationToken ct) => operation(ct);
-        public void Add(PermissionNode node) => Nodes.Add(node);
+        public void Add(PermissionNode node) { node.Id = Nodes.Count + 1; Nodes.Add(node); }
         public Task SaveAsync(CancellationToken ct) { Commits++; return Task.CompletedTask; }
     }
 }

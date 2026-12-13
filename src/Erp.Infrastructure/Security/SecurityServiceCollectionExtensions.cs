@@ -18,6 +18,8 @@ public static class SecurityServiceCollectionExtensions
         services.AddSingleton(jwt);
         services.AddSingleton(TimeProvider.System);
         services.AddMemoryCache();
+        services.AddHttpContextAccessor();
+        services.AddScoped<SecurityAuditInterceptor>();
 
         var connectionString = configuration.GetConnectionString("Erp");
         if (string.IsNullOrWhiteSpace(connectionString))
@@ -45,7 +47,7 @@ public static class SecurityServiceCollectionExtensions
                 options.Lockout.MaxFailedAccessAttempts = int.MaxValue;
             })
             .AddRoles<ApplicationRole>()
-            .AddEntityFrameworkStores<SecurityDbContext>()
+            .AddEntityFrameworkStores<SecurityDbContext>().AddUserStore<AuditedUserStore>()
             .AddDefaultTokenProviders()
             .AddPasswordValidator<SecurityPasswordValidator>();
 

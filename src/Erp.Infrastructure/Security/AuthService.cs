@@ -133,6 +133,7 @@ public sealed class AuthService(
             await db.SaveChangesAsync(ct);
             stored.RevokedAt = now;
             stored.ReplacedByTokenHash = TokenHashing.Hash(tokens.RefreshToken);
+            stored.ReplacedByTokenId = await db.RefreshTokens.Where(x => x.TokenHash == stored.ReplacedByTokenHash).Select(x => x.Id).SingleAsync(ct);
             Audit(userName, stored.UserId, true, Success, context, now);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
@@ -145,7 +146,7 @@ public sealed class AuthService(
         }
     }
 
-    public async Task<bool> LogoutAsync(Guid userId, string? refreshToken, CancellationToken ct = default)
+    public async Task<bool> LogoutAsync(int userId, string? refreshToken, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(refreshToken))
         {
@@ -155,19 +156,19 @@ public sealed class AuthService(
         var hash = TokenHashing.Hash(refreshToken);
         var affected = await db.RefreshTokens
             .Where(x => x.UserId == userId && x.TokenHash == hash && x.RevokedAt == null)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, clock.GetUtcNow()), ct);
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, clock.GetUtcNow()).SetProperty(x => x.ModifiedAt, clock.GetUtcNow()).SetProperty(x => x.ModifiedBy, db.AuditActorId), ct);
         return affected == 1;
     }
 
-    public async Task LogoutAllAsync(Guid userId, CancellationToken ct = default)
+    public async Task LogoutAllAsync(int userId, CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
         await db.RefreshTokens
             .Where(x => x.UserId == userId && x.RevokedAt == null)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, now), ct);
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, now).SetProperty(x => x.ModifiedAt, now).SetProperty(x => x.ModifiedBy, db.AuditActorId), ct);
     }
 
-    public async Task<ChangePasswordResult> ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken ct = default)
+    public async Task<ChangePasswordResult> ChangePasswordAsync(int userId, ChangePasswordRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         var user = await users.FindByIdAsync(userId.ToString());
@@ -210,7 +211,6 @@ public sealed class AuthService(
         var token = TokenHashing.CreateOpaqueToken();
         db.RefreshTokens.Add(new RefreshToken
         {
-            Id = Guid.NewGuid(),
             UserId = user.Id,
             FamilyId = familyId,
             TokenHash = TokenHashing.Hash(token),
@@ -228,20 +228,19 @@ public sealed class AuthService(
         return new LoginResponse(access, token, now.AddMinutes(accessMinutes), user.MustChangePassword);
     }
 
-    private async Task RevokeFamilyAsync(Guid userId, Guid familyId, DateTimeOffset at, CancellationToken ct)
+    private async Task RevokeFamilyAsync(int userId, Guid familyId, DateTimeOffset at, CancellationToken ct)
     {
         await db.RefreshTokens
             .Where(x => x.UserId == userId && x.FamilyId == familyId && x.RevokedAt == null)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, at), ct);
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, at).SetProperty(x => x.ModifiedAt, at).SetProperty(x => x.ModifiedBy, db.AuditActorId), ct);
     }
 
     private async Task<int> SettingAsync(string key, CancellationToken ct) =>
         int.Parse(await settings.GetAsync(key, ct), CultureInfo.InvariantCulture);
 
-    private void Audit(string userName, Guid? userId, bool succeeded, string reason, RequestContext context, DateTimeOffset at) =>
+    private void Audit(string userName, int? userId, bool succeeded, string reason, RequestContext context, DateTimeOffset at) =>
         db.LoginAudits.Add(new LoginAudit
         {
-            Id = Guid.NewGuid(),
             UserName = Trim(userName, 256) ?? "",
             UserId = userId,
             Succeeded = succeeded,

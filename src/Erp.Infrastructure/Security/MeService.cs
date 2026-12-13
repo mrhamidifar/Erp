@@ -7,7 +7,7 @@ namespace Erp.Infrastructure.Security;
 
 public sealed class MeService(SecurityDbContext db, IPermissionService permissions, ISecuritySettings settings) : IMeService
 {
-    public async Task<MeResponse?> GetAsync(Guid userId, CancellationToken ct = default)
+    public async Task<MeResponse?> GetAsync(int userId, CancellationToken ct = default)
     {
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == userId, ct);
         if (user is null)
