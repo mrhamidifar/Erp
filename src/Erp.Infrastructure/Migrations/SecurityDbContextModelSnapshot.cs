@@ -26,12 +26,33 @@ namespace Erp.Infrastructure.Migrations
             modelBuilder.Entity("Erp.Domain.Security.ActionCatalog", b =>
                 {
                     b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
@@ -46,6 +67,12 @@ namespace Erp.Infrastructure.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
+                    b.HasIndex("ModifiedBy");
+
                     b.ToTable("ActionCatalog", "security");
 
                     b.HasData(
@@ -53,6 +80,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 1,
                             Code = "view",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             SortOrder = 1,
                             Title = "مشاهده"
                         },
@@ -60,6 +88,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 2,
                             Code = "create",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             SortOrder = 2,
                             Title = "ایجاد"
                         },
@@ -67,6 +96,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 3,
                             Code = "edit",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             SortOrder = 3,
                             Title = "ویرایش"
                         },
@@ -74,6 +104,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 4,
                             Code = "delete",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             SortOrder = 4,
                             Title = "حذف"
                         },
@@ -81,6 +112,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 5,
                             Code = "export",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             SortOrder = 5,
                             Title = "خروجی"
                         },
@@ -88,6 +120,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 6,
                             Code = "print",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             SortOrder = 6,
                             Title = "چاپ"
                         },
@@ -95,6 +128,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 7,
                             Code = "approve",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             SortOrder = 7,
                             Title = "تأیید"
                         },
@@ -102,6 +136,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 8,
                             Code = "reject",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             SortOrder = 8,
                             Title = "رد"
                         },
@@ -109,6 +144,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 9,
                             Code = "assign",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             SortOrder = 9,
                             Title = "تخصیص"
                         },
@@ -116,6 +152,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 10,
                             Code = "reset_password",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             SortOrder = 10,
                             Title = "بازنشانی رمز"
                         },
@@ -123,6 +160,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 11,
                             Code = "toggle_active",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             SortOrder = 11,
                             Title = "فعال/غیرفعال"
                         },
@@ -130,6 +168,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 12,
                             Code = "revoke",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             SortOrder = 12,
                             Title = "ابطال"
                         });
@@ -137,16 +176,36 @@ namespace Erp.Infrastructure.Migrations
 
             modelBuilder.Entity("Erp.Domain.Security.LoginAudit", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<DateTimeOffset>("At")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
+
                     b.Property<string>("Ip")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(256)
@@ -159,8 +218,8 @@ namespace Erp.Infrastructure.Migrations
                         .HasMaxLength(1024)
                         .HasColumnType("nvarchar(1024)");
 
-                    b.Property<Guid?>("UserId")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
 
                     b.Property<string>("UserName")
                         .IsRequired()
@@ -171,6 +230,12 @@ namespace Erp.Infrastructure.Migrations
 
                     b.HasIndex("At");
 
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
+                    b.HasIndex("ModifiedBy");
+
                     b.HasIndex("UserId");
 
                     b.ToTable("LoginAudit", "security");
@@ -179,14 +244,35 @@ namespace Erp.Infrastructure.Migrations
             modelBuilder.Entity("Erp.Domain.Security.NodeKind", b =>
                 {
                     b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
+
                     b.Property<int>("Depth")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ModifiedBy")
                         .HasColumnType("int");
 
                     b.Property<string>("Title")
@@ -199,6 +285,12 @@ namespace Erp.Infrastructure.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
+                    b.HasIndex("ModifiedBy");
+
                     b.ToTable("NodeKind", "security");
 
                     b.HasData(
@@ -206,6 +298,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 1,
                             Code = "module",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 1,
                             Title = "ماژول"
                         },
@@ -213,6 +306,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 2,
                             Code = "sub_module",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 2,
                             Title = "زیرماژول"
                         },
@@ -220,6 +314,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 3,
                             Code = "page",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 3,
                             Title = "صفحه"
                         },
@@ -227,6 +322,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 4,
                             Code = "page_content",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 4,
                             Title = "محتوا"
                         },
@@ -234,6 +330,7 @@ namespace Erp.Infrastructure.Migrations
                         {
                             Id = 5,
                             Code = "action",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             Title = "عملیات"
                         });
@@ -241,14 +338,28 @@ namespace Erp.Infrastructure.Migrations
 
             modelBuilder.Entity("Erp.Domain.Security.PermissionNode", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
 
                     b.Property<int>("Depth")
                         .HasColumnType("int");
@@ -261,11 +372,17 @@ namespace Erp.Infrastructure.Migrations
                         .HasMaxLength(400)
                         .HasColumnType("nvarchar(400)");
 
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
+
                     b.Property<int>("NodeKindId")
                         .HasColumnType("int");
 
-                    b.Property<Guid?>("ParentId")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<int?>("ParentId")
+                        .HasColumnType("int");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
@@ -282,8 +399,14 @@ namespace Erp.Infrastructure.Migrations
                         .HasDatabaseName("UX_PermissionNode_RootCode")
                         .HasFilter("[ParentId] IS NULL");
 
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
                     b.HasIndex("Key")
                         .IsUnique();
+
+                    b.HasIndex("ModifiedBy");
 
                     b.HasIndex("NodeKindId");
 
@@ -301,8 +424,9 @@ namespace Erp.Infrastructure.Migrations
                     b.HasData(
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000001"),
+                            Id = 1,
                             Code = "security",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 1,
                             IsActive = true,
                             Key = "security",
@@ -312,505 +436,547 @@ namespace Erp.Infrastructure.Migrations
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000002"),
+                            Id = 2,
                             Code = "users",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 2,
                             IsActive = true,
                             Key = "security.users",
                             NodeKindId = 2,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000001"),
+                            ParentId = 1,
                             SortOrder = 0,
                             Title = "کاربران"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000003"),
+                            Id = 3,
                             Code = "user_list",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 3,
                             IsActive = true,
                             Key = "security.users.user_list",
                             NodeKindId = 3,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000002"),
+                            ParentId = 2,
                             SortOrder = 0,
                             Title = "فهرست کاربران"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000004"),
+                            Id = 4,
                             Code = "main",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 4,
                             IsActive = true,
                             Key = "security.users.user_list.main",
                             NodeKindId = 4,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000003"),
+                            ParentId = 3,
                             SortOrder = 0,
                             Title = "اصلی"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000005"),
+                            Id = 5,
                             Code = "view",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.users.user_list.main.view",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000004"),
+                            ParentId = 4,
                             SortOrder = 0,
                             Title = "مشاهده"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000006"),
+                            Id = 6,
                             Code = "create",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.users.user_list.main.create",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000004"),
+                            ParentId = 4,
                             SortOrder = 1,
                             Title = "ایجاد"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000007"),
+                            Id = 7,
                             Code = "edit",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.users.user_list.main.edit",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000004"),
+                            ParentId = 4,
                             SortOrder = 2,
                             Title = "ویرایش"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000008"),
+                            Id = 8,
                             Code = "delete",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.users.user_list.main.delete",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000004"),
+                            ParentId = 4,
                             SortOrder = 3,
                             Title = "حذف"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000009"),
+                            Id = 9,
                             Code = "reset_password",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.users.user_list.main.reset_password",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000004"),
+                            ParentId = 4,
                             SortOrder = 4,
                             Title = "بازنشانی رمز"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000010"),
+                            Id = 10,
                             Code = "toggle_active",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.users.user_list.main.toggle_active",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000004"),
+                            ParentId = 4,
                             SortOrder = 5,
                             Title = "فعال/غیرفعال"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000011"),
+                            Id = 11,
                             Code = "roles",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 2,
                             IsActive = true,
                             Key = "security.roles",
                             NodeKindId = 2,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000001"),
+                            ParentId = 1,
                             SortOrder = 1,
                             Title = "نقش‌ها"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000012"),
+                            Id = 12,
                             Code = "role_list",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 3,
                             IsActive = true,
                             Key = "security.roles.role_list",
                             NodeKindId = 3,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000011"),
+                            ParentId = 11,
                             SortOrder = 0,
                             Title = "فهرست نقش‌ها"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000013"),
+                            Id = 13,
                             Code = "main",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 4,
                             IsActive = true,
                             Key = "security.roles.role_list.main",
                             NodeKindId = 4,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000012"),
+                            ParentId = 12,
                             SortOrder = 0,
                             Title = "اصلی"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000014"),
+                            Id = 14,
                             Code = "view",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.roles.role_list.main.view",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000013"),
+                            ParentId = 13,
                             SortOrder = 0,
                             Title = "مشاهده"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000015"),
+                            Id = 15,
                             Code = "create",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.roles.role_list.main.create",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000013"),
+                            ParentId = 13,
                             SortOrder = 1,
                             Title = "ایجاد"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000016"),
+                            Id = 16,
                             Code = "edit",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.roles.role_list.main.edit",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000013"),
+                            ParentId = 13,
                             SortOrder = 2,
                             Title = "ویرایش"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000017"),
+                            Id = 17,
                             Code = "delete",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.roles.role_list.main.delete",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000013"),
+                            ParentId = 13,
                             SortOrder = 3,
                             Title = "حذف"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000018"),
+                            Id = 18,
                             Code = "role_permissions",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 3,
                             IsActive = true,
                             Key = "security.roles.role_permissions",
                             NodeKindId = 3,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000011"),
+                            ParentId = 11,
                             SortOrder = 1,
                             Title = "مجوزهای نقش"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000019"),
+                            Id = 19,
                             Code = "tree",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 4,
                             IsActive = true,
                             Key = "security.roles.role_permissions.tree",
                             NodeKindId = 4,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000018"),
+                            ParentId = 18,
                             SortOrder = 0,
                             Title = "درخت مجوزها"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000020"),
+                            Id = 20,
                             Code = "view",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.roles.role_permissions.tree.view",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000019"),
+                            ParentId = 19,
                             SortOrder = 0,
                             Title = "مشاهده"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000021"),
+                            Id = 21,
                             Code = "edit",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.roles.role_permissions.tree.edit",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000019"),
+                            ParentId = 19,
                             SortOrder = 1,
                             Title = "ویرایش"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000022"),
+                            Id = 22,
                             Code = "permissions",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 2,
                             IsActive = true,
                             Key = "security.permissions",
                             NodeKindId = 2,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000001"),
+                            ParentId = 1,
                             SortOrder = 2,
                             Title = "مجوزها"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000023"),
+                            Id = 23,
                             Code = "node_tree",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 3,
                             IsActive = true,
                             Key = "security.permissions.node_tree",
                             NodeKindId = 3,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000022"),
+                            ParentId = 22,
                             SortOrder = 0,
                             Title = "درخت مجوزها"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000024"),
+                            Id = 24,
                             Code = "main",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 4,
                             IsActive = true,
                             Key = "security.permissions.node_tree.main",
                             NodeKindId = 4,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000023"),
+                            ParentId = 23,
                             SortOrder = 0,
                             Title = "اصلی"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000025"),
+                            Id = 25,
                             Code = "view",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.permissions.node_tree.main.view",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000024"),
+                            ParentId = 24,
                             SortOrder = 0,
                             Title = "مشاهده"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000026"),
+                            Id = 26,
                             Code = "create",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.permissions.node_tree.main.create",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000024"),
+                            ParentId = 24,
                             SortOrder = 1,
                             Title = "ایجاد"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000027"),
+                            Id = 27,
                             Code = "edit",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.permissions.node_tree.main.edit",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000024"),
+                            ParentId = 24,
                             SortOrder = 2,
                             Title = "ویرایش"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000028"),
+                            Id = 28,
                             Code = "delete",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.permissions.node_tree.main.delete",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000024"),
+                            ParentId = 24,
                             SortOrder = 3,
                             Title = "حذف"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000029"),
+                            Id = 29,
                             Code = "sessions",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 2,
                             IsActive = true,
                             Key = "security.sessions",
                             NodeKindId = 2,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000001"),
+                            ParentId = 1,
                             SortOrder = 3,
                             Title = "نشست‌ها"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000030"),
+                            Id = 30,
                             Code = "my_sessions",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 3,
                             IsActive = true,
                             Key = "security.sessions.my_sessions",
                             NodeKindId = 3,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000029"),
+                            ParentId = 29,
                             SortOrder = 0,
                             Title = "نشست‌های من"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000031"),
+                            Id = 31,
                             Code = "main",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 4,
                             IsActive = true,
                             Key = "security.sessions.my_sessions.main",
                             NodeKindId = 4,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000030"),
+                            ParentId = 30,
                             SortOrder = 0,
                             Title = "اصلی"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000032"),
+                            Id = 32,
                             Code = "view",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.sessions.my_sessions.main.view",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000031"),
+                            ParentId = 31,
                             SortOrder = 0,
                             Title = "مشاهده"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000033"),
+                            Id = 33,
                             Code = "revoke",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.sessions.my_sessions.main.revoke",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000031"),
+                            ParentId = 31,
                             SortOrder = 1,
                             Title = "ابطال"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000034"),
+                            Id = 34,
                             Code = "audit",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 2,
                             IsActive = true,
                             Key = "security.audit",
                             NodeKindId = 2,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000001"),
+                            ParentId = 1,
                             SortOrder = 4,
                             Title = "گزارش ورود"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000035"),
+                            Id = 35,
                             Code = "login_audit",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 3,
                             IsActive = true,
                             Key = "security.audit.login_audit",
                             NodeKindId = 3,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000034"),
+                            ParentId = 34,
                             SortOrder = 0,
                             Title = "لاگ ورود"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000036"),
+                            Id = 36,
                             Code = "main",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 4,
                             IsActive = true,
                             Key = "security.audit.login_audit.main",
                             NodeKindId = 4,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000035"),
+                            ParentId = 35,
                             SortOrder = 0,
                             Title = "اصلی"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000037"),
+                            Id = 37,
                             Code = "view",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.audit.login_audit.main.view",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000036"),
+                            ParentId = 36,
                             SortOrder = 0,
                             Title = "مشاهده"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000038"),
+                            Id = 38,
                             Code = "export",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.audit.login_audit.main.export",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000036"),
+                            ParentId = 36,
                             SortOrder = 1,
                             Title = "خروجی"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000039"),
+                            Id = 39,
                             Code = "settings",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 2,
                             IsActive = true,
                             Key = "security.settings",
                             NodeKindId = 2,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000001"),
+                            ParentId = 1,
                             SortOrder = 5,
                             Title = "تنظیمات امنیت"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000040"),
+                            Id = 40,
                             Code = "security_settings",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 3,
                             IsActive = true,
                             Key = "security.settings.security_settings",
                             NodeKindId = 3,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000039"),
+                            ParentId = 39,
                             SortOrder = 0,
                             Title = "تنظیمات امنیت"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000041"),
+                            Id = 41,
                             Code = "main",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 4,
                             IsActive = true,
                             Key = "security.settings.security_settings.main",
                             NodeKindId = 4,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000040"),
+                            ParentId = 40,
                             SortOrder = 0,
                             Title = "اصلی"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000042"),
+                            Id = 42,
                             Code = "view",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.settings.security_settings.main.view",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000041"),
+                            ParentId = 41,
                             SortOrder = 0,
                             Title = "مشاهده"
                         },
                         new
                         {
-                            Id = new Guid("10000000-0000-0000-0000-000000000043"),
+                            Id = 43,
                             Code = "edit",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Depth = 5,
                             IsActive = true,
                             Key = "security.settings.security_settings.main.edit",
                             NodeKindId = 5,
-                            ParentId = new Guid("10000000-0000-0000-0000-000000000041"),
+                            ParentId = 41,
                             SortOrder = 1,
                             Title = "ویرایش"
                         });
@@ -818,15 +984,26 @@ namespace Erp.Infrastructure.Migrations
 
             modelBuilder.Entity("Erp.Domain.Security.RefreshToken", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<DateTimeOffset>("AbsoluteExpiresAt")
                         .HasColumnType("datetimeoffset");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
 
                     b.Property<string>("DeviceName")
                         .HasMaxLength(256)
@@ -842,9 +1019,18 @@ namespace Erp.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
+
                     b.Property<string>("ReplacedByTokenHash")
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
+
+                    b.Property<int?>("ReplacedByTokenId")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("datetimeoffset");
@@ -858,12 +1044,18 @@ namespace Erp.Infrastructure.Migrations
                         .HasMaxLength(1024)
                         .HasColumnType("nvarchar(1024)");
 
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ReplacedByTokenHash");
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
+                    b.HasIndex("ModifiedBy");
+
+                    b.HasIndex("ReplacedByTokenId");
 
                     b.HasIndex("TokenHash")
                         .IsUnique();
@@ -875,31 +1067,92 @@ namespace Erp.Infrastructure.Migrations
 
             modelBuilder.Entity("Erp.Domain.Security.RolePermission", b =>
                 {
-                    b.Property<Guid>("RoleId")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
 
-                    b.Property<Guid>("NodeId")
-                        .HasColumnType("uniqueidentifier");
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.HasKey("RoleId", "NodeId");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NodeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RoleId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
+                    b.HasIndex("ModifiedBy");
 
                     b.HasIndex("NodeId");
+
+                    b.HasIndex("RoleId", "NodeId")
+                        .IsUnique()
+                        .HasFilter("[DeletedAt] IS NULL");
 
                     b.ToTable("RolePermission", "security");
 
                     b.HasData(
                         new
                         {
-                            RoleId = new Guid("00000000-0000-0000-0000-000000000001"),
-                            NodeId = new Guid("10000000-0000-0000-0000-000000000001")
+                            Id = 1,
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            NodeId = 1,
+                            RoleId = 1
                         });
                 });
 
             modelBuilder.Entity("Erp.Domain.Security.SecuritySetting", b =>
                 {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
+
                     b.Property<string>("Key")
+                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -911,55 +1164,80 @@ namespace Erp.Infrastructure.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
-                    b.HasKey("Key");
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("ModifiedBy");
 
                     b.ToTable("SecuritySetting", "security");
 
                     b.HasData(
                         new
                         {
+                            Id = 1,
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Key = "AccessTokenMinutes",
                             Title = "عمر توکن دسترسی (دقیقه)",
                             Value = "15"
                         },
                         new
                         {
+                            Id = 2,
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Key = "RefreshSlidingHours",
                             Title = "عمر لغزان refresh (ساعت)",
                             Value = "8"
                         },
                         new
                         {
+                            Id = 3,
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Key = "RefreshAbsoluteDays",
                             Title = "عمر مطلق refresh (روز)",
                             Value = "7"
                         },
                         new
                         {
+                            Id = 4,
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Key = "LockoutAttempts",
                             Title = "تعداد تلاش ناموفق تا قفل",
                             Value = "5"
                         },
                         new
                         {
+                            Id = 5,
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Key = "LockoutMinutes",
                             Title = "مدت قفل حساب (دقیقه)",
                             Value = "15"
                         },
                         new
                         {
+                            Id = 6,
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Key = "IdleTimeoutMinutes",
                             Title = "مهلت بی‌کاری (دقیقه)",
                             Value = "30"
                         },
                         new
                         {
+                            Id = 7,
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Key = "PasswordMinLength",
                             Title = "حداقل طول رمز",
                             Value = "8"
                         },
                         new
                         {
+                            Id = 8,
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Key = "PermissionVersion",
                             Title = "نسخهٔ مجوزها",
                             Value = "1"
@@ -968,17 +1246,37 @@ namespace Erp.Infrastructure.Migrations
 
             modelBuilder.Entity("Erp.Infrastructure.Security.ApplicationRole", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
+
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
 
                     b.Property<string>("Name")
                         .HasMaxLength(256)
@@ -990,6 +1288,12 @@ namespace Erp.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
+                    b.HasIndex("ModifiedBy");
+
                     b.HasIndex("NormalizedName")
                         .IsUnique()
                         .HasDatabaseName("RoleNameIndex")
@@ -1000,19 +1304,70 @@ namespace Erp.Infrastructure.Migrations
                     b.HasData(
                         new
                         {
-                            Id = new Guid("00000000-0000-0000-0000-000000000001"),
+                            Id = 1,
                             ConcurrencyStamp = "initial-administrator-role",
+                            CreatedAt = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "مدیر امنیت",
                             Name = "administrator",
                             NormalizedName = "ADMINISTRATOR"
                         });
                 });
 
+            modelBuilder.Entity("Erp.Infrastructure.Security.ApplicationRoleClaim", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClaimType")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ClaimValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RoleId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
+                    b.HasIndex("ModifiedBy");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("RoleClaim", "security");
+                });
+
             modelBuilder.Entity("Erp.Infrastructure.Security.ApplicationUser", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
@@ -1021,8 +1376,17 @@ namespace Erp.Infrastructure.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
 
                     b.Property<string>("DisplayName")
                         .IsRequired()
@@ -1044,6 +1408,12 @@ namespace Erp.Infrastructure.Migrations
 
                     b.Property<DateTimeOffset?>("LockoutEnd")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
 
                     b.Property<bool>("MustChangePassword")
                         .HasColumnType("bit");
@@ -1077,6 +1447,12 @@ namespace Erp.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
+                    b.HasIndex("ModifiedBy");
+
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
 
@@ -1088,7 +1464,7 @@ namespace Erp.Infrastructure.Migrations
                     b.ToTable("User", "security");
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
+            modelBuilder.Entity("Erp.Infrastructure.Security.ApplicationUserClaim", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1102,41 +1478,41 @@ namespace Erp.Infrastructure.Migrations
                     b.Property<string>("ClaimValue")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<Guid>("RoleId")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
 
-                    b.HasKey("Id");
-
-                    b.HasIndex("RoleId");
-
-                    b.ToTable("RoleClaim", "security");
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
+                    b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
 
-                    b.Property<string>("ClaimType")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
 
-                    b.Property<string>("ClaimValue")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
 
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
+                    b.HasIndex("ModifiedBy");
 
                     b.HasIndex("UserId");
 
                     b.ToTable("UserClaim", "security");
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+            modelBuilder.Entity("Erp.Infrastructure.Security.ApplicationUserLogin", b =>
                 {
                     b.Property<string>("LoginProvider")
                         .HasColumnType("nvarchar(450)");
@@ -1144,38 +1520,86 @@ namespace Erp.Infrastructure.Migrations
                     b.Property<string>("ProviderKey")
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
+
                     b.Property<string>("ProviderDisplayName")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
 
                     b.HasKey("LoginProvider", "ProviderKey");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
+                    b.HasIndex("ModifiedBy");
 
                     b.HasIndex("UserId");
 
                     b.ToTable("UserLogin", "security");
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+            modelBuilder.Entity("Erp.Infrastructure.Security.ApplicationUserRole", b =>
                 {
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
 
-                    b.Property<Guid>("RoleId")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<int>("RoleId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
 
                     b.HasKey("UserId", "RoleId");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
+                    b.HasIndex("ModifiedBy");
 
                     b.HasIndex("RoleId");
 
                     b.ToTable("UserRole", "security");
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+            modelBuilder.Entity("Erp.Infrastructure.Security.ApplicationUserToken", b =>
                 {
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uniqueidentifier");
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
 
                     b.Property<string>("LoginProvider")
                         .HasColumnType("nvarchar(450)");
@@ -1183,24 +1607,114 @@ namespace Erp.Infrastructure.Migrations
                     b.Property<string>("Name")
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("int");
+
                     b.Property<string>("Value")
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("UserId", "LoginProvider", "Name");
 
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
+                    b.HasIndex("ModifiedBy");
+
                     b.ToTable("UserToken", "security");
+                });
+
+            modelBuilder.Entity("Erp.Domain.Security.ActionCatalog", b =>
+                {
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Erp.Domain.Security.LoginAudit", b =>
                 {
                     b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
                         .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Erp.Domain.Security.NodeKind", b =>
+                {
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Erp.Domain.Security.PermissionNode", b =>
                 {
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Erp.Domain.Security.NodeKind", null)
                         .WithMany()
                         .HasForeignKey("NodeKindId")
@@ -1215,10 +1729,24 @@ namespace Erp.Infrastructure.Migrations
 
             modelBuilder.Entity("Erp.Domain.Security.RefreshToken", b =>
                 {
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Erp.Domain.Security.RefreshToken", null)
                         .WithMany()
-                        .HasForeignKey("ReplacedByTokenHash")
-                        .HasPrincipalKey("TokenHash")
+                        .HasForeignKey("ReplacedByTokenId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
@@ -1230,6 +1758,21 @@ namespace Erp.Infrastructure.Migrations
 
             modelBuilder.Entity("Erp.Domain.Security.RolePermission", b =>
                 {
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Erp.Domain.Security.PermissionNode", null)
                         .WithMany()
                         .HasForeignKey("NodeId")
@@ -1243,8 +1786,59 @@ namespace Erp.Infrastructure.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
+            modelBuilder.Entity("Erp.Domain.Security.SecuritySetting", b =>
                 {
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Erp.Infrastructure.Security.ApplicationRole", b =>
+                {
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Erp.Infrastructure.Security.ApplicationRoleClaim", b =>
+                {
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Erp.Infrastructure.Security.ApplicationRole", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
@@ -1252,8 +1846,41 @@ namespace Erp.Infrastructure.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
+            modelBuilder.Entity("Erp.Infrastructure.Security.ApplicationUser", b =>
                 {
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Erp.Infrastructure.Security.ApplicationUserClaim", b =>
+                {
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -1261,8 +1888,23 @@ namespace Erp.Infrastructure.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+            modelBuilder.Entity("Erp.Infrastructure.Security.ApplicationUserLogin", b =>
                 {
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -1270,8 +1912,23 @@ namespace Erp.Infrastructure.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+            modelBuilder.Entity("Erp.Infrastructure.Security.ApplicationUserRole", b =>
                 {
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Erp.Infrastructure.Security.ApplicationRole", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
@@ -1285,8 +1942,23 @@ namespace Erp.Infrastructure.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+            modelBuilder.Entity("Erp.Infrastructure.Security.ApplicationUserToken", b =>
                 {
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Erp.Infrastructure.Security.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
