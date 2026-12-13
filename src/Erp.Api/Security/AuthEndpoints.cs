@@ -96,6 +96,9 @@ public static class AuthEndpoints
                     StatusCodes.Status503ServiceUnavailable, "security_disabled", "Authentication is disabled."))
                     .AllowAnonymous();
             }
+            app.MapGet("/api/me", () => Results.Ok(DevelopmentIdentityMiddleware.Profile))
+                .RequireAuthorization().WithTags("Auth");
+            return;
         }
 
         app.MapGet("/api/me", async (ClaimsPrincipal principal, IMeService service, CancellationToken ct) =>

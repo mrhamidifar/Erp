@@ -24,7 +24,7 @@ public sealed class DevelopmentBypassTests
         if (!enabled)
         {
             var html = await response.Content.ReadAsStringAsync();
-            Assert.Contains("Existing database admin", html);
+            Assert.Contains("Development administrator", html);
             Assert.DoesNotContain("/change-password", response.Headers.Location?.ToString() ?? "");
             Assert.DoesNotContain("security-users", html);
         }
@@ -48,7 +48,7 @@ public sealed class DevelopmentBypassTests
         {
             Assert.Null(request.Headers.Authorization);
             Assert.Equal("/api/me", request.RequestUri!.AbsolutePath);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new MeResponse(73, "existing-admin", "Existing database admin", ["administrator"], [], 1, true, 30, 15)) });
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new MeResponse(1, "development", "Development administrator", ["administrator"], [], 0, false, 0, 0)) });
         }
     }
 }

@@ -39,6 +39,13 @@ public static class AdminEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
         var security = app.MapGroup("/api/security").WithTags("Security");
+        if (!app.ServiceProvider.GetRequiredService<IConfiguration>().GetValue("Security:Enabled", true))
+        {
+            security.Map("/{**path}", () => SecurityHttpExtensions.Error(
+                StatusCodes.Status503ServiceUnavailable, "security_disabled", "Security administration is disabled."))
+                .AllowAnonymous();
+            return;
+        }
 
         var users = security.MapGroup("/users");
         users.MapGet("", async (ISecurityAdminService service, CancellationToken ct, string? search = null, int page = 1, int pageSize = 25) =>

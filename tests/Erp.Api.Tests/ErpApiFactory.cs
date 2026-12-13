@@ -40,16 +40,7 @@ public sealed class ErpApiFactory : WebApplicationFactory<Program>
 
     internal ErpApiFactory(bool omitJwtConfiguration)
     {
-        // WebApplicationFactory applies ConfigureAppConfiguration only while the host is built, which is
-        // after Program reads builder.Configuration. Environment variables are part of the default
-        // configuration sources and are therefore visible to the entry point on the first line.
-        Environment.SetEnvironmentVariable("ConnectionStrings__Erp", "Server=127.0.0.1;Database=ErpApiTests;User Id=sa;Password=***;TrustServerCertificate=true");
-        Environment.SetEnvironmentVariable("Security__Jwt__Issuer", "Erp.Tests");
-        Environment.SetEnvironmentVariable("Security__Jwt__Audience", "Erp.Tests");
         OmitJwtConfiguration = omitJwtConfiguration;
-        Environment.SetEnvironmentVariable("Security__Jwt__SigningKey", omitJwtConfiguration ? null : JwtSigningKey);
-        Environment.SetEnvironmentVariable("Security__BootstrapOnStartup", "false");
-        Environment.SetEnvironmentVariable("Security__ApplyMigrationsOnStartup", "false");
     }
 
     public bool? SecurityEnabled { get; set; } = true;
@@ -58,7 +49,28 @@ public sealed class ErpApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        // WebApplicationFactory applies ConfigureAppConfiguration only while the host is built, which is
+        // after Program reads builder.Configuration. Environment variables are part of the default
+        // configuration sources and are therefore visible to the entry point on the first line.
+        Environment.SetEnvironmentVariable("ConnectionStrings__Erp", "Server=127.0.0.1;Database=ErpApiTests;User Id=sa;Password=***;TrustServerCertificate=true");
+        Environment.SetEnvironmentVariable("Security__Jwt__Issuer", "Erp.Tests");
+        Environment.SetEnvironmentVariable("Security__Jwt__Audience", "Erp.Tests");
+        Environment.SetEnvironmentVariable("Security__Jwt__SigningKey", OmitJwtConfiguration ? null : JwtSigningKey);
+        Environment.SetEnvironmentVariable("Security__BootstrapOnStartup", "false");
+        Environment.SetEnvironmentVariable("Security__ApplyMigrationsOnStartup", "false");
         Environment.SetEnvironmentVariable("Security__Enabled", SecurityEnabled?.ToString());
+        if (SecurityEnabled == false)
+        {
+            foreach (var key in new[] { "ConnectionStrings__Erp", "Security__Jwt__Issuer", "Security__Jwt__Audience", "Security__Jwt__SigningKey", "Security__BootstrapOnStartup", "Security__ApplyMigrationsOnStartup" })
+                Environment.SetEnvironmentVariable(key, null);
+            builder.UseEnvironment("Testing");
+            builder.ConfigureAppConfiguration((_, configuration) =>
+            {
+                configuration.Sources.Clear();
+                configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Security:Enabled"] = "false" });
+            });
+            return;
+        }
         // Avoid local Development settings/user-secrets supplying the key omitted by this regression.
         builder.UseEnvironment("Testing");
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
@@ -87,7 +99,7 @@ public sealed class ErpApiFactory : WebApplicationFactory<Program>
 
     public async Task<HttpClient> CreateApiClientAsync()
     {
-        await EnsureSeededAsync();
+        if (SecurityEnabled != false) await EnsureSeededAsync();
         return CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
     }
 

@@ -1,16 +1,24 @@
-# ERP-054: temporary configuration-only auth bypass
+# ERP-054: temporary credential-free development bypass
 
 `Security:Enabled` defaults to `true`, including when the key is absent. Tracked
 API/Web base settings explicitly enable security; local ignored Development
 settings alone opt out. Never expose a bypass host on an untrusted network.
 
-When disabled, the API resolves the **existing bootstrap administrator** by the
-existing `SecurityBootstrapper.AdminUserName` and administrator-role membership,
-requires an active account, and installs that database identity for the request.
-No fixed user id, account creation, token issuance, password-state update or
-migration is involved. Missing administrator returns 503; incompatible database
-schema remains an error, never a fallback identity. API startup bootstrap is
-skipped in bypass mode, even when BootstrapOnStartup is configured true.
+When disabled, the API skips all security EF/Identity/DbContext, stores,
+bootstrapper, permission services and JWT registrations. Neither
+`ConnectionStrings:Erp` nor `Security:Jwt:SigningKey` is required. The former
+existing-database-admin requirement is superseded: `DevelopmentIdentityMiddleware`
+installs the fixed integer actor **1**, username `development`, display name
+`Development administrator`, administrator role, with no database access.
+`/api/me` returns that development profile to anonymous HTTP callers (the middleware
+supplies the request identity), without tokens, cookies or password/idle gates.
+Security administration/session and authentication endpoints explicitly return
+503 `security_disabled`; their database-backed handlers are not mapped.
+
+The HTTP-context audit interceptor remains registered and reads the same integer
+actor directly from claims, without security database calls. Future business
+contexts may use it; security schema/audit foreign-key changes are not part of
+this bypass. No account is created, and no migration or bootstrap runs.
 
 Web obtains this identity from `/api/me`, server-to-server with the direct client;
 no Web Infrastructure/database reference or BFF token/session is required. The
@@ -25,29 +33,25 @@ dotnet build Erp.sln --nologo
 dotnet test Erp.sln --no-build --nologo
 ```
 
-API integration tests use isolated SQLite, not the configured remote database.
-They cover disabled anonymous access with actual seeded database admin identity,
-missing admin failure, and true/missing flag rejection. Existing enabled tests
-cover unauthorized, forbidden, forced-password, refresh and lockout paths. Web
-host tests cover direct shell with no session/token and enabled login redirect;
-registry tests ensure all seven Security windows disappear.
+Disabled API WebApplicationFactory coverage configures **only**
+`Security:Enabled=false`, omitting both ConnectionStrings and SigningKey, without
+registering a test database or seeding. It checks startup, anonymous `/api/me` 200,
+fixed actor/interceptor, absent security services and explicit 503 endpoints.
+Enabled tests use isolated SQLite and cover unauthorized, forbidden,
+forced-password, refresh and lockout paths. True/missing flags still require JWT
+configuration. Web host tests cover direct shell with no session/token and enabled
+login redirect; registry tests ensure all seven Security windows disappear.
 
-## Starting safely (operator-controlled)
+## Live verification (operator-controlled)
 
-Before starting API, confirm the target database already has the approved
-integer-key schema and existing administrator. Do **not** apply ERP-052 migration
-as part of this feature. Supply connection/JWT secrets externally, never in the
-commands or tracked files. Retain `Security__ApplyMigrationsOnStartup=false` and
-`Security__BootstrapOnStartup=false` during manual verification.
+No local Development configuration is changed by this fix. The operator owns
+restoring any real connection/JWT configuration and starting hosts. Disabled
+security needs only `Security__Enabled=false` on both hosts, plus Web's API URL.
+Check `/api/me` is 200 and `/api/security/users` is 503, and open the shell directly:
+fixed development name, no sign-in/password redirect, no Security launcher entries.
 
-```sh
-ASPNETCORE_ENVIRONMENT=Development Security__BootstrapOnStartup=false Security__ApplyMigrationsOnStartup=false dotnet run --no-launch-profile --project src/Erp.Api --urls http://127.0.0.1:5091
-ASPNETCORE_ENVIRONMENT=Development Api__BaseUrl=http://127.0.0.1:5091 dotnet run --no-launch-profile --project src/Erp.App.Web --urls http://127.0.0.1:5088
-curl -i http://127.0.0.1:5091/api/me
-curl -i http://127.0.0.1:5091/api/security/users
-```
-
-Open `http://127.0.0.1:5088/` directly: actual administrator display name, shell,
-no sign-in/password redirect, no Security launcher/palette entries. Repeat with
-`Security__Enabled=true` on **both** hosts: anonymous API is 401 and Web redirects
-to login. Automated host coverage is not a claim of live browser verification.
+Enabled live verification requires real external connection/JWT configuration;
+do not fabricate credentials or apply migrations as part of this fix. Keep
+`Security__ApplyMigrationsOnStartup=false` and `Security__BootstrapOnStartup=false`
+for manual verification. Anonymous API must return 401 and Web redirect to login.
+Automated in-process host coverage is not a claim of live browser/SQL verification.
