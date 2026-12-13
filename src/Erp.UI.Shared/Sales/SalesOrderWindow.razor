@@ -1,51 +1,82 @@
 @using Erp.Contracts.Sales
 @using Erp.UI.Shared.Forms
+@using System.Globalization
 @inject ISalesApi Api
 
-<div dir="rtl" class="pa-4" data-testid="sales-order-window">
-    <MudText Typo="Typo.h6">اعلام نیاز فروش — برنامه‌ریزی</MudText>
-    @if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
-    @if (saved is not null) { <MudAlert Severity="Severity.Success">سفارش @saved.OrderNumber با شناسه @saved.Id ثبت شد.</MudAlert> }
-    <MudButton OnClick="LoadAsync" Disabled="busy">بارگذاری مجدد اطلاعات</MudButton>
-    <MudAutocomplete T="SalesLookup" Label="جستجوی مشتری" Value="customer" ValueChanged="@(value => customer = value)" SearchFunc="SearchCustomers" ToStringFunc="@(x => x?.Title ?? "")" Clearable="true" />
-    <MudSelect T="long" Label="گروه کالا" Value="groupId" ValueChanged="GroupChanged">
-        @foreach (var group in groups) { <MudSelectItem T="long" Value="group.Id">@group.Title</MudSelectItem> }
-    </MudSelect>
-    <MudSelect T="long" Label="کالا" @bind-Value="productId">
-        @foreach (var product in products) { <MudSelectItem T="long" Value="product.Id">@product.Title</MudSelectItem> }
-    </MudSelect>
-    <MudNumericField T="decimal" Label="مقدار" @bind-Value="quantity" Min="0.0001m" />
-    <MudSelect T="int" Label="واحد" @bind-Value="unitId">
-        @foreach (var unit in config.Units) { <MudSelectItem T="int" Value="@((int)unit.Id)">@unit.Title</MudSelectItem> }
-    </MudSelect>
-    <MudTextField T="string" Label="یادداشت قلم" @bind-Value="itemNotes" MaxLength="1000" />
-    <MudButton OnClick="AddItem" Disabled="@(busy || productId <= 0 || unitId <= 0 || quantity <= 0)">افزودن قلم</MudButton>
-    @foreach (var item in items.ToArray())
-    {
-        <MudPaper Class="pa-2 my-2"><span>@item.Title — @item.Request.Quantity</span><MudButton OnClick="@(() => items.Remove(item))">حذف</MudButton></MudPaper>
-    }
-    <MudTextField T="string" Label="شماره سفارش" @bind-Value="number" Required="true" MaxLength="50" />
-    <ErpDatePicker Label="تاریخ سفارش" @bind-Value="date" />
-    <MudSelect T="int" Label="نوع فروش" @bind-Value="salesTypeId">
-        @foreach (var type in config.SalesTypes) { <MudSelectItem T="int" Value="@((int)type.Id)">@type.Title</MudSelectItem> }
-    </MudSelect>
-    <MudTextField T="string" Label="توضیحات سفارش" @bind-Value="notes" Lines="2" MaxLength="2000" />
-    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Register" Disabled="@(busy || !loaded || customer is null || items.Count == 0 || string.IsNullOrWhiteSpace(number) || date is null || salesTypeId <= 0)">ثبت سفارش</MudButton>
+<MudRTLProvider RightToLeft="true">
+<div dir="rtl" class="sales-order erp-content-fluid" data-testid="sales-order-window">
+    <div class="sales-order-scroll">
+        <header class="sales-heading">
+            <MudText Typo="Typo.h6">اعلام نیاز فروش</MudText>
+            <MudButton Size="Size.Small" OnClick="LoadAsync" Disabled="busy">بارگذاری مجدد اطلاعات</MudButton>
+        </header>
+        @if (error is not null) { <MudAlert Severity="Severity.Error">@PersianDigits.Format(error)</MudAlert> }
+        @if (saved is not null) { <MudAlert Severity="Severity.Success">سفارش @PersianDigits.Format(saved.OrderNumber) ثبت شد.</MudAlert> }
+        <section class="sales-header" aria-label="اطلاعات سفارش">
+            <MudAutocomplete T="SalesLookup" Label="مشتری" Placeholder="انتخاب کنید…" Value="customer" ValueChanged="@(value => customer = value)" SearchFunc="SearchCustomers" ToStringFunc="LookupText" Clearable="true" ResetValueOnEmptyText="true" MaxItems="@((int?)null)" Disabled="busy" Margin="Margin.Dense" Variant="Variant.Outlined" />
+            <MudTextField T="string" Label="شماره سفارش" Value="@PersianDigits.Format(number)" ValueChanged="@(value => number = SalesNumber.Normalize(value))" Immediate="true" Required="true" MaxLength="50" Disabled="busy" Margin="Margin.Dense" Variant="Variant.Outlined" />
+            <ErpDatePicker Label="تاریخ سفارش" @bind-Value="date" Disabled="busy" />
+            <MudSelect T="int?" Label="نوع فروش" Placeholder="انتخاب کنید…" @bind-Value="salesTypeId" Disabled="busy" Margin="Margin.Dense" Variant="Variant.Outlined" ToStringFunc="SalesTypeText" Clearable="true" Dense="true">
+                @foreach (var type in config.SalesTypes) { <MudSelectItem T="int?" Value="@((int?)type.Id)">@LookupText(type)</MudSelectItem> }
+            </MudSelect>
+            <div class="sales-header-notes"><MudTextField T="string" Label="توضیحات سفارش" @bind-Value="notes" Lines="2" MaxLength="2000" Disabled="busy" Margin="Margin.Dense" Variant="Variant.Outlined" /></div>
+        </section>
+        <div class="sales-heading sales-items-heading">
+            <MudText Typo="Typo.subtitle1">اقلام سفارش</MudText>
+            <MudButton data-add-row OnClick="AddRow" Disabled="@(busy || rows.Count >= 200)" StartIcon="@Icons.Material.Filled.Add" Size="Size.Small" Variant="Variant.Outlined">افزودن ردیف</MudButton>
+        </div>
+        <div class="sales-table-scroll">
+            <table class="sales-items" aria-label="اقلام سفارش">
+                <thead><tr><th>ردیف</th><th>گروه کالا</th><th>کالا</th><th>مقدار</th><th>واحد</th><th>یادداشت قلم</th><th>حذف</th></tr></thead>
+                <tbody>
+                @foreach (var row in rows)
+                {
+                    <tr @key="row" data-row>
+                        <td>@PersianDigits.Format((rows.IndexOf(row) + 1).ToString(CultureInfo.InvariantCulture))</td>
+                        <td><MudSelect T="long?" Label="گروه کالا" Placeholder="انتخاب کنید…" Value="row.GroupId" ValueChanged="@(value => GroupChanged(row, value))" ToStringFunc="GroupText" Disabled="busy" Clearable="true" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined">
+                            @foreach (var group in groups) { <MudSelectItem T="long?" Value="@((long?)group.Id)">@LookupText(group)</MudSelectItem> }
+                        </MudSelect></td>
+                        <td><MudAutocomplete @key="(row, row.GroupVersion)" T="SalesLookup" Label="کالا" Placeholder="انتخاب کنید…" Value="row.Product" ValueChanged="@(value => row.Product = value)" SearchFunc="@((search, ct) => Search(row.Products, search, ct))" ToStringFunc="LookupText" MaxItems="@((int?)null)" MinCharacters="0" Clearable="true" ResetValueOnEmptyText="true" Disabled="@(busy || row.GroupId is null || row.Loading)" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined">
+                            <NoItemsTemplate><MudText Class="pa-2">کالایی یافت نشد.</MudText></NoItemsTemplate>
+                        </MudAutocomplete>
+                        @if (row.Loading) { <small role="status">در حال دریافت کالاها…</small> }
+                        @if (row.Error is not null) { <small role="alert">@PersianDigits.Format(row.Error)</small> }
+                        </td>
+                        <td><label class="sales-quantity-label">مقدار<input data-quantity aria-label="مقدار" inputmode="decimal" value="@row.QuantityText" @oninput="@(e => SetQuantity(row, e.Value?.ToString()))" disabled="@busy" aria-invalid="@(row.QuantityText.Length > 0 && !row.ValidQuantity ? "true" : "false")" /></label>
+                            @if (row.QuantityText.Length > 0 && !row.ValidQuantity) { <small role="alert">مقدار مثبت با حداکثر چهار رقم اعشار وارد کنید.</small> }
+                        </td>
+                        <td><MudSelect T="int?" Label="واحد" Placeholder="انتخاب کنید…" @bind-Value="row.UnitId" ToStringFunc="UnitText" Disabled="busy" Clearable="true" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined">
+                            @foreach (var unit in config.Units) { <MudSelectItem T="int?" Value="@((int?)unit.Id)">@LookupText(unit)</MudSelectItem> }
+                        </MudSelect></td>
+                        <td><MudTextField T="string" Label="یادداشت قلم" @bind-Value="row.Notes" MaxLength="1000" Disabled="busy" Margin="Margin.Dense" Variant="Variant.Outlined" /></td>
+                        <td><MudIconButton data-remove-row Icon="@Icons.Material.Filled.DeleteOutline" aria-label="حذف ردیف" OnClick="@(() => rows.Remove(row))" Disabled="busy" Size="Size.Small" /></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="sales-total" data-total aria-live="polite">جمع مقدار: <strong>@SalesNumber.Format(rows.Where(x => x.ValidQuantity).Sum(x => x.Quantity))</strong></div>
+    </div>
+    <footer class="sales-footer">
+        <MudButton data-register Color="Color.Primary" Variant="Variant.Filled" OnClick="Register" Disabled="@(!CanRegister)">ثبت سفارش</MudButton>
+        <MudButton data-cancel Variant="Variant.Outlined" OnClick="Cancel" Disabled="busy">انصراف</MudButton>
+    </footer>
 </div>
+</MudRTLProvider>
 
 @code {
     private SalesConfiguration config = new([], [], []);
-    private IReadOnlyList<SalesLookup> customers = [], groups = [], products = [];
+    private IReadOnlyList<SalesLookup> customers = [], groups = [];
     private SalesLookup? customer;
-    private long groupId, productId;
-    private int unitId, salesTypeId;
-    private decimal quantity = 1;
+    private int? salesTypeId;
     private string number = "";
-    private string? notes, itemNotes, error;
+    private string? notes, error;
     private DateTime? date = DateTime.Today;
     private bool busy, loaded;
     private SalesOrderResponse? saved;
-    private readonly List<(SalesOrderItemRequest Request, string Title)> items = [];
+    private readonly List<OrderRow> rows = [new()];
+    private bool CanRegister => !busy && loaded && customer is not null && rows.Count > 0 && rows.All(x => x.Product is not null && x.UnitId is > 0 && x.ValidQuantity && !x.Loading) && !string.IsNullOrWhiteSpace(number) && date is not null && salesTypeId is > 0;
+
     protected override Task OnInitializedAsync() => LoadAsync();
     private async Task LoadAsync()
     {
@@ -60,34 +91,69 @@
         catch (Exception e) { error = e.Message; }
         finally { busy = false; }
     }
-    private Task<IEnumerable<SalesLookup>> SearchCustomers(string search, CancellationToken ct)
+    private static string LookupText(SalesLookup? value) => value is null ? "" : PersianDigits.Format(string.IsNullOrWhiteSpace(value.Code) ? value.Title : $"{value.Title} — {value.Code}");
+    private string GroupText(long? id) => LookupText(groups.FirstOrDefault(x => x.Id == id));
+    private string UnitText(int? id) => LookupText(config.Units.FirstOrDefault(x => x.Id == id));
+    private string SalesTypeText(int? id) => LookupText(config.SalesTypes.FirstOrDefault(x => x.Id == id));
+    private Task<IEnumerable<SalesLookup>> SearchCustomers(string search, CancellationToken ct) => Search(customers, search, ct);
+    private static Task<IEnumerable<SalesLookup>> Search(IReadOnlyList<SalesLookup> source, string search, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult(customers.Where(x => string.IsNullOrEmpty(search) || x.Title.Contains(search, StringComparison.CurrentCultureIgnoreCase)));
+        var term = SalesNumber.Normalize(search).Trim();
+        return Task.FromResult(source.Where(x => term.Length == 0 || SalesNumber.Normalize(x.Title).Contains(term, StringComparison.CurrentCultureIgnoreCase) || SalesNumber.Normalize(x.Code).Contains(term, StringComparison.OrdinalIgnoreCase)));
     }
-    private async Task GroupChanged(long value)
+    private async Task GroupChanged(OrderRow row, long? value)
     {
-        groupId = value; productId = 0; products = []; error = null;
-        try { products = await Api.GetAsync<List<SalesLookup>>($"/api/sales/product-groups/{value}/products?groupingId=576"); }
-        catch (Exception e) { error = e.Message; }
+        row.GroupId = value; row.Product = null; row.Products = []; row.Error = null;
+        var version = ++row.GroupVersion;
+        row.Loading = value is not null;
+        if (value is null) return;
+        try
+        {
+            var products = await Api.GetAsync<List<SalesLookup>>($"/api/sales/product-groups/{value.Value}/products?groupingId=576");
+            if (row.GroupVersion == version && rows.Contains(row)) row.Products = products;
+        }
+        catch (Exception e) { if (row.GroupVersion == version && rows.Contains(row)) row.Error = e.Message; }
+        finally { if (row.GroupVersion == version) row.Loading = false; }
     }
-    private void AddItem()
+    private void AddRow() { if (!busy && rows.Count < 200) rows.Add(new()); }
+    private static void SetQuantity(OrderRow row, string? text)
     {
-        var product = products.SingleOrDefault(x => x.Id == productId);
-        if (product is null || quantity <= 0 || unitId <= 0) return;
-        items.Add((new(productId, quantity, unitId, itemNotes), product.Title)); itemNotes = null;
+        row.QuantityText = PersianDigits.Format(SalesNumber.Normalize(text)).Replace('.', '٫').Replace(',', '٬');
+        row.ValidQuantity = SalesNumber.TryQuantity(text, out var value);
+        row.Quantity = value;
+    }
+    private void Cancel()
+    {
+        customer = null; salesTypeId = null; number = ""; notes = null; date = DateTime.Today; error = null; saved = null;
+        rows.Clear(); rows.Add(new());
     }
     private async Task Register()
     {
-        if (customer is null || date is null) return;
+        if (!CanRegister) return;
         busy = true; error = null; saved = null;
         try
         {
-            var created = await Api.CreateAsync(new(number, customer.Id, DateOnly.FromDateTime(date.Value), salesTypeId, notes, items.Select(x => x.Request).ToList()));
+            var created = await Api.CreateAsync(new(number, customer!.Id, DateOnly.FromDateTime(date!.Value), salesTypeId!.Value, notes,
+                rows.Select(x => new SalesOrderItemRequest(x.Product!.Id, x.Quantity, x.UnitId!.Value, x.Notes)).ToList()));
             saved = await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{created.Id}");
-            items.Clear(); number = "";
+            rows.Clear(); rows.Add(new()); number = "";
         }
         catch (Exception e) { error = e.Message; }
         finally { busy = false; }
+    }
+    private sealed class OrderRow
+    {
+        public long? GroupId { get; set; }
+        public SalesLookup? Product { get; set; }
+        public IReadOnlyList<SalesLookup> Products { get; set; } = [];
+        public int? UnitId { get; set; }
+        public string QuantityText { get; set; } = "";
+        public decimal Quantity { get; set; }
+        public bool ValidQuantity { get; set; }
+        public string? Notes { get; set; }
+        public bool Loading { get; set; }
+        public int GroupVersion { get; set; }
+        public string? Error { get; set; }
     }
 }
