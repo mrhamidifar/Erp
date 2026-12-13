@@ -66,9 +66,74 @@ public sealed class SalesOrderInteractionTests
         provider.Find(".mud-list-item").Click();
         cut.Find("[data-add-row]").Click();
         Assert.Equal(api.Products[24], cut.FindComponents<MudAutocomplete<SalesLookup>>()[1].Instance.GetState(x => x.Value));
-        Assert.True(cut.FindComponents<MudAutocomplete<SalesLookup>>()[2].Instance.Disabled);
+        Assert.False(cut.FindComponents<MudAutocomplete<SalesLookup>>()[2].Instance.Disabled);
         Assert.All(cut.FindAll("input[role='combobox']"), input => Assert.DoesNotContain("410025", input.GetAttribute("value") ?? ""));
         Assert.All(cut.FindAll("input[role='combobox']"), input => Assert.NotEqual("0", input.GetAttribute("value")));
+    }
+
+    [Fact]
+    public async Task Header_group_is_next_to_customer_and_shared_by_every_row()
+    {
+        var api = new FakeSalesApi();
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderWindow>();
+        cut.Find("[data-add-row]").Click();
+        var group = Assert.Single(cut.FindComponents<MudSelect<long?>>());
+        Assert.Contains("مشتری", cut.Find(".sales-header > :first-child").TextContent);
+        Assert.Contains("گروه کالا", cut.Find(".sales-header > :nth-child(2)").TextContent);
+        Assert.DoesNotContain("گروه کالا", cut.Find("table").TextContent);
+        await cut.InvokeAsync(() => group.Instance.ValueChanged.InvokeAsync((long?)997));
+        Assert.Single(api.Paths, x => x == "/api/sales/product-groups/997/products?groupingId=576");
+        cut.Find("[data-add-row]").Click();
+        foreach (var product in cut.FindComponents<MudAutocomplete<SalesLookup>>().Skip(1))
+        {
+            Assert.False(product.Instance.Disabled);
+            Assert.Null(product.Instance.MaxItems);
+            Assert.Equal(api.Products, await product.Instance.SearchFunc!("", default)!);
+        }
+        Assert.All(cut.FindComponents<MudAutocomplete<SalesLookup>>().Skip(1), x => Assert.Null(x.Instance.GetState(y => y.Value)));
+    }
+
+    [Fact]
+    public async Task Changing_group_immediately_clears_all_products_but_preserves_other_row_fields()
+    {
+        var pendingProducts = new TaskCompletionSource<List<SalesLookup>>();
+        var api = new FakeSalesApi();
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderWindow>();
+        var group = cut.FindComponents<MudSelect<long?>>().Single();
+        await cut.InvokeAsync(() => group.Instance.ValueChanged.InvokeAsync((long?)997));
+        cut.Find("[data-add-row]").Click();
+        var oldProduct = cut.FindComponents<MudAutocomplete<SalesLookup>>()[1].Instance;
+        for (var i = 0; i < 2; i++)
+        {
+            var index = i;
+            await cut.InvokeAsync(() => cut.FindComponents<MudAutocomplete<SalesLookup>>()[index + 1].Instance.ValueChanged.InvokeAsync(api.Products[index]));
+            cut.FindAll("input[data-quantity]")[index].Input("۱۲٫۵");
+            var unit = cut.FindComponents<MudSelect<int?>>().Where(x => x.Instance.Label == "واحد").ElementAt(index);
+            await cut.InvokeAsync(() => unit.Instance.ValueChanged.InvokeAsync((int?)2));
+            cut.FindComponents<MudTextField<string>>().Where(x => x.Instance.Label == "یادداشت قلم").ElementAt(index).Find("input").Change("یادداشت محفوظ");
+        }
+        api.ProductLoader = _ => pendingProducts.Task;
+        Task? pending = null;
+        await cut.InvokeAsync(() => { pending = group.Instance.ValueChanged.InvokeAsync((long?)998); });
+        Assert.Contains("کالاهای انتخاب‌شده در همه ردیف‌ها پاک شدند", cut.Find("[data-products-cleared]").TextContent);
+        Assert.All(cut.FindComponents<MudAutocomplete<SalesLookup>>().Skip(1), x =>
+        {
+            Assert.True(x.Instance.Disabled);
+            Assert.Null(x.Instance.GetState(y => y.Value));
+        });
+        Assert.Empty(await cut.FindComponents<MudAutocomplete<SalesLookup>>()[1].Instance.SearchFunc!("", default)!);
+        // A delayed callback from an old autocomplete must not restore a previous group's product.
+        await cut.InvokeAsync(() => oldProduct.ValueChanged.InvokeAsync(api.Products[0]));
+        Assert.All(cut.FindComponents<MudAutocomplete<SalesLookup>>().Skip(1), x => Assert.Null(x.Instance.GetState(y => y.Value)));
+        pendingProducts.SetResult([new(55, "کالای جدید", "NEW")]);
+        await pending!;
+        Assert.All(cut.FindAll("input[data-quantity]"), x => Assert.Equal("۱۲٫۵", x.GetAttribute("value")));
+        Assert.All(cut.FindComponents<MudSelect<int?>>().Where(x => x.Instance.Label == "واحد"), x => Assert.Equal(2, x.Instance.GetState(y => y.Value)));
+        Assert.All(cut.FindComponents<MudTextField<string>>().Where(x => x.Instance.Label == "یادداشت قلم"), x => Assert.Equal("یادداشت محفوظ", x.Find("input").GetAttribute("value")));
+        Assert.Contains("۲۵", cut.Find("[data-total]").TextContent);
+        Assert.All(cut.FindComponents<MudAutocomplete<SalesLookup>>().Skip(1), x => Assert.False(x.Instance.Disabled));
     }
 
     [Fact]
@@ -102,7 +167,7 @@ public sealed class SalesOrderInteractionTests
         var current = cut.FindComponents<MudAutocomplete<SalesLookup>>()[1];
         Assert.Equal(55, current.Instance.GetState(x => x.Value)!.Id);
         Assert.Equal(55, Assert.Single((await current.Instance.SearchFunc!("", default)!)!).Id);
-        Assert.True(cut.FindComponents<MudAutocomplete<SalesLookup>>()[2].Instance.Disabled);
+        Assert.False(cut.FindComponents<MudAutocomplete<SalesLookup>>()[2].Instance.Disabled);
     }
 
     [Fact]
@@ -121,7 +186,7 @@ public sealed class SalesOrderInteractionTests
         for (var i = 0; i < 2; i++)
         {
             var index = i;
-            await cut.InvokeAsync(() => cut.FindComponents<MudSelect<long?>>()[index].Instance.ValueChanged.InvokeAsync((long?)997));
+            if (index == 0) await cut.InvokeAsync(() => cut.FindComponents<MudSelect<long?>>().Single().Instance.ValueChanged.InvokeAsync((long?)997));
             await cut.InvokeAsync(() => cut.FindComponents<MudAutocomplete<SalesLookup>>()[index + 1].Instance.ValueChanged.InvokeAsync(api.Products[index]));
             var unit = cut.FindComponents<MudSelect<int?>>().Where(x => x.Instance.Label == "واحد").ElementAt(index);
             await cut.InvokeAsync(() => unit.Instance.ValueChanged.InvokeAsync((int?)2));
@@ -143,17 +208,17 @@ public sealed class SalesOrderInteractionTests
     }
 
     [Fact]
-    public async Task Clearing_group_clears_product_without_requesting_zero_and_errors_stay_on_row()
+    public async Task Clearing_group_clears_product_without_requesting_zero_and_errors_stay_in_header()
     {
         var api = new FakeSalesApi { ProductLoader = _ => Task.FromException<List<SalesLookup>>(new InvalidOperationException("دریافت ناموفق")) };
         await using var ctx = Context(api);
         var cut = ctx.Render<SalesOrderWindow>();
         var group = cut.FindComponents<MudSelect<long?>>().Single();
         await cut.InvokeAsync(() => group.Instance.ValueChanged.InvokeAsync((long?)997));
-        Assert.Contains("دریافت ناموفق", cut.Find("tbody [role='alert']").TextContent);
+        Assert.Contains("دریافت ناموفق", cut.Find(".sales-header [role='alert']").TextContent);
         await cut.InvokeAsync(() => group.Instance.ValueChanged.InvokeAsync((long?)null));
         Assert.True(cut.FindComponents<MudAutocomplete<SalesLookup>>().Last().Instance.Disabled);
-        Assert.Empty(cut.FindAll("tbody [role='alert']"));
+        Assert.Empty(cut.FindAll(".sales-header [role='alert']"));
         Assert.DoesNotContain(api.Paths, path => path.Contains("/0/", StringComparison.Ordinal));
     }
 
