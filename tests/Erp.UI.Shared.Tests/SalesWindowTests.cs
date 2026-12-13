@@ -9,5 +9,6 @@ public sealed class SalesWindowTests
         var windows = await new InMemoryWindowRegistry().GetWindowsAsync(default);
         var sales = Assert.Single(windows, x => x.Code == "sales-order");
         Assert.Equal("sales.orders.sales_order", sales.PermissionKey);
+        Assert.Equal("برنامه‌ریزی", sales.ModulePath);
     }
 }

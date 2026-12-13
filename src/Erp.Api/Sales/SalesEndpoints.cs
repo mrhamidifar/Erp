@@ -31,7 +31,7 @@ public static class SalesEndpoints
         // Secure mode uses existing authenticated administrator role until sales permission catalog is approved.
         if (enabled) group.RequireAuthorization(policy => policy.RequireAuthenticatedUser().RequireRole("administrator"));
         else group.RequireAuthorization();
-        group.MapGet("/customers", async (IRahkaranGateway gateway, CancellationToken ct, int state = 0) => Results.Ok(await gateway.GetCustomersAsync(state, ct)));
+        group.MapGet("/customers", async (IRahkaranGateway gateway, CancellationToken ct, int state = 2) => Results.Ok(await gateway.GetCustomersAsync(state, ct)));
         group.MapGet("/product-groups", async (IRahkaranGateway gateway, CancellationToken ct, int groupingId = 576) => Results.Ok(await gateway.GetProductGroupsAsync(groupingId, ct)));
         group.MapGet("/product-groups/{groupId:long}/products", async (long groupId, IRahkaranGateway gateway, CancellationToken ct, int groupingId = 576) => Results.Ok(await gateway.GetProductsInGroupAsync(groupId, groupingId, ct)));
         group.MapGet("/configuration", async (ISalesOrderStore store, CancellationToken ct) => Results.Ok(await store.GetConfigurationAsync(ct)));

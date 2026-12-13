@@ -3,7 +3,7 @@
 @inject ISalesApi Api
 
 <div dir="rtl" class="pa-4" data-testid="sales-order-window">
-    <MudText Typo="Typo.h6">سفارش فروش مشتری</MudText>
+    <MudText Typo="Typo.h6">اعلام نیاز فروش — برنامه‌ریزی</MudText>
     @if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
     @if (saved is not null) { <MudAlert Severity="Severity.Success">سفارش @saved.OrderNumber با شناسه @saved.Id ثبت شد.</MudAlert> }
     <MudButton OnClick="LoadAsync" Disabled="busy">بارگذاری مجدد اطلاعات</MudButton>
@@ -52,9 +52,9 @@
         busy = true; loaded = false; error = null;
         try
         {
-            config = await Api.GetAsync<SalesConfiguration>("/api/sales/configuration");
             customers = await Api.GetAsync<List<SalesLookup>>("/api/sales/customers?state=2");
             groups = await Api.GetAsync<List<SalesLookup>>("/api/sales/product-groups?groupingId=576");
+            config = await Api.GetAsync<SalesConfiguration>("/api/sales/configuration");
             loaded = true;
         }
         catch (Exception e) { error = e.Message; }

@@ -1,6 +1,9 @@
 # ERP-056/057/058 sales implementation evidence
 
-## Scope
+# ERP-060 ownership
+
+The sales customer-need form is owned by the **Planning (برنامه‌ریزی)** module. Follow-up concerns—sourcing, readiness date, and dispatch—belong to Planning. The existing code and database schema remain under the current `sales` names for now; no rename is performed in ERP-060. The launcher label and form title identify the module as Planning.
+
 
 Independent `SalesDbContext`, schema `sales`, separate migration history `sales.__EFMigrationsHistory`.
 Tables: SalesType, Unit, OrderStatus, SalesOrder, SalesOrderItem. Each has integer identity and six audit fields. All actor FKs reference existing `security.User` with RESTRICT; the reference-only mapping is excluded from sales migrations. Never seed the development actor in security. Creation in bypass explicitly checks existing User Id=1.
