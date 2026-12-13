@@ -51,9 +51,10 @@ public sealed class SalesOrderStore(SalesDbContext db, IConfiguration configurat
             throw new SalesUnavailableException("Development audit actor security.User Id=1 does not exist. Architect must provision/approve audit actor.");
         if (order.Items.Count is < 1 or > 99 || order.HeaderProductGroupId is null or <= 0)
             throw new SalesValidationException("A header product group and 1–99 items are required.");
-        var zoneId = configuration["Sales:NumberingTimeZoneId"];
+        // ERP-067: the approved business timezone is Tehran; an omitted setting must not disable sales.
+        var zoneId = configuration["Sales:NumberingTimeZoneId"] ?? "Asia/Tehran";
         if (string.IsNullOrWhiteSpace(zoneId))
-            throw new SalesUnavailableException("Sales:NumberingTimeZoneId requires an approved explicit time zone (for example UTC or Asia/Tehran).");
+            zoneId = "Asia/Tehran";
         TimeZoneInfo zone;
         try { zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId); }
         catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)

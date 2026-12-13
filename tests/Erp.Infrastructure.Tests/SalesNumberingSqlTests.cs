@@ -88,6 +88,29 @@ public sealed class SalesNumberingSqlTests
                 Assert.Equal(2, await db.YearCounters.CountAsync());
                 Assert.Equal(1, (await db.YearCounters.SingleAsync(x => x.PersianYear == 1406)).LastValue);
             }
+            // ERP067: omitted configuration defaults to Tehran, crossing midnight at 20:30 UTC.
+            var missingConfig = new ConfigurationBuilder().Build();
+            Assert.Null(missingConfig["Sales:NumberingTimeZoneId"]);
+            foreach (var (instant, expected) in new[]
+            {
+                (new DateTimeOffset(2027, 3, 21, 20, 29, 59, TimeSpan.Zero), "060010002"),
+                (new DateTimeOffset(2027, 3, 21, 20, 30, 0, TimeSpan.Zero), "060020003")
+            })
+            {
+                await using var db = Context();
+                var order = Order();
+                await new SalesOrderStore(db, missingConfig, new Clock(instant)).AddAsync(order, default);
+                Assert.Equal(expected, order.OrderNumber);
+                Assert.Equal(expected + "01", order.Items[0].ItemNumber);
+                Assert.Equal(TimeSpan.Zero, order.CreatedAt.Offset);
+            }
+            await using (var db = Context())
+            {
+                var invalidConfig = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+                    { ["Sales:NumberingTimeZoneId"] = "Invalid/NotAZone" }).Build();
+                var error = await Assert.ThrowsAsync<SalesUnavailableException>(() => new SalesOrderStore(db, invalidConfig, new Clock()).AddAsync(Order(), default));
+                Assert.Equal("Sales:NumberingTimeZoneId is invalid.", error.Message);
+            }
         }
         finally
         {

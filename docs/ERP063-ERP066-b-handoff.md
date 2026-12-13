@@ -4,7 +4,7 @@ ERP066-b supersedes ERP066-a/065/064. New numbers are ASCII `yyDDDssss` (9 digit
 
 ## Explicit date basis prerequisite
 
-No established sales timezone convention was found. Creation therefore requires **explicit architect-approved `Sales:NumberingTimeZoneId`** (`Sales__NumberingTimeZoneId` environment variable). No fallback to host timezone and no ignored settings edited. Example valid identifiers: `UTC`, `Asia/Tehran`; neither is silently selected. Missing/invalid setting returns 503 `sales_unavailable`. Numbering derives the date from injected `TimeProvider.GetUtcNow()` converted into that zone once per creation. Audit timestamps remain UTC.
+ERP-067 explicitly approves **Asia/Tehran** as the numbering timezone. `Sales:NumberingTimeZoneId` (`Sales__NumberingTimeZoneId` environment variable) defaults to Asia/Tehran when omitted or blank; an explicitly invalid identifier returns 503 `sales_unavailable`. There is no host-local timezone fallback. Numbering derives the date from injected `TimeProvider.GetUtcNow()` converted into that zone once per creation. Audit timestamps remain UTC. Ignored Development configuration has not yet been updated.
 
 ## API / parent UI contract
 
