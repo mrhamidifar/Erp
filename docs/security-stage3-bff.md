@@ -15,6 +15,10 @@ Until final release, local development configuration is loaded from `src/Erp.Api
 
 Before release, restore user-secrets/environment-variable configuration, rotate all development passwords and signing keys, and audit/clean Git history of any accidentally committed secrets. Do not commit the local files. `AdminInitialPassword` seeds an empty database only: it does not reset an existing administrator's password. Web still requires HTTPS for its Secure cookie; use `https://localhost:5088` for browser login while API listens at `http://127.0.0.1:5091`.
 
+## Dev admin password recovery (ERP-050)
+
+Dev admin password: reseed local DB (ERP-050); no reset endpoint by design. Only `127.0.0.1:1433/ErpSecurityDev` may be dropped and recreated for this recovery. Apply migrations, then let the existing bootstrapper seed `admin` from `Security:AdminInitialPassword` with mandatory first-login password change. Never apply this recovery to the remote development database.
+
 ## Verification
 
 `dotnet build Erp.sln --nologo`

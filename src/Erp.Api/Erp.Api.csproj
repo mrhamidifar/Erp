@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
@@ -11,6 +11,7 @@
   </ItemGroup>
 
   <PropertyGroup>
+    <UserSecretsId>97e78da4-2c58-4849-9c16-1636b70973f0</UserSecretsId>
   </PropertyGroup>
 
 </Project>

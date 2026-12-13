@@ -21,22 +21,42 @@ Stage 3 memory-store restart semantics remain unchanged: restarting Web invalida
 
 Machine-readable results and screenshot SHA-256 handles: `security-stage4-evidence.json`. Raw browser results/screenshots are in `/home/mr/.hermes/profiles/erp-developer/cache/scratch/bff-probe/stage4-evidence/`. Scripts use runtime ephemeral credentials, never persisted values. Hosts were terminated after probes.
 
-## Acceptance a–l (explicit scope; original letter definitions were not available in the active request)
+## Original ERP-044 acceptance a–l (verbatim architect criteria)
 
-| Item | Status | Evidence / limitation |
+| Original criterion | Status | Evidence / limitation |
 |---|---|---|
-| a — build | PASSED | 0 warnings / 0 errors |
-| b — automated tests | PASSED | 95 tests and Node idle |
-| c — remote SQL | BLOCKED | `192.168.11.82/Erp2` credentials unavailable; local SQL is not a substitute |
-| d — anonymous denial | PASSED | Real HTTP Python: 401 users endpoint |
-| e — forbidden denial | PASSED | Real HTTP Python: restricted user 403 |
-| f — API operations | PARTIAL | Real browser/API operations above; full requested HTTP mutation matrix not separately recorded |
-| g — seven windows | PARTIAL | All seven real pages and principal mutations passed; node move/catalog selection, audit date/paging not exercised in browser |
-| h — unauthorized discovery/deep links | PASSED | Launcher, palette and denied deep-link assertions |
-| i — live permissions | PASSED | Same-login revoke closes/removes; restore reopens |
-| j — token isolation | PARTIAL | Secure opaque cookie/storage and actual SignalR scan; BFF-issued token exact values not observed |
-| k — visual/RTL/idle | PARTIAL | Login/tree/sessions vision reviewed; tree capture scrolled to bottom, normal/light titlebar order checked; other themes/states not rerun |
-| l — cleanup/TDD/review | PARTIAL | Independent exact-target SQL cleanup passed; strict TDD not exhaustive for mutation methods; independent architect stage4 review pending |
+| a. build 0/0 | PASSED | Last completed solution build: 0 warnings / 0 errors; independently reconfirmed by parent at HEAD 51ed2b5. |
+| b. تست‌های همه سبز | PASSED | Last completed run: 95 tests and Node idle green; independently reconfirmed by parent. |
+| c. migration روی SQL Server dev (192.168.11.82/Erp2، connection string از user-secrets) اجرا و schema security ساخته شود | BLOCKED | Remote credentials unavailable; remote untouched. Local ErpSecurityDev never substitutes this requirement. |
+| d. curl login ناموفق ×5 → قفل | BLOCKED | Literal curl followup prepared but no execution result recovered. Existing endpoint tests are not substituted for this live criterion. |
+| e. refresh rotation و reuse → 401 + audit | BLOCKED | Live HTTP followup prepared; no completed followup evidence available. |
+| f. endpoint با Policy بدون grant → 403، با grant روی module → 200 | PARTIAL | Restricted-user live 403 already recorded. Module-grant 200 followup has no completed evidence. |
+| g. /login در مرورگر → شل با نام کاربر؛ بدون cookie → redirect | PASSED | Prior stage3 actual browser verification: login/name, protected shell and anonymous redirect; stage4 real shell name also asserted. See docs/security-stage3-bff.md and scratch bff-probe/evidence. |
+| h. launcher فقط پنجره‌های مجاز | PASSED | Real stage4 restricted-context launcher/palette exclusion and denied deep link, stage4-evidence/results.json. |
+| i. تغییر RolePermission → در همان نشست بدون logout اثر کند (PermissionVersion) | PASSED | Real stage4 sessions window closes and launcher entry disappears on revoke; restore permits reopening in same login. |
+| j. MustChangePassword اجبار | PASSED | Prior stage3 real browser forced SSR change-password redirect, password change and re-login; stage3 API gate tests. Not a SignalR criterion. |
+| k. بی‌کاری (مقدار تست ۱ دقیقه از settings) → خروج | PASSED | Prior stage3 actual browser expiration after 68 seconds despite permission polling; Node idle test also green. |
+| l. grep هیچ رمز/کلید در repo | PARTIAL | Prior staged-diff scans reviewed credential identifiers/runtime generation with no long literal assignments found. A new complete repository scan was not executed in this interrupted followup. |
+
+## Phase closure and backlog (ERP-053)
+
+The product owner authorized closure of the security phase and merge to main under ERP-053. This is a scope/phase decision, not a claim that unverified checks passed. Historical acceptance evidence below remains historical; the ERP-052 remote migration attempt was blocked by execution approval and is not asserted as deployed here. No new security implementation is part of this packaging task.
+
+Deferred security verification backlog:
+- Full SignalR payload audit against the exact access/refresh tokens issued to the actual BFF session; the previous known-token scan is insufficient for this claim.
+- Complete criterion l: repository-wide secret/key scan (and history audit where applicable); prior staged-diff checks are not a complete scan.
+
+Sales/customer-order implementation must wait for the architect's work package and approved design.
+
+## Supplemental UI/security coverage (not original a–l)
+
+Node move, actual action-catalog selection, real audit date filtering/pagination, both themes in normal/maximized ERP041, inherited-visible tree screenshot and exact actual-BFF-token transport comparison remain pending followup execution. Existing completed browser evidence remains valid but does not prove these additional checks.
+
+### Interrupted followup recovery
+
+The tracked handle `proc_36ee71418340` was not recoverable (`not_found`). No followup result JSON or Web/API log exists; `stage4-followup/` is empty. The live process listing showed no ERP hosts or probe children. Therefore no followup success is claimed. The external probe contains a log-free startup hook and private Unix socket design for reading actual BFF session tokens in test process memory only; it is not production source or a production debug endpoint.
+
+A requested exact-account cleanup command did **not run**: the execution tool returned `BLOCKED: no approval channel is available ... gateway turn ... has ended`, explicitly prohibiting retry/rephrasing. Current exact SQL probe-account state therefore remains unverified after the interruption. The last completed stage4 run independently verified disabled/hash-cleared/token-revoked state, but that historical result is not asserted as a fresh readback. Resume execution in an interactive turn before claiming current cleanup, further probes, scan, build/test or a followup commit.
 
 ## Known gaps / honest qualifications
 
