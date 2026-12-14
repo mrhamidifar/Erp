@@ -21,42 +21,119 @@ public interface ISalesOrderStore
     Task<bool> OrderNumberExistsAsync(string number, CancellationToken cancellationToken);
     Task AddAsync(SalesOrder order, CancellationToken cancellationToken);
     Task<SalesOrder?> GetAsync(int id, CancellationToken cancellationToken);
+    Task<SalesOrder?> GetTrackedAsync(int id, CancellationToken cancellationToken);
+    Task UpdateAsync(SalesOrder order, CancellationToken cancellationToken);
+    Task DeleteAsync(SalesOrder order, CancellationToken cancellationToken);
 }
 
 public sealed class SalesOrderService(ISalesOrderStore store, IRahkaranGateway gateway)
 {
     public async Task<SalesOrderResponse> CreateAsync(CreateSalesOrderRequest request, CancellationToken cancellationToken = default)
     {
-        if (request.HeaderProductGroupId <= 0 || request.CustomerId <= 0 || request.OrderDate == default || request.SalesTypeId <= 0
-            || request.Notes?.Length > 2000 || request.Items is null || request.Items.Count is < 1 or > 99
-            || request.Items.Any(x => x.ProductId <= 0 || x.Quantity <= 0 || x.Quantity > 99999999999999.9999m || decimal.Round(x.Quantity, 4) != x.Quantity || x.UnitId <= 0 || x.Notes?.Length > 1000))
-            throw new SalesValidationException("اطلاعات سفارش یا اقلام معتبر نیست.");
+        ValidateRequest(request.CustomerId, request.OrderDate, request.SalesTypeId, request.Notes, request.Items, request.HeaderProductGroupId);
         var configuration = await store.GetConfigurationAsync(cancellationToken);
-        if (!configuration.SalesTypes.Any(x => x.Id == request.SalesTypeId) || request.Items.Any(i => !configuration.Units.Any(u => u.Id == i.UnitId)))
-            throw new SalesValidationException("نوع فروش یا واحد معتبر نیست.");
+        var (customer, products) = await ResolveCustomerGroupProductsAsync(
+            request.CustomerId, request.HeaderProductGroupId, request.SalesTypeId, request.Items, configuration, cancellationToken);
         var initialStatus = configuration.Statuses.SingleOrDefault(x => x.Id == 1)
             ?? throw new SalesUnavailableException("Initial order status is missing.");
-        var customer = (await gateway.GetCustomersAsync(2, cancellationToken)).SingleOrDefault(x => x.Id == request.CustomerId);
-        if (customer is null) throw new SalesValidationException("مشتری معتبر نیست.");
-        if (!(await gateway.GetProductGroupsAsync(cancellationToken: cancellationToken)).Any(x => x.Id == request.HeaderProductGroupId))
-            throw new SalesValidationException("گروه کالا معتبر نیست.");
-        var products = (await gateway.GetProductsInGroupAsync(request.HeaderProductGroupId, cancellationToken: cancellationToken)).ToDictionary(x => x.Id);
-        if (request.Items.Any(x => !products.ContainsKey(x.ProductId))) throw new SalesValidationException("کالا معتبر نیست.");
         var order = new SalesOrder
         {
             HeaderProductGroupId = request.HeaderProductGroupId, CustomerId = request.CustomerId, CustomerNumber = customer.Code ?? "", CustomerName = customer.Title,
             OrderDate = request.OrderDate, SalesTypeId = request.SalesTypeId, OrderStatusId = (int)initialStatus.Id,
             Notes = request.Notes, Items = request.Items.Select(x => SalesOrderItem.Create(x.ProductId, x.Quantity, x.UnitId, x.Notes)).ToList()
         };
-        foreach (var item in order.Items) { item.ProductNumber = products[item.ProductId].Code ?? ""; item.ProductName = products[item.ProductId].Title; }
+        ApplyProductSnapshots(order.Items, products);
         await store.AddAsync(order, cancellationToken);
         return Map(order);
+    }
+
+    public async Task<SalesOrderResponse?> UpdateAsync(int id, UpdateSalesOrderRequest request, CancellationToken cancellationToken = default)
+    {
+        ValidateRequest(request.CustomerId, request.OrderDate, request.SalesTypeId, request.Notes, request.Items, request.HeaderProductGroupId);
+        var configuration = await store.GetConfigurationAsync(cancellationToken);
+        var (customer, products) = await ResolveCustomerGroupProductsAsync(
+            request.CustomerId, request.HeaderProductGroupId, request.SalesTypeId, request.Items, configuration, cancellationToken);
+        var order = await store.GetTrackedAsync(id, cancellationToken);
+        if (order is null) return null;
+
+        order.CustomerId = request.CustomerId; order.CustomerNumber = customer.Code ?? ""; order.CustomerName = customer.Title;
+        order.HeaderProductGroupId = request.HeaderProductGroupId;
+        order.OrderDate = request.OrderDate; order.SalesTypeId = request.SalesTypeId; order.Notes = request.Notes;
+
+        // Reconcile items: existing rows (matched by ItemId) keep their Id and ItemNumber; removed
+        // rows are deleted; new rows receive the smallest free item ordinals for this header.
+        var existing = order.Items.ToDictionary(x => x.Id);
+        foreach (var requested in request.Items)
+        {
+            if (requested.ItemId is not { } requestedId) continue;
+            if (!existing.Remove(requestedId, out var item))
+                throw new SalesValidationException("شناسه قلم سفارش معتبر نیست.");
+            item.ProductId = requested.ProductId; item.Quantity = requested.Quantity;
+            item.UnitId = requested.UnitId; item.Notes = requested.Notes;
+        }
+        foreach (var removed in existing.Values) order.Items.Remove(removed);
+
+        var used = new HashSet<int>(order.Items
+            .Where(x => x.ItemNumber is { Length: 11 } && int.TryParse(x.ItemNumber[^2..], out _))
+            .Select(x => int.Parse(x.ItemNumber![^2..])));
+        foreach (var requested in request.Items.Where(x => x.ItemId is null))
+        {
+            var ordinal = Enumerable.Range(1, 99).FirstOrDefault(o => used.Add(o));
+            if (ordinal == 0) throw new SalesValidationException("شماره قلم جدید در دسترس نیست.");
+            var added = SalesOrderItem.Create(requested.ProductId, requested.Quantity, requested.UnitId, requested.Notes);
+            added.ItemNumber = SalesOrderNumber.Item(order.OrderNumber, ordinal);
+            order.Items.Add(added);
+        }
+        ApplyProductSnapshots(order.Items, products);
+        await store.UpdateAsync(order, cancellationToken);
+        return Map(order);
+    }
+
+    public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var order = await store.GetTrackedAsync(id, cancellationToken);
+        if (order is null) return false;
+        await store.DeleteAsync(order, cancellationToken);
+        return true;
     }
 
     public async Task<SalesOrderResponse?> GetAsync(int id, CancellationToken cancellationToken = default)
     {
         var order = await store.GetAsync(id, cancellationToken);
         return order is null ? null : Map(order);
+    }
+
+    private static void ValidateRequest(long customerId, DateOnly orderDate, int salesTypeId, string? notes,
+        IReadOnlyList<SalesOrderItemRequest> items, long headerProductGroupId)
+    {
+        if (headerProductGroupId <= 0 || customerId <= 0 || orderDate == default || salesTypeId <= 0
+            || notes?.Length > 2000 || items is null || items.Count is < 1 or > 99
+            || items.Any(x => x.ProductId <= 0 || x.Quantity <= 0 || x.Quantity > 99999999999999.9999m || decimal.Round(x.Quantity, 4) != x.Quantity || x.UnitId <= 0 || x.Notes?.Length > 1000))
+            throw new SalesValidationException("اطلاعات سفارش یا اقلام معتبر نیست.");
+    }
+
+    private async Task<(SalesLookup Customer, IReadOnlyDictionary<long, SalesLookup> Products)> ResolveCustomerGroupProductsAsync(
+        long customerId, long headerProductGroupId, int salesTypeId, IReadOnlyList<SalesOrderItemRequest> items,
+        SalesConfiguration configuration, CancellationToken cancellationToken)
+    {
+        if (!configuration.SalesTypes.Any(x => x.Id == salesTypeId) || items.Any(i => !configuration.Units.Any(u => u.Id == i.UnitId)))
+            throw new SalesValidationException("نوع فروش یا واحد معتبر نیست.");
+        var customer = (await gateway.GetCustomersAsync(2, cancellationToken)).SingleOrDefault(x => x.Id == customerId);
+        if (customer is null) throw new SalesValidationException("مشتری معتبر نیست.");
+        if (!(await gateway.GetProductGroupsAsync(cancellationToken: cancellationToken)).Any(x => x.Id == headerProductGroupId))
+            throw new SalesValidationException("گروه کالا معتبر نیست.");
+        var products = (await gateway.GetProductsInGroupAsync(headerProductGroupId, cancellationToken: cancellationToken)).ToDictionary(x => x.Id);
+        if (items.Any(x => !products.ContainsKey(x.ProductId))) throw new SalesValidationException("کالا معتبر نیست.");
+        return (customer, products);
+    }
+
+    private static void ApplyProductSnapshots(IEnumerable<SalesOrderItem> items, IReadOnlyDictionary<long, SalesLookup> products)
+    {
+        foreach (var item in items)
+        {
+            item.ProductNumber = products[item.ProductId].Code ?? "";
+            item.ProductName = products[item.ProductId].Title;
+        }
     }
 
     private static SalesOrderResponse Map(SalesOrder order) => new(order.Id, order.OrderNumber, order.CustomerId, order.OrderDate,

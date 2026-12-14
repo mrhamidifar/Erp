@@ -43,5 +43,9 @@ public static class SalesEndpoints
             var order = await service.CreateAsync(request, ct);
             return Results.Created($"/api/sales/orders/{order.Id}", order);
         });
+        group.MapPut("/orders/{id:int}", async (int id, UpdateSalesOrderRequest request, SalesOrderService service, CancellationToken ct) =>
+            await service.UpdateAsync(id, request, ct) is { } updated ? Results.Ok(updated) : Results.NotFound());
+        group.MapDelete("/orders/{id:int}", async (int id, SalesOrderService service, CancellationToken ct) =>
+            await service.DeleteAsync(id, ct) ? Results.NoContent() : Results.NotFound());
     }
 }

@@ -96,6 +96,24 @@ public sealed class SalesOrderStore(SalesDbContext db, IConfiguration configurat
         { throw new SalesConflictException("شماره سفارش یا شناسه پیش‌فاکتور تکراری است."); }
     }
     public Task<SalesOrder?> GetAsync(int id, CancellationToken cancellationToken) => db.Orders.AsNoTracking().Include(x => x.Items).SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+    public Task<SalesOrder?> GetTrackedAsync(int id, CancellationToken cancellationToken) => db.Orders.Include(x => x.Items).SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+    public async Task UpdateAsync(SalesOrder order, CancellationToken cancellationToken)
+    {
+        try { await db.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateException e) when (e.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
+        { throw new SalesConflictException("شمارهٔ قلم تکراری است یا مقدار ذخیره‌سازی نامعتبر است."); }
+    }
+
+    public async Task DeleteAsync(SalesOrder order, CancellationToken cancellationToken)
+    {
+        // ERP-052 logical delete: DeletedAt set on the order and cascade on its items. The audit
+        // interceptor stamps ModifiedBy/ModifiedAt; DeletedBy remains nullable per the six-field contract.
+        var now = DateTimeOffset.UtcNow;
+        order.DeletedAt = now;
+        foreach (var item in order.Items) item.DeletedAt = now;
+        await db.SaveChangesAsync(cancellationToken);
+    }
 }
 
 public static class SalesRegistration

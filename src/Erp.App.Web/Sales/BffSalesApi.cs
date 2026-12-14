@@ -16,4 +16,16 @@ public sealed class BffSalesApi(BffApiClient api) : ISalesApi
         if (!result.Success || result.Value is null) throw new InvalidOperationException($"ثبت سفارش انجام نشد ({result.StatusCode} / {result.ErrorCode}). {result.ErrorMessage}");
         return result.Value;
     }
+    public async Task<SalesOrderResponse> UpdateAsync(int id, UpdateSalesOrderRequest request, CancellationToken cancellationToken = default)
+    {
+        var result = await api.SendAsync<SalesOrderResponse>(HttpMethod.Put, $"/api/sales/orders/{id}", request, cancellationToken);
+        if (!result.Success || result.Value is null) throw new InvalidOperationException($"به‌روزرسانی سفارش انجام نشد ({result.StatusCode} / {result.ErrorCode}). {result.ErrorMessage}");
+        return result.Value;
+    }
+    public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
+    {
+        if (id <= 0) throw new ArgumentOutOfRangeException(nameof(id));
+        var result = await api.SendAsync(HttpMethod.Delete, $"/api/sales/orders/{id}", null, cancellationToken);
+        if (!result.Success) throw new InvalidOperationException($"حذف سفارش انجام نشد ({result.StatusCode} / {result.ErrorCode}). {result.ErrorMessage}");
+    }
 }
