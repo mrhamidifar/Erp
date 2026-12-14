@@ -25,12 +25,12 @@ public sealed class RahkaranGatewayTests
             Count++;
             Assert.Equal("test-only-key", Assert.Single(request.Headers.GetValues("X-Api-Key")));
             Assert.Equal("/sgwebapi/api/customers?state=2", request.RequestUri!.PathAndQuery);
-            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { RequestMessage = request, Content = new StringContent("[{\"id\":12,\"number\":\"C12\",\"customerName\":\"Customer\"}]") });
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { RequestMessage = request, Content = new StringContent("[{\"customerId\":12,\"number\":\"C12\",\"name\":\"Customer\"}]") });
         }
     }
 
     [Theory]
-    [InlineData("customers", "[{\"id\":12,\"number\":\"C12\",\"customerName\":\"Customer\",\"displayName\":\"Separate\"}]", 12, "Customer", "C12")]
+    [InlineData("customers", "[{\"customerId\":12,\"number\":\"C12\",\"name\":\"Customer\"}]", 12, "Customer", "C12")]
     [InlineData("groups", "[{\"entityGroupId\":8,\"code\":\"G8\",\"name\":\"Group\"}]", 8, "Group", "G8")]
     [InlineData("units", "[{\"unitId\":2,\"name\":\"کیلوگرم\",\"abbreviatedName\":\"\"}]", 2, "کیلوگرم", null)]
     public async Task Captured_field_shapes_map_exactly(string kind, string json, long id, string title, string? code)

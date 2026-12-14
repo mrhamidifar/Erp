@@ -17,7 +17,7 @@ public sealed class RahkaranEndpointContract : IRahkaranEndpointContract
         var uri = response.RequestMessage?.RequestUri ?? throw new SalesUnavailableException("Missing Rahkaran request URI.");
         var path = uri.IsAbsoluteUri ? uri.AbsolutePath : "/" + uri.OriginalString.Split('?')[0];
         return path.EndsWith("/customers", StringComparison.OrdinalIgnoreCase)
-            ? document.RootElement.EnumerateArray().Select(x => new SalesLookup(x.GetProperty("id").GetInt64(), x.GetProperty("customerName").GetString() ?? "", x.GetProperty("number").GetString())).ToList()
+            ? document.RootElement.EnumerateArray().Select(x => new SalesLookup(x.GetProperty("customerId").GetInt64(), x.GetProperty("name").GetString() ?? "", x.GetProperty("number").GetString())).ToList()
             : path.EndsWith("/units", StringComparison.OrdinalIgnoreCase)
                 ? document.RootElement.EnumerateArray().Select(x => new SalesLookup(x.GetProperty("unitId").GetInt64(), x.GetProperty("name").GetString() ?? "")).ToList()
                 : document.RootElement.EnumerateArray().Select(x => new SalesLookup(x.GetProperty("entityGroupId").GetInt64(), x.GetProperty("name").GetString() ?? "", x.GetProperty("code").GetString())).ToList();
