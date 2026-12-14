@@ -34,6 +34,7 @@ public static class SalesEndpoints
         group.MapGet("/customers", async (IRahkaranGateway gateway, CancellationToken ct, int state = 2) => Results.Ok(await gateway.GetCustomersAsync(state, ct)));
         group.MapGet("/product-groups", async (IRahkaranGateway gateway, CancellationToken ct, int groupingId = 576) => Results.Ok(await gateway.GetProductGroupsAsync(groupingId, ct)));
         group.MapGet("/product-groups/{groupId:long}/products", async (long groupId, IRahkaranGateway gateway, CancellationToken ct, int groupingId = 576) => Results.Ok(await gateway.GetProductsInGroupAsync(groupId, groupingId, ct)));
+        group.MapGet("/units", async (IRahkaranGateway gateway, CancellationToken ct) => Results.Ok(await gateway.GetUnitsAsync(ct)));
         group.MapGet("/configuration", async (ISalesOrderStore store, CancellationToken ct) => Results.Ok(await store.GetConfigurationAsync(ct)));
         group.MapGet("/orders", async ([AsParameters] SalesOrderListRequest request, ISalesOrderStore store, CancellationToken ct) => Results.Ok(await store.ListAsync(request, ct)));
         group.MapGet("/orders/{id:int}", async (int id, SalesOrderService service, CancellationToken ct) =>

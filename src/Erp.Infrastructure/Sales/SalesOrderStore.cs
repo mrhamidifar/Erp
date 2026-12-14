@@ -4,6 +4,7 @@ using Erp.Domain.Sales;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using System.Globalization;
 
 namespace Erp.Infrastructure.Sales;
 
@@ -113,6 +114,31 @@ public sealed class SalesOrderStore(SalesDbContext db, IConfiguration configurat
         order.DeletedAt = now;
         foreach (var item in order.Items) item.DeletedAt = now;
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyDictionary<long, int>> EnsureUnitsAsync(IReadOnlyList<SalesLookup> units, CancellationToken cancellationToken)
+    {
+        // The unit of measure is a Rahkaran product attribute. sales.Unit stays an integer-identity
+        // table (ERP-052), so each Rahkaran unit is mirrored here by a stable local code ("r<unitId>")
+        // and the returned map translates Rahkaran unit id -> local UnitId for the item FK.
+        var result = new Dictionary<long, int>();
+        var missing = new List<SalesLookup>();
+        var added = new List<Unit>();
+        foreach (var unit in units)
+        {
+            var code = "r" + unit.Id.ToString(CultureInfo.InvariantCulture);
+            var local = await db.Units.IgnoreQueryFilters().SingleOrDefaultAsync(x => x.Code == code, cancellationToken);
+            if (local is null) missing.Add(unit);
+            else result[unit.Id] = local.Id;
+        }
+        foreach (var unit in missing)
+        {
+            var row = new Unit { Code = "r" + unit.Id.ToString(CultureInfo.InvariantCulture), Title = unit.Title };
+            added.Add(row); db.Units.Add(row);
+        }
+        if (added.Count > 0) await db.SaveChangesAsync(cancellationToken);
+        for (var i = 0; i < missing.Count; i++) result[missing[i].Id] = added[i].Id;
+        return result;
     }
 }
 

@@ -32,14 +32,35 @@ public sealed class RahkaranGatewayTests
     [Theory]
     [InlineData("customers", "[{\"id\":12,\"number\":\"C12\",\"customerName\":\"Customer\",\"displayName\":\"Separate\"}]", 12, "Customer", "C12")]
     [InlineData("groups", "[{\"entityGroupId\":8,\"code\":\"G8\",\"name\":\"Group\"}]", 8, "Group", "G8")]
-    [InlineData("products", "[{\"productId\":41,\"number\":\"P41\",\"name\":\"Product\"}]", 41, "Product", "P41")]
-    public async Task Captured_field_shapes_map_exactly(string kind, string json, long id, string title, string code)
+    [InlineData("units", "[{\"unitId\":2,\"name\":\"کیلوگرم\",\"abbreviatedName\":\"\"}]", 2, "کیلوگرم", null)]
+    public async Task Captured_field_shapes_map_exactly(string kind, string json, long id, string title, string? code)
     {
         var contract = new RahkaranEndpointContract();
-        using var request = kind switch { "customers" => contract.Customers(2), "groups" => contract.ProductGroups(576), _ => contract.Products(8, 576) };
+        using var request = kind switch
+        {
+            "customers" => contract.Customers(2),
+            "groups" => contract.ProductGroups(576),
+            "units" => contract.Units(),
+            _ => contract.Products(8, 576)
+        };
         using var response = new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(json), RequestMessage = request };
         var row = Assert.Single(await contract.ReadAsync(response, default));
         Assert.Equal(id, row.Id); Assert.Equal(title, row.Title); Assert.Equal(code, row.Code);
+    }
+
+    [Fact]
+    public async Task Product_captured_shape_carries_unit()
+    {
+        var contract = new RahkaranEndpointContract();
+        using var request = contract.Products(8, 576);
+        using var response = new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent("[{\"productId\":41,\"number\":\"P41\",\"name\":\"Product\",\"unitId\":2,\"unitName\":\"کیلوگرم\"}]"),
+            RequestMessage = request
+        };
+        var row = Assert.Single(await contract.ReadProductsAsync(response, default));
+        Assert.Equal(41, row.Id); Assert.Equal("Product", row.Title); Assert.Equal("P41", row.Code);
+        Assert.Equal(2, row.UnitId); Assert.Equal("کیلوگرم", row.UnitName);
     }
 
     [Fact]

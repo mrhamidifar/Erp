@@ -94,6 +94,16 @@ public sealed class SalesOrderServiceTests
         Assert.False(await service.DeleteAsync(404));
     }
 
+    [Fact]
+    public async Task Create_uses_the_products_unit_not_the_request_unit()
+    {
+        var store = new Store();
+        var service = new SalesOrderService(store, new Gateway());
+        var created = await service.CreateAsync(new("", 12, new DateOnly(2026, 12, 13), 1, null,
+            [new(41, 2, UnitId: 1, null)], 8)); // request says unit 1, but product 41 carries unit 2
+        Assert.Equal(2, Assert.Single(created.Items).UnitId);
+    }
+
     private sealed class Store : ISalesOrderStore
     {
         public SalesOrder? Order { get; private set; }
@@ -104,6 +114,8 @@ public sealed class SalesOrderServiceTests
         public Task<SalesOrder?> GetAsync(int id, CancellationToken ct) => Task.FromResult(Order is { Id: var oid } && oid == id ? Order : null);
         public Task<SalesOrder?> GetTrackedAsync(int id, CancellationToken ct) => Task.FromResult(Order is { Id: var oid } && oid == id ? Order : null);
         public Task UpdateAsync(SalesOrder value, CancellationToken ct) { Order = value; return Task.CompletedTask; }
+        public Task<IReadOnlyDictionary<long, int>> EnsureUnitsAsync(IReadOnlyList<SalesLookup> units, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyDictionary<long, int>>(units.ToDictionary(u => u.Id, u => (int)u.Id));
         public Task DeleteAsync(SalesOrder value, CancellationToken ct)
         {
             var now = DateTimeOffset.UtcNow;
@@ -130,7 +142,8 @@ public sealed class SalesOrderServiceTests
     {
         public Task<IReadOnlyList<SalesLookup>> GetCustomersAsync(int state, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<SalesLookup>>([new(12, "Customer", "C12")]);
         public Task<IReadOnlyList<SalesLookup>> GetProductGroupsAsync(int groupingId = 576, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<SalesLookup>>([new(8, "Group")]);
-        public Task<IReadOnlyList<SalesLookup>> GetProductsInGroupAsync(long groupId, int groupingId = 576, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<SalesLookup>>([new(41, "Product", "P41")]);
+        public Task<IReadOnlyList<SalesProductLookup>> GetProductsInGroupAsync(long groupId, int groupingId = 576, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<SalesProductLookup>>([new(41, "Product", "P41", UnitId: 2, UnitName: "کیلوگرم")]);
+        public Task<IReadOnlyList<SalesLookup>> GetUnitsAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<SalesLookup>>([new(2, "کیلوگرم")]);
     }
 
     [Fact]
