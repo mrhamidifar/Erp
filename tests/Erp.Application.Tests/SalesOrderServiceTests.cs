@@ -52,7 +52,7 @@ public sealed class SalesOrderServiceTests
         Assert.Equal(5, kept.Quantity);
         Assert.Equal("edited line", kept.Notes);
         var added = updated.Items.Single(x => x.Id != 1);
-        Assert.Equal("05268000102", added.ItemNumber); // freed ordinal of the removed second line is reused
+        Assert.Equal("05268000103", added.ItemNumber); // freed ordinal of the removed second line is not reused (avoids delete+insert race on the unique index)
         Assert.Equal(3, added.Quantity);
         Assert.Equal("C12", store.Order!.CustomerNumber);
     }

@@ -266,10 +266,78 @@ public sealed class SalesOrderInteractionTests
         Assert.Contains("/api/sales/orders/67891", api.Paths);
     }
 
+    [Fact]
+    public async Task Entry_mode_hides_item_number_column_and_readback_shows_it_in_a_normal_cell()
+    {
+        var api = new FakeSalesApi();
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderWindow>();
+        Assert.DoesNotContain("شماره قلم", cut.Find("thead").TextContent);
+        Assert.Empty(cut.FindAll("td.sales-item-number"));
+
+        await api.CreateAsync(new("", 20001, new(2026, 12, 13), 1, null, [new(410001, 2, 2, null)], 997));
+        var view = ctx.Render<SalesOrderWindow>(p => p.Add(x => x.OrderId, 67891));
+        view.WaitForAssertion(() => Assert.Contains("شماره قلم", view.Find("thead").TextContent));
+        view.WaitForAssertion(() => Assert.Contains("۰۵۲۶۸۰۰۰۱۰۱", view.Find("td.sales-item-number").TextContent));
+        // The item number must not be rendered inside the row-number cell nor with an error styling.
+        Assert.DoesNotContain("۰۵۲۶۸۰۰۰۱۰۱", view.Find("td.sales-row-number").TextContent);
+        Assert.Empty(view.FindAll("td.sales-row-number small"));
+    }
+
+    [Fact]
+    public async Task Edit_mode_enables_form_and_saves_changes_with_item_ids_via_put()
+    {
+        var api = new FakeSalesApi();
+        await api.CreateAsync(new("", 20001, new(2026, 12, 13), 1, null, [new(410001, 2, 2, null), new(410002, 3, 2, null)], 997));
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderWindow>(p => p.Add(x => x.OrderId, 67891).Add(x => x.StartEditable, true));
+        cut.WaitForAssertion(() => Assert.False(cut.Find("input[data-quantity]").HasAttribute("disabled")));
+        Assert.Contains("ذخیره تغییرات", cut.Find("[data-register]").TextContent);
+        cut.FindAll("input[data-quantity]")[0].Input("۷");
+        cut.Find("[data-register]").Click();
+        cut.WaitForAssertion(() => Assert.NotNull(api.Updated));
+        Assert.Equal(997, api.Updated!.HeaderProductGroupId);
+        Assert.Equal(new decimal[] { 7, 3 }, api.Updated.Items.Select(x => x.Quantity));
+        Assert.Equal(new int?[] { 1, 2 }, api.Updated.Items.Select(x => x.ItemId));
+        Assert.Contains("به‌روزرسانی شد", cut.Find(".mud-alert").TextContent);
+        cut.WaitForAssertion(() => Assert.True(cut.Find("[data-register]").HasAttribute("disabled")));
+    }
+
+    [Fact]
+    public async Task List_edit_button_opens_editable_form_and_delete_requires_confirmation()
+    {
+        var api = new FakeSalesApi();
+        await api.CreateAsync(new("", 20001, new(2026, 12, 13), 1, null, [new(410001, 2, 2, null)], 997));
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderListWindow>();
+        cut.WaitForAssertion(() => Assert.Contains(api.Paths, x => x.StartsWith("/api/sales/orders?page=1&pageSize=20", StringComparison.Ordinal)));
+        cut.Find("[data-edit]").Click();
+        cut.WaitForAssertion(() => Assert.Equal(67891, cut.FindComponent<SalesOrderWindow>().Instance.OrderId));
+        Assert.True(cut.FindComponent<SalesOrderWindow>().Instance.StartEditable);
+        // Cancel in edit mode reverts to the read-only view; the list back button returns to the grid.
+        cut.FindComponent<SalesOrderWindow>().Find("[data-cancel]").Click();
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("button"), b => b.TextContent.Contains("بازگشت به لیست")));
+        var back = cut.FindAll("button").Single(b => b.TextContent.Contains("بازگشت به لیست"));
+        back.Click();
+        cut.Find("[data-delete]").Click();
+        Assert.NotNull(cut.Find("[data-confirm-delete]"));
+        Assert.Contains("۰۵۲۶۸۰۰۰۱", cut.Find("[data-confirm-delete]").TextContent);
+        cut.Find("[data-confirm-cancel]").Click();
+        Assert.Empty(cut.FindAll("[data-confirm-delete]"));
+        Assert.Null(api.DeletedId);
+        cut.Find("[data-delete]").Click();
+        cut.Find("[data-confirm-ok]").Click();
+        cut.WaitForAssertion(() => Assert.Equal(67891, api.DeletedId));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-confirm-delete]")));
+        Assert.Contains("/api/sales/orders/67891", api.Paths);
+    }
+
     internal sealed class FakeSalesApi : ISalesApi
     {
         public List<string> Paths { get; } = [];
         public CreateSalesOrderRequest? Created { get; private set; }
+        public UpdateSalesOrderRequest? Updated { get; private set; }
+        public int? DeletedId { get; private set; }
         public Func<string, Task<List<SalesLookup>>>? ProductLoader { get; set; }
         public List<SalesLookup> Products { get; } = Enumerable.Range(1, 25).Select(i => new SalesLookup(410000 + i, $"کالای آزمایشی {i}", $"SKU-{i:000}")).ToList();
         public async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken = default)
@@ -279,7 +347,7 @@ public sealed class SalesOrderInteractionTests
             {
                 "/api/sales/customers?state=2" => new List<SalesLookup> { new(20001, "مشتری آزمایشی", "C-01") },
                 "/api/sales/product-groups?groupingId=576" => new List<SalesLookup> { new(997, "گروه اصلی"), new(998, "گروه دوم") },
-                "/api/sales/configuration" => new SalesConfiguration([new(1, "داخلی")], [new(2, "کیلوگرم")], []),
+                "/api/sales/configuration" => new SalesConfiguration([new(1, "داخلی")], [new(2, "کیلوگرم")], [new(1, "ثبت شده")]),
                 _ when path.Contains("/products", StringComparison.Ordinal) => ProductLoader is null ? Products : await ProductLoader(path),
                 _ when path.StartsWith("/api/sales/orders?", StringComparison.Ordinal) => new SalesOrderPage([new(67891, "052680001", 20001, "مشتری آزمایشی", 997, new(2026, 12, 13), 1, 2)], 1, 1, 20),
                 _ when path.StartsWith("/api/sales/orders/", StringComparison.Ordinal) => Response(Created!),
@@ -292,6 +360,17 @@ public sealed class SalesOrderInteractionTests
             Created = request;
             return Task.FromResult(Response(request));
         }
+        public Task<SalesOrderResponse> UpdateAsync(int id, UpdateSalesOrderRequest request, CancellationToken cancellationToken = default)
+        {
+            Updated = request;
+            return Task.FromResult(Response(request));
+        }
+        public Task DeleteAsync(int id, CancellationToken cancellationToken = default)
+        {
+            DeletedId = id;
+            return Task.CompletedTask;
+        }
         private static SalesOrderResponse Response(CreateSalesOrderRequest request) => new(67891, "052680001", request.CustomerId, request.OrderDate, request.SalesTypeId, 1, null, request.Notes, request.Items.Select((x, i) => new SalesOrderItemResponse(i + 1, x.ProductId, x.Quantity, x.UnitId, x.Notes, "052680001" + (i + 1).ToString("D2"))).ToList(), request.HeaderProductGroupId);
+        private static SalesOrderResponse Response(UpdateSalesOrderRequest request) => new(67891, "052680001", request.CustomerId, request.OrderDate, request.SalesTypeId, 1, null, request.Notes, request.Items.Select((x, i) => new SalesOrderItemResponse(x.ItemId ?? i + 1, x.ProductId, x.Quantity, x.UnitId, x.Notes, "052680001" + (i + 1).ToString("D2"))).ToList(), request.HeaderProductGroupId);
     }
 }

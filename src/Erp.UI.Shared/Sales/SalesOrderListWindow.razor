@@ -7,37 +7,67 @@
 <div dir="rtl" class="pa-4" data-testid="sales-order-list">
 @if (selectedId is { } id)
 {
-    <MudButton OnClick="Back">بازگشت به لیست سفارشات</MudButton>
-    <SalesOrderWindow @key="id" OrderId="id" />
+    <MudButton OnClick="Back" StartIcon="@Icons.Material.Filled.ArrowRight">بازگشت به لیست سفارشات</MudButton>
+    <SalesOrderWindow @key="(id, edit)" OrderId="id" StartEditable="edit" />
 }
 else
 {
-    <MudText Typo="Typo.h6">لیست سفارشات</MudText>
-    <MudStack Row="true" Wrap="Wrap.Wrap" Class="my-3">
-        <MudTextField T="string" Label="شماره سفارش" @bind-Value="number" />
-        <MudSelect T="long?" Label="مشتری" @bind-Value="customerId" Clearable="true">
-            @foreach (var value in customers) { <MudSelectItem T="long?" Value="@((long?)value.Id)">@value.Title</MudSelectItem> }
+    <div class="sales-list-heading">
+        <div>
+            <MudText Typo="Typo.h6">لیست سفارشات</MudText>
+            <MudText Typo="Typo.body2" Class="text-secondary">سفارش‌های ثبت‌شده مشتریان؛ کلیک روی ردیف برای مشاهده، ویرایش یا حذف.</MudText>
+        </div>
+    </div>
+    <MudStack Row="true" Wrap="Wrap.Wrap" Class="sales-list-filters my-3" Spacing="2">
+        <MudTextField T="string" Label="شماره سفارش" @bind-Value="number" Margin="Margin.Dense" Variant="Variant.Outlined" Class="sales-filter-number" />
+        <MudSelect T="long?" Label="مشتری" @bind-Value="customerId" Clearable="true" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" ToStringFunc="CustomerText" Class="sales-filter-customer">
+            @foreach (var value in customers) { <MudSelectItem T="long?" Value="@((long?)value.Id)">@LookupText(value)</MudSelectItem> }
         </MudSelect>
-        <MudSelect T="long?" Label="گروه کالا" @bind-Value="groupId" Clearable="true">
-            @foreach (var value in groups) { <MudSelectItem T="long?" Value="@((long?)value.Id)">@value.Title</MudSelectItem> }
+        <MudSelect T="long?" Label="گروه کالا" @bind-Value="groupId" Clearable="true" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" ToStringFunc="GroupText" Class="sales-filter-group">
+            @foreach (var value in groups) { <MudSelectItem T="long?" Value="@((long?)value.Id)">@LookupText(value)</MudSelectItem> }
         </MudSelect>
         <ErpDatePicker Label="از تاریخ" @bind-Value="from" />
         <ErpDatePicker Label="تا تاریخ" @bind-Value="to" />
-        <MudButton OnClick="Filter">جستجو</MudButton>
+        <MudButton data-search Variant="Variant.Filled" Color="Color.Primary" OnClick="Filter" StartIcon="@Icons.Material.Filled.Search">جستجو</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="Reset" StartIcon="@Icons.Material.Filled.RestartAlt">پاک‌کردن</MudButton>
     </MudStack>
-    @if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
-    <MudDataGrid T="SalesOrderListRow" @ref="grid" ServerData="Load" RowClick="Open" SortMode="SortMode.Single" RowsPerPage="20">
+    @if (error is not null) { <MudAlert Severity="Severity.Error">@PersianDigits.Format(error)</MudAlert> }
+    @if (pendingDelete is { } target)
+    {
+        <div class="sales-confirm" data-confirm-delete>
+            <MudText Typo="Typo.body2">سفارش «@PersianDigits.Format(target.OrderNumber)» حذف شود؟</MudText>
+            <div class="sales-confirm-actions">
+                <MudButton data-confirm-ok Color="Color.Error" Variant="Variant.Filled" OnClick="@(async () => await ConfirmDeleteAsync(target))">حذف</MudButton>
+                <MudButton data-confirm-cancel Variant="Variant.Outlined" OnClick="@(() => pendingDelete = null)">انصراف</MudButton>
+            </div>
+        </div>
+    }
+    <MudDataGrid T="SalesOrderListRow" @ref="grid" ServerData="Load" RowClick="Open" SortMode="SortMode.Single" RowsPerPage="20" Dense="true" Hover="true" Striped="true">
         <Columns>
             <PropertyColumn Property="x => x.OrderNumber" Title="شماره سفارش" SortBy="x => x.OrderNumber">
-                <CellTemplate><bdi>@PersianDigits.Format(context.Item.OrderNumber)</bdi></CellTemplate>
+                <CellTemplate><bdi class="sales-order-number">@PersianDigits.Format(context.Item.OrderNumber)</bdi></CellTemplate>
             </PropertyColumn>
-            <PropertyColumn Property="x => x.CustomerName" Title="مشتری" />
-            <PropertyColumn Property="x => x.OrderDate" Title="تاریخ سفارش">
+            <PropertyColumn Property="x => x.CustomerName" Title="مشتری" SortBy="x => x.CustomerName" />
+            <TemplateColumn Title="گروه کالا" Sortable="false">
+                <CellTemplate>@LookupText(groups.FirstOrDefault(x => x.Id == context.Item.HeaderProductGroupId))</CellTemplate>
+            </TemplateColumn>
+            <PropertyColumn Property="x => x.OrderDate" Title="تاریخ سفارش" SortBy="x => x.OrderDate">
                 <CellTemplate>@PersianDigits.Format(context.Item.OrderDate.ToDateTime(TimeOnly.MinValue).ToString("yyyy/MM/dd", CultureInfo.GetCultureInfo("fa-IR")))</CellTemplate>
             </PropertyColumn>
             <PropertyColumn Property="x => x.TotalQuantity" Title="جمع مقدار" Sortable="false">
                 <CellTemplate>@SalesNumber.Format(context.Item.TotalQuantity)</CellTemplate>
             </PropertyColumn>
+            <TemplateColumn Title="وضعیت" Sortable="false">
+                <CellTemplate>@LookupText(config.Statuses.FirstOrDefault(x => x.Id == context.Item.OrderStatusId))</CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="اقدامات" Sortable="false">
+                <CellTemplate>
+                    <span @onclick:stopPropagation>
+                        <MudIconButton data-edit Size="Size.Small" Icon="@Icons.Material.Filled.Edit" aria-label="ویرایش" OnClick="@(() => OpenEdit(context.Item.Id))" />
+                        <MudIconButton data-delete Size="Size.Small" Icon="@Icons.Material.Filled.Delete" aria-label="حذف" OnClick="@(() => pendingDelete = context.Item)" />
+                    </span>
+                </CellTemplate>
+            </TemplateColumn>
         </Columns>
         <PagerContent><MudDataGridPager T="SalesOrderListRow" /></PagerContent>
     </MudDataGrid>
@@ -48,19 +78,26 @@ else
 @code {
     private MudDataGrid<SalesOrderListRow>? grid;
     private IReadOnlyList<SalesLookup> customers = [], groups = [];
+    private SalesConfiguration config = new([], [], []);
     private long? customerId, groupId;
     private string? number, error;
     private DateTime? from, to;
     private int? selectedId;
+    private bool edit;
+    private SalesOrderListRow? pendingDelete;
     protected override async Task OnInitializedAsync()
     {
         try
         {
             customers = await Api.GetAsync<List<SalesLookup>>("/api/sales/customers?state=2");
             groups = await Api.GetAsync<List<SalesLookup>>("/api/sales/product-groups?groupingId=576");
+            config = await Api.GetAsync<SalesConfiguration>("/api/sales/configuration");
         }
         catch (Exception e) { error = e.Message; }
     }
+    private static string LookupText(SalesLookup? value) => value is null ? "—" : PersianDigits.Format(string.IsNullOrWhiteSpace(value.Code) ? value.Title : $"{value.Title} — {value.Code}");
+    private string CustomerText(long? id) => LookupText(customers.FirstOrDefault(x => x.Id == id));
+    private string GroupText(long? id) => LookupText(groups.FirstOrDefault(x => x.Id == id));
     private async Task<GridData<SalesOrderListRow>> Load(GridState<SalesOrderListRow> state, CancellationToken ct)
     {
         try
@@ -80,6 +117,18 @@ else
         catch (Exception e) { error = e.Message; return new() { Items = [], TotalItems = 0 }; }
     }
     private async Task Filter() { if (grid is not null) { grid.NavigateTo(Page.First); await grid.ReloadServerData(); } }
-    private void Open(DataGridRowClickEventArgs<SalesOrderListRow> args) => selectedId = args.Item.Id;
-    private void Back() => selectedId = null;
+    private async Task Reset() { number = null; customerId = null; groupId = null; from = null; to = null; await Filter(); }
+    private async Task ConfirmDeleteAsync(SalesOrderListRow row)
+    {
+        pendingDelete = null;
+        try
+        {
+            await Api.DeleteAsync(row.Id);
+            if (grid is not null) await grid.ReloadServerData();
+        }
+        catch (Exception e) { error = e.Message; }
+    }
+    private void Open(DataGridRowClickEventArgs<SalesOrderListRow> args) => (selectedId, edit) = (args.Item.Id, false);
+    private void OpenEdit(int id) => (selectedId, edit) = (id, true);
+    private void Back() => (selectedId, edit) = (null, false);
 }

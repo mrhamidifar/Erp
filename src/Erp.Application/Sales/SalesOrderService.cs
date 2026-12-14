@@ -62,6 +62,11 @@ public sealed class SalesOrderService(ISalesOrderStore store, IRahkaranGateway g
 
         // Reconcile items: existing rows (matched by ItemId) keep their Id and ItemNumber; removed
         // rows are deleted; new rows receive the smallest free item ordinals for this header.
+        // Freed ordinals of removed rows are deliberately NOT reused: the removed row still occupies
+        // the unique index when the insert is issued, so reusing it would race into a 409.
+        var used = new HashSet<int>(order.Items
+            .Where(x => x.ItemNumber is { Length: 11 } && int.TryParse(x.ItemNumber[^2..], out _))
+            .Select(x => int.Parse(x.ItemNumber![^2..])));
         var existing = order.Items.ToDictionary(x => x.Id);
         foreach (var requested in request.Items)
         {
@@ -73,9 +78,6 @@ public sealed class SalesOrderService(ISalesOrderStore store, IRahkaranGateway g
         }
         foreach (var removed in existing.Values) order.Items.Remove(removed);
 
-        var used = new HashSet<int>(order.Items
-            .Where(x => x.ItemNumber is { Length: 11 } && int.TryParse(x.ItemNumber[^2..], out _))
-            .Select(x => int.Parse(x.ItemNumber![^2..])));
         foreach (var requested in request.Items.Where(x => x.ItemId is null))
         {
             var ordinal = Enumerable.Range(1, 99).FirstOrDefault(o => used.Add(o));
