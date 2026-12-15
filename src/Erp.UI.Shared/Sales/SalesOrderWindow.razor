@@ -8,7 +8,7 @@
     <ErpCrudPage Title="ثبت سفارش مشتری"
                  Caption="@(editMode ? "سفارش باز شده قابل ویرایش است؛ تغییرات را ذخیره کنید." : "اطلاعات سفارش و اقلام مورد نیاز را وارد کنید.")"
                  Icon="@Icons.Material.Outlined.ReceiptLong"
-                 Reload="LoadAsync" ReloadDisabled="@(busy || readOnly)">
+                 Reload="LoadAsync" ReloadDisabled="@(busy || readOnly)" PdfDocument="@PdfModel">
         <Footer>
             <div class="sales-total" data-total aria-live="polite"><span>جمع مقدار</span><strong>@SalesNumber.Format(rows.Where(x => x.ValidQuantity).Sum(x => x.Quantity))</strong></div>
             <div class="sales-footer-actions">
@@ -108,6 +108,33 @@
     private SalesOrderResponse? saved;
     private readonly List<OrderRow> rows = [new()];
     private bool CanRegister => !busy && !readOnly && (saved is null || editMode) && loaded && groupId is not null && !productsLoading && customer is not null && rows.Count > 0 && rows.All(x => x.Product is not null && x.ValidQuantity) && date is not null && salesTypeId is > 0;
+
+    /// <summary>سند رسمی سفارش برای خروجی PDF (چاپ/دانلود).</summary>
+    private ErpFormPdfDocument PdfModel => new(
+        editMode ? "سفارش مشتری (ویرایش)" : "سفارش مشتری",
+        number.Length > 0 ? "شماره سفارش: " + PersianDigits.Format(number) : null,
+        Fields:
+        [
+            new("مشتری", customer is null ? "—" : LookupText(customer)),
+            new("گروه کالا", groupId is null ? "—" : GroupText(groupId)),
+            new("شماره سفارش", number.Length == 0 ? "—" : PersianDigits.Format(number)),
+            new("تاریخ سفارش", date is { } d ? PersianDigits.Format(d.ToString("yyyy/MM/dd", CultureInfo.GetCultureInfo("fa-IR"))) : "—"),
+            new("نوع فروش", salesTypeId is null ? "—" : SalesTypeText(salesTypeId)),
+            new("توضیحات سفارش", string.IsNullOrWhiteSpace(notes) ? "—" : notes)
+        ],
+        Tables:
+        [
+            new("اقلام سفارش", ["ردیف", "کالا", "مقدار", "واحد", "یادداشت قلم"],
+                rows.Select((row, index) => (IReadOnlyList<string?>)
+                [
+                    PersianDigits.Format((index + 1).ToString(CultureInfo.InvariantCulture)),
+                    row.Product is null ? "—" : LookupText(row.Product),
+                    row.QuantityText.Length > 0 ? row.QuantityText : "—",
+                    UnitDisplay(row) is { Length: > 0 } unit ? unit : "—",
+                    row.Notes ?? ""
+                ]).ToList(),
+                Summary: [new("جمع مقدار", SalesNumber.Format(rows.Where(x => x.ValidQuantity).Sum(x => x.Quantity)))])
+        ]);
 
     protected override Task OnInitializedAsync() => LoadAsync();
     private async Task LoadAsync()

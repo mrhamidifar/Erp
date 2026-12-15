@@ -1,6 +1,9 @@
-@* ErpWindowContent — shared window chrome: header (icon + title + caption + optional reload) + scrollable body + fixed footer. *@
+@* ErpWindowContent — shared window chrome: header (icon + title + caption + optional reload) + scrollable body + fixed footer.
+   ERP-074: standard چاپ / PDF actions for every form (optional عبر ShowExport) + PdfDocument model for official PDF output. *@
+@using Erp.UI.Shared.Export
+@inject IJSRuntime JS
 
-<div class="erp-window-content @Class">
+<div class="erp-window-content @Class" @ref="root">
     <header class="erp-window-header">
         <div class="erp-window-header-title">
             @if (Icon is not null)
@@ -12,11 +15,20 @@
                 @if (Caption is not null) { <MudText Typo="Typo.body2" Class="erp-window-header-caption">@Caption</MudText> }
             </div>
         </div>
-        @if (Reload.HasDelegate)
-        {
-            <MudButton Class="erp-window-reload" Size="Size.Small" Variant="Variant.Text"
-                       StartIcon="@Icons.Material.Outlined.Refresh" OnClick="@Reload" Disabled="@ReloadDisabled">بارگذاری مجدد</MudButton>
-        }
+        <div class="erp-window-actions">
+            @if (ShowExport)
+            {
+                <MudButton Class="erp-window-print" data-window-print Size="Size.Small" Variant="Variant.Text"
+                           StartIcon="@Icons.Material.Outlined.Print" OnClick="PrintAsync">چاپ</MudButton>
+                <MudButton Class="erp-window-pdf" data-window-pdf Size="Size.Small" Variant="Variant.Text"
+                           StartIcon="@Icons.Material.Outlined.PictureAsPdf" OnClick="ExportPdfAsync">PDF</MudButton>
+            }
+            @if (Reload.HasDelegate)
+            {
+                <MudButton Class="erp-window-reload" Size="Size.Small" Variant="Variant.Text"
+                           StartIcon="@Icons.Material.Outlined.Refresh" OnClick="@Reload" Disabled="@ReloadDisabled">بارگذاری مجدد</MudButton>
+            }
+        </div>
     </header>
     <div class="erp-window-body">@ChildContent</div>
     @if (Footer is not null) { <footer class="erp-window-footer">@Footer</footer> }
@@ -31,4 +43,32 @@
     [Parameter] public string Class { get; set; } = "";
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public RenderFragment? Footer { get; set; }
+
+    /// <summary>نمایش دکمه‌های استاندارد «چاپ» و «PDF» در هدر فرم.</summary>
+    [Parameter] public bool ShowExport { get; set; } = true;
+
+    /// <summary>مدل سند رسمی فرم؛ در نبود آن، دکمهٔ PDF نمای چاپی (ذخیره به‌صورت PDF) را باز می‌کند.</summary>
+    [Parameter] public ErpFormPdfDocument? PdfDocument { get; set; }
+
+    private ElementReference root;
+
+    /// <summary>نمای چاپی مرورگر برای همین فرم (CSS @media print).</summary>
+    public Task PrintAsync() => ErpBrowserIo.PrintAsync(JS, root);
+
+    /// <summary>فایل PDF سند فرم؛ اگر مدل سند تعیین نشده باشد null.</summary>
+    public Task<ErpBrowserFile?> BuildPdfFileAsync()
+    {
+        if (PdfDocument is null) return Task.FromResult<ErpBrowserFile?>(null);
+        var bytes = ErpFormPdf.Write(PdfDocument);
+        var file = new ErpBrowserFile(ErpGridExport.FileName(PdfDocument.Title, "pdf"), ErpGridPdf.PdfMime, bytes);
+        return Task.FromResult<ErpBrowserFile?>(file);
+    }
+
+    /// <summary>دکمهٔ «PDF»: دانلود سند رسمی (QuestPDF) یا در نبود مدل، نمای چاپی برای ذخیرهٔ PDF.</summary>
+    public async Task ExportPdfAsync()
+    {
+        var file = await BuildPdfFileAsync();
+        if (file is not null) { await ErpBrowserIo.DownloadAsync(JS, file); return; }
+        await PrintAsync();
+    }
 }

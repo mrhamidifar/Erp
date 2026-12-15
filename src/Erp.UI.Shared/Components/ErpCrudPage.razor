@@ -1,7 +1,9 @@
-@* ErpCrudPage — shared CRUD form page: window chrome (header + scrollable body + strong footer). *@
+@* ErpCrudPage — shared CRUD form page: window chrome (header + scrollable body + strong footer). ERP-074: فرم‌ها چاپ/PDF دارند. *@
+@using Erp.UI.Shared.Export
 
 <ErpWindowContent Title="@Title" Caption="@Caption" Icon="@Icon"
-                  Reload="@Reload" ReloadDisabled="@ReloadDisabled" Class="@($"erp-crud-page {Class}")" Footer="@Footer">
+                  Reload="@Reload" ReloadDisabled="@ReloadDisabled" Class="@($"erp-crud-page {Class}")" Footer="@Footer"
+                  ShowExport="@ShowExport" PdfDocument="@PdfDocument">
     @ChildContent
 </ErpWindowContent>
 
@@ -14,4 +16,6 @@
     [Parameter] public string Class { get; set; } = "";
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public RenderFragment? Footer { get; set; }
+    [Parameter] public bool ShowExport { get; set; } = true;
+    [Parameter] public ErpFormPdfDocument? PdfDocument { get; set; }
 }
