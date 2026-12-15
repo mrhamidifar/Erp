@@ -1,15 +1,20 @@
-<MudStack Class="pa-4" Spacing="2"><MudText Typo="Typo.h6">مجوزهای نقش</MudText>
-@if (error is not null) { <MudAlert>@error</MudAlert> }
-<MudSelect T="int" Label="نقش" Value="roleId" ValueChanged="SelectRole">@foreach (var role in roles) { <MudSelectItem Value="role.Id">@role.Name</MudSelectItem> }</MudSelect>
-@if (tree is not null) {
-@foreach (var node in nodes.OrderBy(x => x.Key, StringComparer.Ordinal)) {
-<div data-node="@node.Key" data-depth="@node.Depth" style="padding-inline-start:@((node.Depth-1)*20)px; color:@(tree.IsInherited(node.Id) ? "#777" : "inherit")">
-<MudCheckBox T="bool?" TriState="true" Value="tree.Checked(node.Id)" ValueChanged="v => Toggle(node.Id,v)" Disabled="@(!CanEdit || tree.IsInherited(node.Id))" Label="@node.Title" />
-<small><bdi>@node.Key</bdi> @if (tree.IsInherited(node.Id)) { <span>ارث‌بری از والد</span> }</small>
-</div>
-}
-@if (CanEdit) { <MudButton data-save="permissions" OnClick="Save">ذخیره مجوزها</MudButton> }
-}
+<MudStack Class="pa-4" Spacing="2">
+    <MudText Typo="Typo.h6">مجوزهای نقش</MudText>
+    @if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
+    <ErpSelect T="int" Label="نقش" Value="@roleId" ValueChanged="@SelectRole" Class="erp-role-select">
+        @foreach (var role in roles) { <MudSelectItem T="int" Value="role.Id">@role.Name</MudSelectItem> }
+    </ErpSelect>
+    @if (tree is not null)
+    {
+        @foreach (var node in nodes.OrderBy(x => x.Key, StringComparer.Ordinal))
+        {
+            <div data-node="@node.Key" data-depth="@node.Depth" style="padding-inline-start:@((node.Depth - 1) * 20)px; color:@(tree.IsInherited(node.Id) ? "#777" : "inherit")">
+                <MudCheckBox T="bool?" TriState="true" Value="tree.Checked(node.Id)" ValueChanged="@(v => Toggle(node.Id, v))" Disabled="@(!CanEdit || tree.IsInherited(node.Id))" Label="@node.Title" />
+                <small><bdi>@node.Key</bdi> @if (tree.IsInherited(node.Id)) { <span>ارث‌بری از والد</span> }</small>
+            </div>
+        }
+        @if (CanEdit) { <MudButton data-save="permissions" Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" StartIcon="@Icons.Material.Outlined.Save">ذخیره مجوزها</MudButton> }
+    }
 </MudStack>
 @code {
     private List<RoleListItem> roles = [];

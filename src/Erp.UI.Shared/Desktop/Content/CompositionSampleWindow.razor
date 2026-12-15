@@ -1,0 +1,65 @@
+@* CompositionSampleWindow — اثبات جنریک بودن کامپوننت‌های مشترک:
+   فقط با ErpCrudPage + ErpTextField + ErpSelect + ErpLookupPicker + ErpDataGrid + ErpRowActionButtons ساخته شده است. *@
+<MudRTLProvider RightToLeft="true">
+<div dir="rtl" class="erp-content-fluid" data-testid="composition-sample">
+    <ErpCrudPage Title="ترکیب کامپوننت‌های مشترک"
+                 Caption="پنجرهٔ نمونه برای اثبات استفادهٔ مجدد از کامپوننت‌های مشترک (ERP-073)"
+                 Icon="@Icons.Material.Outlined.Widgets">
+        <MudStack Spacing="2" Class="mt-4">
+            <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
+                <ErpTextField Label="فیلتر نام" @bind-Value="filter" />
+                <ErpSelect T="string" Label="وضعیت" @bind-Value="status">
+                    <MudSelectItem T="string" Value="@("all")">همه</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("فعال")">فعال</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("غیرفعال")">غیرفعال</MudSelectItem>
+                </ErpSelect>
+                <ErpLookupPicker T="SampleItem" Label="انتخاب از فهرست" Value="@selected" ValueChanged="@(v => selected = v)" Items="@items" TitleFunc="static x => x.Name" CodeFunc="static x => x.Code" />
+            </MudStack>
+            <ErpDataGrid T="SampleItem" @ref="grid" ServerData="LoadItems" RowsPerPage="10">
+                <Columns>
+                    <PropertyColumn T="SampleItem" TProperty="int" Property="x => x.Id" Title="شناسه" />
+                    <PropertyColumn T="SampleItem" TProperty="string" Property="x => x.Name" Title="نام" />
+                    <PropertyColumn T="SampleItem" TProperty="string" Property="x => x.Code" Title="کد" />
+                    <TemplateColumn T="SampleItem" Title="وضعیت" Sortable="false">
+                        <CellTemplate>@context.Item.Status</CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn T="SampleItem" Title="اقدامات" Sortable="false" CellClass="erp-grid-actions-cell">
+                        <CellTemplate>
+                            <ErpRowActionButtons Edit="() => selected = context.Item" Delete="() => pendingDelete = context.Item" />
+                        </CellTemplate>
+                    </TemplateColumn>
+                </Columns>
+            </ErpDataGrid>
+            @if (pendingDelete is not null) { <MudAlert Severity="Severity.Warning" Dense="true">حذف «@pendingDelete.Name» خواسته شد (نمونه).</MudAlert> }
+            @if (selected is not null) { <MudAlert Severity="Severity.Info" Dense="true">انتخاب: @selected.Name — @selected.Code</MudAlert> }
+        </MudStack>
+    </ErpCrudPage>
+</div>
+</MudRTLProvider>
+
+@code {
+    private sealed record SampleItem(int Id, string Name, string Code, string Status);
+
+    private static readonly IReadOnlyList<SampleItem> items =
+    [
+        new(1, "فیلم پی وی سی شفاف", "6020493", "فعال"),
+        new(2, "ورق پی وی سی A", "6050001", "فعال"),
+        new(3, "لوله پلیکا ۱۱۰", "6080130", "غیرفعال"),
+        new(4, "اتصال سه‌راه ۱۱۰", "6080160", "فعال"),
+        new(5, "درپوش ۱۱۰", "6080200", "فعال")
+    ];
+
+    private ErpDataGrid<SampleItem>? grid;
+    private SampleItem? selected, pendingDelete;
+    private string filter = "", status = "all";
+
+    private Task<GridData<SampleItem>> LoadItems(GridState<SampleItem> state, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var term = filter.Trim();
+        var rows = items
+            .Where(x => (status == "all" || x.Status == status) && (term.Length == 0 || x.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase) || x.Code.Contains(term, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        return Task.FromResult(new GridData<SampleItem> { Items = rows, TotalItems = rows.Count });
+    }
+}

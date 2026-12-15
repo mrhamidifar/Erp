@@ -1,50 +1,114 @@
-<MudStack Class="pa-4" Spacing="2"><MudText Typo="Typo.h6">کاربران</MudText>
-@if (error is not null) { <MudAlert>@error</MudAlert> }
-<MudTextField @bind-Value="search" Label="جستجوی کاربر" /><MudButton OnClick="Search">جستجو</MudButton>
-@if (Can("create") || editing is not null && Can("edit")) {
-<MudPaper Class="pa-3" Outlined="true">
-<MudTextField @bind-Value="userName" Label="نام کاربری" ReadOnly="@(editing is not null)" HelperText="نام کاربری پس از ایجاد مطابق قرارداد API ثابت است." />
-<MudTextField @bind-Value="displayName" Label="نام نمایشی" />
-@if (editing is null) { <MudTextField @bind-Value="password" InputType="InputType.Password" Label="رمز اولیه" /> }
-<MudSelect T="int" MultiSelection="true" SelectedValues="selectedRoles" SelectedValuesChanged="v => selectedRoles = v.ToArray()" Label="نقش‌ها">@foreach (var role in roles) { <MudSelectItem Value="role.Id">@role.Name</MudSelectItem> }</MudSelect>
-@if (editing is not null) { <MudCheckBox T="bool" @bind-Value="active" Label="فعال" /> }
-@if (editing is null) { <MudCheckBox T="bool" @bind-Value="mustChange" Label="الزام تغییر رمز" /> }
-<MudButton data-mutate="save" OnClick="Save">@(editing is null ? "ایجاد کاربر" : "ذخیره کاربر")</MudButton><MudButton OnClick="Clear">انصراف</MudButton>
-</MudPaper>
-}
-@if (resetId is not null && Can("reset_password")) {
-<MudPaper Class="pa-3"><MudTextField @bind-Value="password" InputType="InputType.Password" Label="رمز جدید" /><MudCheckBox T="bool" @bind-Value="mustChange" Label="الزام تغییر رمز" /><MudButton data-mutate="reset-save" OnClick="Reset">ثبت بازنشانی رمز</MudButton></MudPaper>
-}
-<MudTable Items="rows" Dense="true"><HeaderContent><MudTh>نام کاربری</MudTh><MudTh>نام نمایشی</MudTh><MudTh>فعال</MudTh><MudTh>نقش‌ها</MudTh><MudTh>تغییر رمز</MudTh><MudTh>عملیات</MudTh></HeaderContent><RowTemplate>
-<MudTd>@context.UserName</MudTd><MudTd>@context.DisplayName</MudTd><MudTd>@(context.IsActive ? "بله" : "خیر")</MudTd><MudTd>@string.Join("، ",context.Roles)</MudTd><MudTd>@(context.MustChangePassword ? "الزامی" : "خیر")</MudTd>
-<MudTd>
-@if (Can("edit")) { <MudButton data-mutate="edit" OnClick="() => Edit(context)">ویرایش</MudButton> }
-@if (Can("toggle_active")) { <MudButton data-mutate="active" OnClick="() => Toggle(context)">فعال/غیرفعال</MudButton> }
-@if (Can("reset_password")) { <MudButton data-mutate="reset" OnClick="() => BeginReset(context.Id)">بازنشانی رمز</MudButton> }
-@if (Can("delete")) { <MudButton data-mutate="delete" Color="Color.Error" OnClick="() => Delete(context)">حذف</MudButton> }
-</MudTd></RowTemplate></MudTable>
-<MudStack Row="true"><MudButton Disabled="@(page == 1)" OnClick="Previous">قبلی</MudButton><MudText>صفحه @(page) — @total کاربر</MudText><MudButton Disabled="@(page*25 >= total)" OnClick="Next">بعدی</MudButton></MudStack>
+<MudStack Class="pa-4" Spacing="2">
+    <MudText Typo="Typo.h6">کاربران</MudText>
+    @if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
+    <MudStack Row="true" Spacing="2">
+        <ErpTextField Label="جستجوی کاربر" @bind-Value="search" Class="erp-filter-search" />
+        <MudButton data-search Variant="Variant.Filled" Color="Color.Primary" OnClick="Search" StartIcon="@Icons.Material.Filled.Search">جستجو</MudButton>
+    </MudStack>
+    @if (Can("create") || editing is not null && Can("edit"))
+    {
+        <MudPaper Class="pa-3" Outlined="true">
+            <MudStack Spacing="2">
+                <ErpTextField Label="نام کاربری" @bind-Value="userName" ReadOnly="@(editing is not null)" HelperText="نام کاربری پس از ایجاد مطابق قرارداد API ثابت است." />
+                <ErpTextField Label="نام نمایشی" @bind-Value="displayName" />
+                @if (editing is null) { <ErpTextField Label="رمز اولیه" @bind-Value="password" InputType="InputType.Password" /> }
+                <ErpSelect T="int" Label="نقش‌ها" MultiSelection="true" SelectedValues="@selectedRoles" SelectedValuesChanged="@(v => selectedRoles = v)">
+                    @foreach (var role in roles) { <MudSelectItem T="int" Value="role.Id">@role.Name</MudSelectItem> }
+                </ErpSelect>
+                @if (editing is not null) { <MudCheckBox T="bool" @bind-Value="active" Label="فعال" /> }
+                @if (editing is null) { <MudCheckBox T="bool" @bind-Value="mustChange" Label="الزام تغییر رمز" /> }
+                <MudStack Row="true" Spacing="2">
+                    <MudButton data-mutate="save" Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="busy">@(editing is null ? "ایجاد کاربر" : "ذخیره کاربر")</MudButton>
+                    <MudButton Variant="Variant.Outlined" OnClick="Clear">انصراف</MudButton>
+                </MudStack>
+            </MudStack>
+        </MudPaper>
+    }
+    @if (resetId is not null && Can("reset_password"))
+    {
+        <MudPaper Class="pa-3" Outlined="true">
+            <MudStack Spacing="2">
+                <ErpTextField Label="رمز جدید" @bind-Value="password" InputType="InputType.Password" />
+                <MudCheckBox T="bool" @bind-Value="mustChange" Label="الزام تغییر رمز" />
+                <MudStack Row="true" Spacing="2">
+                    <MudButton data-mutate="reset-save" Variant="Variant.Filled" Color="Color.Primary" OnClick="Reset">ثبت بازنشانی رمز</MudButton>
+                    <MudButton Variant="Variant.Outlined" OnClick="Clear">انصراف</MudButton>
+                </MudStack>
+            </MudStack>
+        </MudPaper>
+    }
+    <ErpDataGrid T="UserListItem" @ref="grid" ServerData="LoadUsers" RowsPerPage="25">
+        <Columns>
+            <PropertyColumn T="UserListItem" TProperty="string" Property="x => x.UserName" Title="نام کاربری" />
+            <PropertyColumn T="UserListItem" TProperty="string" Property="x => x.DisplayName" Title="نام نمایشی" />
+            <TemplateColumn T="UserListItem" Title="فعال" Sortable="false">
+                <CellTemplate>@(context.Item.IsActive ? "بله" : "خیر")</CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="UserListItem" Title="نقش‌ها" Sortable="false">
+                <CellTemplate>@string.Join("، ", context.Item.Roles)</CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="UserListItem" Title="تغییر رمز" Sortable="false">
+                <CellTemplate>@(context.Item.MustChangePassword ? "الزامی" : "خیر")</CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="UserListItem" Title="عملیات" Sortable="false" CellClass="erp-grid-actions-cell">
+                <CellTemplate>
+                    <span class="erp-grid-actions" @onclick:stopPropagation>
+                        @if (Can("edit")) { <MudButton data-mutate="edit" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Edit" OnClick="() => Edit(context.Item)">ویرایش</MudButton> }
+                        @if (Can("toggle_active")) { <MudButton data-mutate="active" Size="Size.Small" Variant="Variant.Outlined" OnClick="() => Toggle(context.Item)">فعال/غیرفعال</MudButton> }
+                        @if (Can("reset_password")) { <MudButton data-mutate="reset" Size="Size.Small" Variant="Variant.Outlined" OnClick="() => BeginReset(context.Item.Id)">بازنشانی رمز</MudButton> }
+                        @if (Can("delete")) { <MudButton data-mutate="delete" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Outlined.DeleteOutline" OnClick="() => Delete(context.Item)">حذف</MudButton> }
+                    </span>
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+    </ErpDataGrid>
 </MudStack>
 @code {
-    private IReadOnlyList<UserListItem> rows = [];
+    private ErpDataGrid<UserListItem>? grid;
     private List<RoleListItem> roles = [];
     private IReadOnlyCollection<int> selectedRoles = [];
     private int? editing, resetId;
     private string search = "", userName = "", displayName = "", password = "";
-    private bool active = true, mustChange = true;
-    private int page = 1, total;
+    private bool active = true, mustChange = true, busy;
     private string? error;
     private bool Can(string action) => CurrentUser.HasPermission("security.users.user_list.main." + action);
-    protected override async Task OnInitializedAsync() { await Load(); if (Can("create") || Can("edit")) { try { roles = await Api.GetAsync<List<RoleListItem>>("/api/security/roles"); } catch (Exception ex) { error = ex.Message; } } }
-    private async Task Load() { try { var result = await Api.GetAsync<PagedResult<UserListItem>>(page == 1 && search.Length == 0 ? "/api/security/users" : $"/api/security/users?page={page}&search={Uri.EscapeDataString(search)}"); rows = result.Items; total = result.Total; } catch (Exception ex) { error = ex.Message; } }
+    protected override async Task OnInitializedAsync() { await Search(); if (Can("create") || Can("edit")) { try { roles = await Api.GetAsync<List<RoleListItem>>("/api/security/roles"); } catch (Exception ex) { error = ex.Message; } } }
+    private async Task<GridData<UserListItem>> LoadUsers(GridState<UserListItem> state, CancellationToken ct)
+    {
+        try
+        {
+            error = null;
+            var page = state.Page + 1;
+            var path = page == 1 && search.Length == 0 ? "/api/security/users" : $"/api/security/users?page={page}&pageSize={state.PageSize}&search={Uri.EscapeDataString(search)}";
+            var result = await Api.GetAsync<PagedResult<UserListItem>>(path, ct);
+            return new() { Items = result.Items, TotalItems = result.Total };
+        }
+        catch (Exception ex) { error = ex.Message; return new() { Items = [], TotalItems = 0 }; }
+    }
+    private async Task Search() { if (grid?.Instance is { } g) { g.NavigateTo(Page.First); await g.ReloadServerData(); } }
     private void Edit(UserListItem row) { editing = row.Id; resetId = null; userName = row.UserName; displayName = row.DisplayName; active = row.IsActive; selectedRoles = roles.Where(x => row.Roles.Contains(x.Name)).Select(x => x.Id).ToArray(); }
-    private void Clear() { editing = resetId = null; userName = displayName = password = ""; selectedRoles = []; active = mustChange = true; }
+    private void Clear() { editing = resetId = null; userName = displayName = password = "***"; selectedRoles = []; active = mustChange = true; }
     private void BeginReset(int id) { Clear(); resetId = id; }
-    private async Task Save() { try { if (editing is { } id) await Api.SendAsync(HttpMethod.Put, "/api/security/users/" + id, new UpdateUserRequest(displayName, active, selectedRoles.ToArray())); else await Api.SendAsync(HttpMethod.Post, "/api/security/users", new CreateUserRequest(userName, displayName, password, selectedRoles.ToArray(), mustChange)); Clear(); await Load(); } catch (Exception ex) { error = ex.Message; } finally { password = ""; } }
-    private async Task Reset() { try { await Api.SendAsync(HttpMethod.Post, $"/api/security/users/{resetId}/reset-password", new ResetPasswordRequest(password, mustChange)); Clear(); await Load(); } catch (Exception ex) { error = ex.Message; } finally { password = ""; } }
-    private async Task Toggle(UserListItem row) { try { await Api.SendAsync(HttpMethod.Post, $"/api/security/users/{row.Id}/toggle-active"); await Load(); } catch (Exception ex) { error = ex.Message; } }
-    private async Task Delete(UserListItem row) { try { await Api.SendAsync(HttpMethod.Delete, "/api/security/users/" + row.Id); await Load(); } catch (Exception ex) { error = ex.Message; } }
-    private async Task Search() { page = 1; await Load(); }
-    private async Task Previous() { page--; await Load(); }
-    private async Task Next() { page++; await Load(); }
+    private async Task Save()
+    {
+        busy = true; error = null;
+        try { if (editing is { } id) await Api.SendAsync(HttpMethod.Put, "/api/security/users/" + id, new UpdateUserRequest(displayName, active, selectedRoles.ToArray())); else await Api.SendAsync(HttpMethod.Post, "/api/security/users", new CreateUserRequest(userName, displayName, password, selectedRoles.ToArray(), mustChange)); Clear(); if (grid?.Instance is { } g) await g.ReloadServerData(); }
+        catch (Exception ex) { error = ex.Message; } finally { password = ""; busy = false; }
+    }
+    private async Task Reset()
+    {
+        busy = true; error = null;
+        try { await Api.SendAsync(HttpMethod.Post, $"/api/security/users/{resetId}/reset-password", new ResetPasswordRequest(password, mustChange)); Clear(); if (grid?.Instance is { } g) await g.ReloadServerData(); }
+        catch (Exception ex) { error = ex.Message; } finally { password = ""; busy = false; }
+    }
+    private async Task Toggle(UserListItem row)
+    {
+        try { await Api.SendAsync(HttpMethod.Post, $"/api/security/users/{row.Id}/toggle-active"); if (grid?.Instance is { } g) await g.ReloadServerData(); }
+        catch (Exception ex) { error = ex.Message; }
+    }
+    private async Task Delete(UserListItem row)
+    {
+        try { await Api.SendAsync(HttpMethod.Delete, "/api/security/users/" + row.Id); if (grid?.Instance is { } g) await g.ReloadServerData(); }
+        catch (Exception ex) { error = ex.Message; }
+    }
 }

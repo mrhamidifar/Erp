@@ -4,6 +4,7 @@ public class InMemoryWindowRegistry : IWindowRegistry
     private static readonly IReadOnlyList<WindowDescriptor> windows = [
         new("about", "درباره سامانه", MudBlazor.Icons.Material.Filled.Info, typeof(Erp.UI.Shared.Desktop.Content.AboutWindow), "سامانه", new(520,360), new(300,220)),
         new("sample-form", "فرم نمونه", MudBlazor.Icons.Material.Filled.Description, typeof(Erp.UI.Shared.Desktop.Content.SampleFormWindow), "نمونه‌ها", new(580,440), new(320,260)),
+        new("composition-sample", "ترکیب کامپوننت‌ها", MudBlazor.Icons.Material.Filled.Widgets, typeof(Erp.UI.Shared.Desktop.Content.CompositionSampleWindow), "نمونه‌ها", new(900,600), new(420,320)),
         new("sales-order", "ثبت سفارش مشتری", MudBlazor.Icons.Material.Filled.ShoppingCart, typeof(Erp.UI.Shared.Sales.SalesOrderWindow), "فروش", new(1280,820), new(500,400), "sales.orders.sales_order"),
         new("sales-order-list", "لیست سفارشات", MudBlazor.Icons.Material.Filled.ListAlt, typeof(Erp.UI.Shared.Sales.SalesOrderListWindow), "فروش", new(1280,820), new(500,400), "sales.orders.sales_order"),
         new("security-users", "کاربران", MudBlazor.Icons.Material.Filled.People, typeof(Erp.UI.Shared.Security.UsersWindow), "امنیت", new(1000,680), new(500,360), "security.users.user_list"),

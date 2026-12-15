@@ -1,18 +1,21 @@
 <MudStack Class="pa-4" Spacing="2">
-<MudText Typo="Typo.h6">تنظیمات امنیت</MudText>
-@if (message is not null) { <MudAlert>@message</MudAlert> }
-@foreach (var row in rows) {
-<MudPaper Class="pa-3" Outlined="true"><MudText>@row.Title</MudText><MudText Typo="Typo.caption"><bdi>@row.Key</bdi></MudText>
-<MudTextField T="string" Value="values[row.Key]" ValueChanged="v => values[row.Key] = v" ReadOnly="@(!CanEdit || row.Key == "PermissionVersion")" Label="مقدار" />
-@if (CanEdit && row.Key != "PermissionVersion") { <MudButton data-save="@row.Key" OnClick="() => Save(row.Key)">ذخیره</MudButton> }
-</MudPaper>
-}
+    <MudText Typo="Typo.h6">تنظیمات امنیت</MudText>
+    @if (message is not null) { <MudAlert>@message</MudAlert> }
+    @foreach (var row in rows)
+    {
+        <MudPaper Class="pa-3" Outlined="true">
+            <MudText>@row.Title</MudText>
+            <MudText Typo="Typo.caption"><bdi>@row.Key</bdi></MudText>
+            <ErpTextField Label="مقدار" Value="@values[row.Key]" ValueChanged="@(v => values[row.Key] = v)" ReadOnly="@(!CanEdit || row.Key == "PermissionVersion")" />
+            @if (CanEdit && row.Key != "PermissionVersion") { <MudButton data-save="@row.Key" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => Save(row.Key)">ذخیره</MudButton> }
+        </MudPaper>
+    }
 </MudStack>
 @code {
     private List<SecuritySettingDto> rows = [];
-    private Dictionary<string,string> values = [];
+    private Dictionary<string, string> values = [];
     private string? message;
     private bool CanEdit => CurrentUser.HasPermission("security.settings.security_settings.main.edit");
-    protected override async Task OnInitializedAsync() { try { rows = await Api.GetAsync<List<SecuritySettingDto>>("/api/security/settings"); values = rows.ToDictionary(x => x.Key,x => x.Value); } catch (Exception ex) { message = ex.Message; } }
+    protected override async Task OnInitializedAsync() { try { rows = await Api.GetAsync<List<SecuritySettingDto>>("/api/security/settings"); values = rows.ToDictionary(x => x.Key, x => x.Value); } catch (Exception ex) { message = ex.Message; } }
     private async Task Save(string key) { try { await Api.SendAsync(HttpMethod.Put, "/api/security/settings/" + Uri.EscapeDataString(key), new UpdateSecuritySettingRequest(values[key])); message = "ذخیره شد."; } catch (Exception ex) { message = ex.Message; } }
 }

@@ -1,19 +1,63 @@
 @inject NavigationManager Navigation
-<MudStack Class="pa-4" Spacing="2"><MudText Typo="Typo.h6">نشست‌های من</MudText>
-@if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
-<MudButton OnClick="Load">بازخوانی</MudButton>
-@if (CanRevoke) { <MudButton Color="Color.Error" data-revoke="all" OnClick="LogoutAll">خروج از همهٔ دستگاه‌ها</MudButton> }
-<MudTable Items="rows" Dense="true"><HeaderContent><MudTh>دستگاه</MudTh><MudTh>نشانی</MudTh><MudTh>ایجاد</MudTh><MudTh>انقضا</MudTh><MudTh>عملیات</MudTh></HeaderContent><RowTemplate>
-<MudTd>@context.DeviceName @if (context.IsCurrent) { <MudChip T="string" Color="Color.Primary">این دستگاه</MudChip> }<small>@context.UserAgent</small></MudTd>
-<MudTd><bdi>@context.Ip</bdi></MudTd><MudTd>@context.CreatedAt.ToLocalTime()</MudTd><MudTd>@context.ExpiresAt.ToLocalTime()</MudTd>
-<MudTd>@if (CanRevoke) { <MudButton data-revoke="@context.Id" OnClick="() => Revoke(context)">ابطال</MudButton> }</MudTd>
-</RowTemplate></MudTable></MudStack>
+<MudStack Class="pa-4" Spacing="2">
+    <MudText Typo="Typo.h6">نشست‌های من</MudText>
+    @if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
+    <MudStack Row="true" Spacing="2">
+        <MudButton Variant="Variant.Outlined" OnClick="Reload" StartIcon="@Icons.Material.Outlined.Refresh">بازخوانی</MudButton>
+        @if (CanRevoke) { <MudButton Color="Color.Error" Variant="Variant.Outlined" data-revoke="all" OnClick="LogoutAll">خروج از همهٔ دستگاه‌ها</MudButton> }
+    </MudStack>
+    <ErpDataGrid T="SessionResponse" @ref="grid" ServerData="LoadSessions" RowsPerPage="20">
+        <Columns>
+            <TemplateColumn T="SessionResponse" Title="دستگاه" Sortable="false">
+                <CellTemplate>
+                    @context.Item.DeviceName
+                    @if (context.Item.IsCurrent) { <MudChip T="string" Color="Color.Primary" Size="Size.Small">این دستگاه</MudChip> }
+                    <small>@context.Item.UserAgent</small>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="SessionResponse" Title="نشانی" Sortable="false">
+                <CellTemplate><bdi>@context.Item.Ip</bdi></CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="SessionResponse" Title="ایجاد" Sortable="false">
+                <CellTemplate>@context.Item.CreatedAt.ToLocalTime()</CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="SessionResponse" Title="انقضا" Sortable="false">
+                <CellTemplate>@context.Item.ExpiresAt.ToLocalTime()</CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="SessionResponse" Title="عملیات" Sortable="false" CellClass="erp-grid-actions-cell">
+                <CellTemplate>
+                    <span class="erp-grid-actions" @onclick:stopPropagation>
+                        @if (CanRevoke) { <MudButton data-revoke="@context.Item.Id" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="() => Revoke(context.Item)">ابطال</MudButton> }
+                    </span>
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+    </ErpDataGrid>
+</MudStack>
 @code {
-    private IReadOnlyList<SessionResponse> rows = [];
+    private ErpDataGrid<SessionResponse>? grid;
     private string? error;
     private bool CanRevoke => CurrentUser.HasPermission("security.sessions.my_sessions.main.revoke");
-    protected override Task OnInitializedAsync() => Load();
-    private async Task Load() { try { rows = await Api.SessionsAsync(); } catch (Exception ex) { error = ex.Message; } }
-    private async Task Revoke(SessionResponse row) { try { await Api.SendAsync(HttpMethod.Delete, "/api/security/sessions/" + row.Id); if (row.IsCurrent) Navigation.NavigateTo("/logout", true); else await Load(); } catch (Exception ex) { error = ex.Message; } }
-    private async Task LogoutAll() { try { await Api.SendAsync(HttpMethod.Post, "/api/auth/logout-all"); Navigation.NavigateTo("/logout", true); } catch (Exception ex) { error = ex.Message; } }
+    protected override Task OnInitializedAsync() => Task.CompletedTask;
+    private async Task<GridData<SessionResponse>> LoadSessions(GridState<SessionResponse> state, CancellationToken ct)
+    {
+        try
+        {
+            error = null;
+            var rows = await Api.SessionsAsync(ct);
+            return new() { Items = rows, TotalItems = rows.Count };
+        }
+        catch (Exception ex) { error = ex.Message; return new() { Items = [], TotalItems = 0 }; }
+    }
+    private async Task Reload() { if (grid?.Instance is { } g) await g.ReloadServerData(); }
+    private async Task Revoke(SessionResponse row)
+    {
+        try { await Api.SendAsync(HttpMethod.Delete, "/api/security/sessions/" + row.Id); if (row.IsCurrent) Navigation.NavigateTo("/logout", true); else if (grid?.Instance is { } g) await g.ReloadServerData(); }
+        catch (Exception ex) { error = ex.Message; }
+    }
+    private async Task LogoutAll()
+    {
+        try { await Api.SendAsync(HttpMethod.Post, "/api/auth/logout-all"); Navigation.NavigateTo("/logout", true); }
+        catch (Exception ex) { error = ex.Message; }
+    }
 }
