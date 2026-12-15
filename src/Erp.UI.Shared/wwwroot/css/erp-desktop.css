@@ -107,7 +107,10 @@
  .sales-footer-actions .mud-button-root{min-width:80px}
 }
 /* ---- shared UI components chrome (mirrors the approved sales look) ---- */
-.erp-window-content{flex:1;min-height:0;display:flex;flex-direction:column}
+.erp-window-content{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+/* ERP-074: loading overlay (ErpWindowContent.Busy) */
+.erp-busy-overlay{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.66);backdrop-filter:blur(1px);border-radius:10px}
+.erp-busy-card{display:flex;align-items:center;gap:12px;padding:14px 22px;border:1px solid var(--erp-line);border-radius:12px;background:var(--erp-panel);box-shadow:0 10px 28px rgba(15,23,42,.14);font-size:13px;color:var(--erp-text)}
 .erp-window-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px;padding:20px 20px 0}
 .erp-window-header-title{display:flex;align-items:center;gap:12px;min-width:0}
 .erp-window-header-icon{display:grid;place-items:center;flex-shrink:0;width:44px;height:44px;border:1px solid var(--erp-line);border-radius:12px;background:var(--erp-input);color:var(--erp-accent)}

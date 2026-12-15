@@ -32,6 +32,15 @@
     </header>
     <div class="erp-window-body">@ChildContent</div>
     @if (Footer is not null) { <footer class="erp-window-footer">@Footer</footer> }
+    @if (Busy)
+    {
+        <div class="erp-busy-overlay" role="status" aria-live="polite" data-busy-overlay>
+            <div class="erp-busy-card">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Medium" />
+                <MudText Typo="Typo.body2">در حال بارگذاری…</MudText>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
@@ -49,6 +58,9 @@
 
     /// <summary>مدل سند رسمی فرم؛ در نبود آن، دکمهٔ PDF نمای چاپی (ذخیره به‌صورت PDF) را باز می‌کند.</summary>
     [Parameter] public ErpFormPdfDocument? PdfDocument { get; set; }
+
+    /// <summary>loading overlay (spinner + «در حال بارگذاری…») تا لود کامل داده؛ محتوا را هم غیرقابل‌تعامل می‌کند.</summary>
+    [Parameter] public bool Busy { get; set; }
 
     private ElementReference root;
 

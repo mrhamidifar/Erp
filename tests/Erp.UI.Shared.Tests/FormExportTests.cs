@@ -68,4 +68,15 @@ public sealed class FormExportTests
         Assert.Null(await cut.Instance.BuildPdfFileAsync());
         await cut.InvokeAsync(() => cut.Instance.ExportPdfAsync());
     }
+
+    [Fact]
+    public async Task Crud_page_busy_shows_loading_overlay()
+    {
+        await using var ctx = Context();
+        var busy = ctx.Render<ErpCrudPage>(p => p.Add(x => x.Title, "فرم").Add(x => x.Busy, true));
+        Assert.NotNull(busy.Find("[data-busy-overlay]"));
+        Assert.Contains("در حال بارگذاری…", busy.Find("[data-busy-overlay]").TextContent);
+        var idle = ctx.Render<ErpCrudPage>(p => p.Add(x => x.Title, "فرم"));
+        Assert.Empty(idle.FindAll("[data-busy-overlay]"));
+    }
 }

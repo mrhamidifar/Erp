@@ -3,7 +3,7 @@
 
 <ErpWindowContent Title="@Title" Caption="@Caption" Icon="@Icon"
                   Reload="@Reload" ReloadDisabled="@ReloadDisabled" Class="@($"erp-crud-page {Class}")" Footer="@Footer"
-                  ShowExport="@ShowExport" PdfDocument="@PdfDocument">
+                  ShowExport="@ShowExport" PdfDocument="@PdfDocument" Busy="@Busy">
     @ChildContent
 </ErpWindowContent>
 
@@ -18,4 +18,5 @@
     [Parameter] public RenderFragment? Footer { get; set; }
     [Parameter] public bool ShowExport { get; set; } = true;
     [Parameter] public ErpFormPdfDocument? PdfDocument { get; set; }
+    [Parameter] public bool Busy { get; set; }
 }
