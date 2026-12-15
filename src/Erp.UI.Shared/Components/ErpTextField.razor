@@ -7,7 +7,8 @@
                   Disabled="@Disabled" ReadOnly="@ReadOnly"
                   Variant="Variant.Outlined" Margin="Margin.Dense"
                   Immediate="@Immediate" Error="@Error" ErrorText="@ErrorText"
-                  MaxLength="@MaxLength" Lines="@Lines" InputType="@InputType" HelperText="@HelperText"
+                  Lines="@Lines" InputType="@InputType" HelperText="@HelperText"
+                  @attributes="ExtraAttributes"
                   Clearable="@Clearable" Adornment="@Adornment" AdornmentIcon="@AdornmentIcon" AdornmentColor="@AdornmentColor"
                   UserAttributes="@(UserAttributes ?? new())" />
 </div>
@@ -22,7 +23,7 @@
     [Parameter] public bool Immediate { get; set; }
     [Parameter] public bool Error { get; set; }
     [Parameter] public string? ErrorText { get; set; }
-    [Parameter] public int MaxLength { get; set; }
+    [Parameter] public int? MaxLength { get; set; }
     [Parameter] public int Lines { get; set; } = 1;
     [Parameter] public InputType InputType { get; set; } = InputType.Text;
     [Parameter] public string? HelperText { get; set; }
@@ -32,4 +33,8 @@
     [Parameter] public Color AdornmentColor { get; set; } = Color.Default;
     [Parameter] public Dictionary<string, object>? UserAttributes { get; set; }
     [Parameter] public string Class { get; set; } = "";
+
+    // MudTextField.MaxLength is a non-nullable int: passing 0 renders maxlength="0" and blocks all typing.
+    // Forward it only when the caller actually sets a positive limit.
+    private Dictionary<string, object> ExtraAttributes => MaxLength is > 0 ? new() { ["MaxLength"] = MaxLength.Value } : new();
 }
