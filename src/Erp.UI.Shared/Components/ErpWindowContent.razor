@@ -11,7 +11,7 @@
                 <span class="erp-window-header-icon" aria-hidden="true"><MudIcon Icon="@Icon" /></span>
             }
             <div>
-                <MudText Typo="Typo.h6">@Title</MudText>
+                <MudText Typo="Typo.h6"><span>@Title</span>@if (Dirty) { <span class="erp-dirty-dot" data-dirty-dot title="تغییرات ثبت‌نشده" aria-label="تغییرات ثبت‌نشده">●</span> }</MudText>
                 @if (Caption is not null) { <MudText Typo="Typo.body2" Class="erp-window-header-caption">@Caption</MudText> }
             </div>
         </div>
@@ -61,6 +61,9 @@
 
     /// <summary>loading overlay (spinner + «در حال بارگذاری…») تا لود کامل داده؛ محتوا را هم غیرقابل‌تعامل می‌کند.</summary>
     [Parameter] public bool Busy { get; set; }
+
+    /// <summary>نشانگر ● کنار عنوان برای تغییرات ثبت‌نشده (Dirty Guard).</summary>
+    [Parameter] public bool Dirty { get; set; }
 
     private ElementReference root;
 

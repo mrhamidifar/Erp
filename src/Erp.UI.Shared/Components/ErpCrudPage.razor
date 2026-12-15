@@ -1,10 +1,21 @@
-@* ErpCrudPage — shared CRUD form page: window chrome (header + scrollable body + strong footer). ERP-074: فرم‌ها چاپ/PDF دارند. *@
+@* ErpCrudPage — shared CRUD form page: window chrome (header + scrollable body + strong footer). ERP-074: چاپ/PDF، Busy overlay، Dirty Guard. *@
 @using Erp.UI.Shared.Export
+@implements IDisposable
 
 <ErpWindowContent Title="@Title" Caption="@Caption" Icon="@Icon"
                   Reload="@Reload" ReloadDisabled="@ReloadDisabled" Class="@($"erp-crud-page {Class}")" Footer="@Footer"
-                  ShowExport="@ShowExport" PdfDocument="@PdfDocument" Busy="@Busy">
+                  ShowExport="@ShowExport" PdfDocument="@PdfDocument" Busy="@Busy" Dirty="@IsDirty">
     @ChildContent
+    @if (pendingCloseConfirm)
+    {
+        <div class="erp-close-confirm" role="alertdialog" aria-label="تأیید خروج" data-close-confirm>
+            <MudText Typo="Typo.body2">تغییرات ثبت‌نشده دارید. بدون ذخیره بسته شود؟</MudText>
+            <div class="erp-close-confirm-actions">
+                <MudButton data-close-confirm-ok Color="Color.Error" Variant="Variant.Filled" OnClick="CloseAnyway">بستن بدون ذخیره</MudButton>
+                <MudButton data-close-confirm-cancel Variant="Variant.Outlined" OnClick="CancelCloseConfirm">انصراف</MudButton>
+            </div>
+        </div>
+    }
 </ErpWindowContent>
 
 @code {
@@ -19,4 +30,42 @@
     [Parameter] public bool ShowExport { get; set; } = true;
     [Parameter] public ErpFormPdfDocument? PdfDocument { get; set; }
     [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Dirty Guard: تغییرات ثبت‌نشده (● کنار عنوان + پرسش تأیید هنگام بستن پنجره).</summary>
+    [Parameter] public bool IsDirty { get; set; }
+
+    [CascadingParameter] public Desktop.State.WindowContext? Window { get; set; }
+
+    private bool pendingCloseConfirm;
+    private bool guardRegistered;
+
+    protected override void OnParametersSet()
+    {
+        if (!guardRegistered && Window is not null)
+        {
+            guardRegistered = true;
+            Window.State.RegisterCloseGuard(Window.WindowId, GuardCloseAsync);
+        }
+    }
+
+    private async Task<bool> GuardCloseAsync()
+    {
+        if (!IsDirty) return true;
+        pendingCloseConfirm = true;
+        await InvokeAsync(StateHasChanged);
+        return false;
+    }
+
+    private void CancelCloseConfirm() => pendingCloseConfirm = false;
+
+    private void CloseAnyway()
+    {
+        pendingCloseConfirm = false;
+        Window?.State.Close(Window.WindowId);
+    }
+
+    public void Dispose()
+    {
+        if (guardRegistered) Window?.State.RemoveCloseGuard(Window.WindowId);
+    }
 }

@@ -8,7 +8,8 @@
     <ErpCrudPage Title="ثبت سفارش مشتری"
                  Caption="@(editMode ? "سفارش باز شده قابل ویرایش است؛ تغییرات را ذخیره کنید." : "اطلاعات سفارش و اقلام مورد نیاز را وارد کنید.")"
                  Icon="@Icons.Material.Outlined.ReceiptLong"
-                 Reload="LoadAsync" ReloadDisabled="@(busy || readOnly)" PdfDocument="@PdfModel" Busy="@busy">
+                 Reload="LoadAsync" ReloadDisabled="@(busy || readOnly)" PdfDocument="@PdfModel" Busy="@busy"
+                 IsDirty="@dirty">
         <Footer>
             <div class="sales-total" data-total aria-live="polite"><span>جمع مقدار</span><strong>@SalesNumber.Format(rows.Where(x => x.ValidQuantity).Sum(x => x.Quantity))</strong></div>
             <div class="sales-footer-actions">
@@ -22,7 +23,7 @@
             <section class="sales-header-panel" aria-label="اطلاعات سفارش">
             <div class="sales-section-title"><MudText Typo="Typo.subtitle2">اطلاعات سفارش</MudText></div>
             <div class="sales-header">
-                <ErpLookupPicker T="SalesLookup" Label="مشتری" Placeholder="انتخاب کنید…" Value="@customer" ValueChanged="@(v => customer = v)" Items="@customers" TitleFunc="static x => x.Title" CodeFunc="static x => x.Code" Disabled="@(busy || readOnly)" />
+                <ErpLookupPicker T="SalesLookup" Label="مشتری" Placeholder="انتخاب کنید…" Value="@customer" ValueChanged="@(v => { customer = v; dirty = true; })" Items="@customers" TitleFunc="static x => x.Title" CodeFunc="static x => x.Code" Disabled="@(busy || readOnly)" />
                 <div>
                     <ErpSelect T="long?" Label="گروه کالا" Placeholder="انتخاب کنید…" Value="@groupId" ValueChanged="@GroupChanged" ToStringFunc="@GroupText" Disabled="@(busy || readOnly)" Clearable="true">
                         @foreach (var group in groups) { <MudSelectItem T="long?" Value="@((long?)group.Id)">@LookupText(group)</MudSelectItem> }
@@ -31,11 +32,11 @@
                     @if (productsError is not null) { <small role="alert">@PersianDigits.Format(productsError)</small> }
                 </div>
                 <ErpTextField Label="شماره سفارش" Value="@PersianDigits.Format(number)" ReadOnly="true" Placeholder="پس از ثبت تولید می‌شود" Disabled="@(busy || readOnly)" />
-                <ErpDatePicker Label="تاریخ سفارش" @bind-Value="date" Disabled="@(busy || readOnly)" />
-                <ErpSelect T="int?" Label="نوع فروش" Placeholder="انتخاب کنید…" Value="@salesTypeId" ValueChanged="@(v => salesTypeId = v)" ToStringFunc="@SalesTypeText" Disabled="@(busy || readOnly)" Clearable="true">
+                <ErpDatePicker Label="تاریخ سفارش" Value="date" ValueChanged="@(v => { date = v; dirty = true; })" Disabled="@(busy || readOnly)" />
+                <ErpSelect T="int?" Label="نوع فروش" Placeholder="انتخاب کنید…" Value="@salesTypeId" ValueChanged="@(v => { salesTypeId = v; dirty = true; })" ToStringFunc="@SalesTypeText" Disabled="@(busy || readOnly)" Clearable="true">
                     @foreach (var type in config.SalesTypes) { <MudSelectItem T="int?" Value="@((int?)type.Id)">@LookupText(type)</MudSelectItem> }
                 </ErpSelect>
-                <div class="sales-header-notes"><ErpTextField Label="توضیحات سفارش" @bind-Value="notes" MaxLength="2000" Disabled="@(busy || readOnly)" /></div>
+                <div class="sales-header-notes"><ErpTextField Label="توضیحات سفارش" Value="@notes" ValueChanged="@(v => { notes = v; dirty = true; })" MaxLength="2000" Disabled="@(busy || readOnly)" /></div>
             </div>
         </section>
         @if (productsCleared) { <MudAlert Severity="Severity.Warning" data-products-cleared>با تغییر گروه کالا، کالاهای انتخاب‌شده در همه ردیف‌ها پاک شدند. کالاهای گروه جدید را دوباره انتخاب کنید.</MudAlert> }
@@ -76,7 +77,7 @@
                             <div class="sales-unit-display" data-unit-display aria-label="واحد">@UnitDisplay(row)</div>
                         </td>
                         <td><ErpTextField Label="یادداشت قلم" @bind-Value="row.Notes" MaxLength="1000" Disabled="@(busy || readOnly)" /></td>
-                        <td><MudIconButton data-remove-row Icon="@Icons.Material.Filled.DeleteOutline" aria-label="حذف ردیف" OnClick="@(() => rows.Remove(row))" Disabled="@(busy || readOnly)" Size="Size.Small" /></td>
+                        <td><MudIconButton data-remove-row Icon="@Icons.Material.Filled.DeleteOutline" aria-label="حذف ردیف" OnClick="@(() => RemoveRow(row))" Disabled="@(busy || readOnly)" Size="Size.Small" /></td>
                     </tr>
                 }
                 </tbody>
@@ -104,7 +105,7 @@
     private string number = "";
     private string? notes, error, success;
     private DateTime? date = DateTime.Today;
-    private bool busy, loaded;
+    private bool busy, loaded, dirty;
     private SalesOrderResponse? saved;
     private readonly List<OrderRow> rows = [new()];
     private bool CanRegister => !busy && !readOnly && (saved is null || editMode) && loaded && groupId is not null && !productsLoading && customer is not null && rows.Count > 0 && rows.All(x => x.Product is not null && x.ValidQuantity) && date is not null && salesTypeId is > 0;
@@ -150,7 +151,7 @@
             if (StartEditable) editMode = true;
         }
         catch (Exception e) { error = e.Message; }
-        finally { busy = false; }
+        finally { busy = false; dirty = false; }
     }
     private async Task DisplayAsync(SalesOrderResponse order)
     {
@@ -164,6 +165,7 @@
             var row = new OrderRow { Product = products.FirstOrDefault(x => x.Id == item.ProductId) ?? new(item.ProductId, "کالای ثبت‌شده", null, 0, ""), UnitId = item.UnitId, Notes = item.Notes, ItemNumber = item.ItemNumber, ItemId = item.Id };
             SetQuantity(row, item.Quantity.ToString(CultureInfo.InvariantCulture)); rows.Add(row);
         }
+        dirty = false;
     }
     private static string LookupText(SalesProductLookup? value) => value is null ? "" : LookupTextCore(value);
     private static string LookupText(SalesLookup? value) => value is null ? "" : LookupTextCore(value);
@@ -185,6 +187,7 @@
     private async Task GroupChanged(long? value)
     {
         if (groupId == value) return;
+        dirty = true;
         productsCleared = rows.Any(row => row.Product is not null);
         groupId = value; products = []; productsError = null;
         foreach (var row in rows) row.Product = null;
@@ -202,11 +205,16 @@
     private void ProductChanged(OrderRow row, SalesProductLookup? value, int version)
     {
         if (version == groupVersion && !productsLoading && groupId is not null && rows.Contains(row) && (value is null || products.Any(p => p.Id == value.Id)))
+        {
+            dirty = true;
             row.Product = value;
+        }
     }
-    private void AddRow() { if (!busy && rows.Count < 99) rows.Add(new()); }
-    private static void SetQuantity(OrderRow row, string? text)
+    private void AddRow() { if (!busy && rows.Count < 99) { rows.Add(new()); dirty = true; } }
+    private void RemoveRow(OrderRow row) { rows.Remove(row); dirty = true; }
+    private void SetQuantity(OrderRow row, string? text)
     {
+        dirty = true;
         row.QuantityText = PersianDigits.Format(SalesNumber.Normalize(text)).Replace('.', '٫').Replace(',', '٬');
         row.ValidQuantity = SalesNumber.TryQuantity(text, out var value);
         row.Quantity = value;
@@ -225,6 +233,7 @@
     }
     private void CancelReset()
     {
+        dirty = false;
         customer = null; salesTypeId = null; number = ""; notes = null; date = DateTime.Today; error = null; success = null; saved = null; editMode = false;
         groupId = null; products = []; productsError = null; productsLoading = false; productsCleared = false; ++groupVersion;
         rows.Clear(); rows.Add(new());
@@ -255,7 +264,7 @@
             }
         }
         catch (Exception e) { error = e.Message; }
-        finally { busy = false; }
+        finally { busy = false; dirty = false; }
     }
     private sealed class OrderRow
     {

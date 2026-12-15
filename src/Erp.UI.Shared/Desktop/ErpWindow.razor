@@ -7,7 +7,7 @@
         <div class="window-actions" @ondblclick:stopPropagation>
             <button aria-label="کوچک کردن" @onclick="() => State.Minimize(Window.Id)"><MudIcon Icon="@Icons.Material.Filled.Remove" /></button>
             <button aria-label="@(Window.Mode == WindowMode.Normal ? "بزرگ کردن" : "بازگردانی")" @onclick="ToggleMaximize"><MudIcon Icon="@(Window.Mode == WindowMode.Normal ? Icons.Material.Filled.CropSquare : Icons.Material.Filled.FilterNone)" /></button>
-            <button aria-label="بستن" @onclick="() => State.Close(Window.Id)"><MudIcon Icon="@Icons.Material.Filled.Close" /></button>
+            <button aria-label="بستن" @onclick="() => State.RequestCloseAsync(Window.Id)"><MudIcon Icon="@Icons.Material.Filled.Close" /></button>
         </div>
     </header>
     <div class="window-content"><div class="window-content-inner"><CascadingValue Value="@(new WindowContext(State, Window.Id))"><DynamicComponent Type="Window.Descriptor.ComponentType" /></CascadingValue></div></div>

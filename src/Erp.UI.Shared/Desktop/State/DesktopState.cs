@@ -25,9 +25,29 @@ public class DesktopState
     public void Close(Guid id)
     {
         var w = Find(id); if (w is null) return;
+        closeGuards.Remove(id);
         windows.Remove(w);
         if (FocusedId == id) FocusedId = windows.LastOrDefault(x => x.Mode != WindowMode.Minimized)?.Id;
         Changed?.Invoke();
+    }
+    private readonly Dictionary<Guid, Func<Task<bool>>> closeGuards = new();
+
+    /// <summary>ثبت محافظ بستن پنجره (Dirty Guard): اگر guard مقدار false برگرداند، پنجره بسته نمی‌شود.</summary>
+    public void RegisterCloseGuard(Guid id, Func<Task<bool>> guard) => closeGuards[id] = guard;
+    public void RemoveCloseGuard(Guid id) => closeGuards.Remove(id);
+
+    /// <summary>درخواست بستن پنجره از مسیرهای کاربر (دکمهٔ ×، Esc): ابتدا guard پرسیده می‌شود.</summary>
+    public async Task<bool> RequestCloseAsync(Guid id)
+    {
+        if (Find(id) is null) return true;
+        if (closeGuards.TryGetValue(id, out var guard))
+        {
+            bool allow;
+            try { allow = await guard(); } catch { allow = true; }
+            if (!allow) return false;
+        }
+        Close(id);
+        return true;
     }
     public void Minimize(Guid id)
     {

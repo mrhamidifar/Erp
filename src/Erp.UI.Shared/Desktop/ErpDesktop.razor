@@ -93,7 +93,7 @@
     {
         if (key == "palette") palette = !palette;
         else if (palette || launcher) { palette = false; launcher = false; }
-        else if (key == "escape" && State.FocusedId is Guid id) State.Close(id);
+        else if (key == "escape" && State.FocusedId is Guid id) _ = State.RequestCloseAsync(id);
         StateHasChanged();
     }
     public async ValueTask DisposeAsync()

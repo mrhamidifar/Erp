@@ -161,3 +161,7 @@
   body.erp-printing .erp-print-target .mud-table-head,body.erp-printing .erp-print-target .mud-table-body{display:table-row-group !important}
   body.erp-printing .erp-print-target .mud-table-container table{display:table !important;width:100% !important}
 }
+/* ERP-074: dirty guard — ● کنار عنوان + بنر تأیید خروج */
+.erp-dirty-dot{display:inline-block;margin-inline-start:6px;color:#D97706;font-size:11px;line-height:1;vertical-align:middle}
+.erp-close-confirm{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:12px 16px;border:1px solid #F1C27D;border-radius:10px;background:#FFF7E8;color:#7A4B00}
+.erp-close-confirm-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
