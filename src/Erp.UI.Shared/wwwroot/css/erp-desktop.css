@@ -64,7 +64,7 @@
 .sales-items [data-remove-row]:hover{color:var(--erp-danger);background:var(--erp-danger-bg)}
 .sales-items .sales-quantity{min-width:0}
 .sales-items .sales-quantity .mud-input-slot{padding-block:11px}
-.sales-items .sales-unit-display{display:flex;align-items:center;min-height:var(--sales-control-height);margin-top:8px;padding:0 12px;border:1px dashed var(--erp-line);border-radius:6px;background:var(--erp-input);color:var(--erp-muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sales-items .sales-unit-display{display:flex;align-items:center;height:var(--sales-control-height);min-height:0;margin-top:8px;padding:0 12px;border:1px dashed var(--erp-line);border-radius:6px;background:var(--erp-input);color:var(--erp-muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sales-items small[role="alert"]{display:block;color:var(--erp-danger);font-size:10px;line-height:1.8;margin-top:6px}
 .sales-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-shrink:0;padding:12px 20px;border-top:1px solid var(--erp-line);background:var(--erp-panel);position:sticky;bottom:0;z-index:2}
 .sales-total{display:flex;align-items:center;gap:12px;min-width:0;color:var(--erp-muted);font-size:12px}
