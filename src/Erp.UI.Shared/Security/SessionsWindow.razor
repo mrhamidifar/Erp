@@ -6,7 +6,7 @@
         <MudButton Variant="Variant.Outlined" OnClick="Reload" StartIcon="@Icons.Material.Outlined.Refresh">بازخوانی</MudButton>
         @if (CanRevoke) { <MudButton Color="Color.Error" Variant="Variant.Outlined" data-revoke="all" OnClick="LogoutAll">خروج از همهٔ دستگاه‌ها</MudButton> }
     </MudStack>
-    <ErpDataGrid T="SessionResponse" @ref="grid" ServerData="LoadSessions" RowsPerPage="20">
+    <ErpDataGrid T="SessionResponse" @ref="grid" ServerData="LoadSessions" RowsPerPage="20" ExportTitle="نشست‌ها" ExportColumns="@ExportCols">
         <Columns>
             <TemplateColumn T="SessionResponse" Title="دستگاه" Sortable="false">
                 <CellTemplate>
@@ -36,6 +36,14 @@
 </MudStack>
 @code {
     private ErpDataGrid<SessionResponse>? grid;
+    private static readonly System.Globalization.CultureInfo Fa = System.Globalization.CultureInfo.GetCultureInfo("fa-IR");
+    private IReadOnlyList<ErpExportColumn<SessionResponse>> ExportCols =>
+    [
+        new("دستگاه", x => PersianDigits.Format((x.DeviceName ?? "—") + (x.IsCurrent ? " (این دستگاه)" : ""))),
+        new("نشانی", x => x.Ip ?? "—"),
+        new("ایجاد", x => PersianDigits.Format(x.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm", Fa))),
+        new("انقضا", x => PersianDigits.Format(x.ExpiresAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm", Fa)))
+    ];
     private string? error;
     private bool CanRevoke => CurrentUser.HasPermission("security.sessions.my_sessions.main.revoke");
     protected override Task OnInitializedAsync() => Task.CompletedTask;

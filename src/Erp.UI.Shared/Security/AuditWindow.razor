@@ -15,7 +15,7 @@
         @if (CanExport) { <MudButton data-export="csv" Variant="Variant.Outlined" OnClick="Export" StartIcon="@Icons.Material.Outlined.Download">خروجی CSV</MudButton> }
     </MudStack>
     @if (csv is not null) { <a download="login-audit.csv" href="@("data:text/csv;charset=utf-8;base64," + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(csv)))">دریافت فایل CSV</a> }
-    <ErpDataGrid T="LoginAuditDto" @ref="grid" ServerData="LoadAudit" RowsPerPage="25">
+    <ErpDataGrid T="LoginAuditDto" @ref="grid" ServerData="LoadAudit" RowsPerPage="25" ExportTitle="گزارش ورود" ExportColumns="@ExportCols">
         <Columns>
             <TemplateColumn T="LoginAuditDto" Title="زمان" Sortable="false">
                 <CellTemplate>@context.Item.At.ToLocalTime()</CellTemplate>
@@ -33,6 +33,14 @@
 </MudStack>
 @code {
     private ErpDataGrid<LoginAuditDto>? grid;
+    private IReadOnlyList<ErpExportColumn<LoginAuditDto>> ExportCols =>
+    [
+        new("زمان", x => PersianDigits.Format(x.At.ToLocalTime().ToString("yyyy/MM/dd HH:mm", System.Globalization.CultureInfo.GetCultureInfo("fa-IR")))),
+        new("کاربر", x => PersianDigits.Format(x.UserName)),
+        new("نتیجه", x => x.Succeeded ? "موفق" : "ناموفق"),
+        new("علت", x => x.Reason ?? "—"),
+        new("نشانی", x => x.Ip ?? "—")
+    ];
     private DateTime? from, to;
     private string userName = "", status = "all";
     private string? error, csv;

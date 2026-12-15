@@ -1,16 +1,26 @@
 @* ErpDataGrid<T> — shared server-side grid chrome: RTL, Persian paging, NoRecords/Loading,
-   server data/sort, row click + standard actions column (ErpRowActionButtons). *@
+   server data/sort, row click + standard actions column (ErpRowActionButtons) + standard export toolbar (ERP-074). *@
 @typeparam T
+@using Erp.UI.Shared.Export
+@inject IJSRuntime JS
 
-<MudDataGrid T="T" @ref="grid" Class="@($"erp-data-grid {Class}")"
-             ServerData="@ServerData" RowClick="@HandleRowClick"
-             Dense="@Dense" Hover="@Hover" Striped="@Striped" SortMode="SortMode.Single"
-             RowsPerPage="@RowsPerPage" Elevation="0">
-    <Columns>@Columns</Columns>
-    <NoRecordsContent>@(NoRecords ?? DefaultNoRecords)</NoRecordsContent>
-    <LoadingContent>@(Loading ?? DefaultLoading)</LoadingContent>
-    <PagerContent>@(Pager ?? DefaultPager)</PagerContent>
-</MudDataGrid>
+<div class="erp-grid-shell @Class">
+    <div class="erp-grid-toolbar" data-grid-toolbar>
+        <MudButton data-export-excel Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success"
+                   StartIcon="@Icons.Material.Outlined.FileDownload" OnClick="ExportExcelAsync"
+                   Disabled="@(exporting || ServerData is null)">Excel</MudButton>
+        @if (Toolbar is not null) { @Toolbar }
+    </div>
+    <MudDataGrid T="T" @ref="grid" Class="erp-data-grid"
+                 ServerData="@HandleServerData" RowClick="@HandleRowClick"
+                 Dense="@Dense" Hover="@Hover" Striped="@Striped" SortMode="SortMode.Single"
+                 RowsPerPage="@RowsPerPage" Elevation="0">
+        <Columns>@Columns</Columns>
+        <NoRecordsContent>@(NoRecords ?? DefaultNoRecords)</NoRecordsContent>
+        <LoadingContent>@(Loading ?? DefaultLoading)</LoadingContent>
+        <PagerContent>@(Pager ?? DefaultPager)</PagerContent>
+    </MudDataGrid>
+</div>
 
 @code {
     /// <summary>ستون‌ها از بیرون (با نوع صریح). برای ستون اقدامات استاندارد از ErpRowActionButtons استفاده کنید.</summary>
@@ -25,6 +35,26 @@
     [Parameter] public RenderFragment? NoRecords { get; set; }
     [Parameter] public RenderFragment? Loading { get; set; }
     [Parameter] public RenderFragment? Pager { get; set; }
+    [Parameter] public RenderFragment? Toolbar { get; set; }
+
+    /// <summary>عنوان گرید برای نام فایل خروجی و عنوان برگهٔ Excel.</summary>
+    [Parameter] public string? ExportTitle { get; set; }
+
+    /// <summary>ستون‌های خروجی صریح (هم‌شکل با سلول‌های نمایشی). در نبود آن، از PropertyColumn‌های گرید استفاده می‌شود.</summary>
+    [Parameter] public IReadOnlyList<ErpExportColumn<T>>? ExportColumns { get; set; }
+
+    private bool exporting;
+    private GridState<T>? lastState;
+    private int lastTotal;
+
+    private async Task<GridData<T>> HandleServerData(GridState<T> state, CancellationToken ct)
+    {
+        if (ServerData is null) return new() { Items = [], TotalItems = 0 };
+        var data = await ServerData(state, ct);
+        lastState = state;
+        lastTotal = data.TotalItems;
+        return data;
+    }
 
     private Task HandleRowClick(DataGridRowClickEventArgs<T> args) => RowClicked is null ? Task.CompletedTask : RowClicked(args.Item);
 
@@ -49,6 +79,61 @@
 
     /// <summary>Exposed for windows that need to reload/refresh the grid (filters, deletes).</summary>
     public MudDataGrid<T>? Instance => grid;
+
+    /// <summary>ستون‌های مؤثر خروجی (صریح یا استنتاج‌شده از گرید).</summary>
+    public IReadOnlyList<ErpExportColumn<T>> EffectiveExportColumns => ErpGridExport.ResolveColumns(ExportColumns, grid);
+
+    /// <summary>همهٔ ردیف‌های فیلتر/سورت‌شده (نه فقط صفحهٔ جاری) با همان ServerData و فیلتر فعلی.</summary>
+    public async Task<IReadOnlyList<T>> LoadAllRowsAsync(CancellationToken ct = default)
+    {
+        if (ServerData is null) return [];
+        var probe = await ServerData(ExportState(0, Math.Max(RowsPerPage, 1)), ct);
+        var total = Math.Max(probe.TotalItems, probe.Items.Count());
+        if (total == 0) return [];
+        var all = new List<T>(total);
+        var pageSize = Math.Max(total, 1);
+        for (var page = 0; page < 1000 && all.Count < total; page++)
+        {
+            var data = await ServerData(ExportState(page, pageSize), ct);
+            var items = data.Items?.ToList() ?? [];
+            if (items.Count == 0) break;
+            all.AddRange(items);
+            if (items.Count < pageSize) break;
+        }
+        return all;
+    }
+
+    private GridState<T> ExportState(int page, int pageSize) => new()
+    {
+        Page = page,
+        PageSize = pageSize,
+        SortDefinitions = lastState?.SortDefinitions ?? new List<SortDefinition<T>>(),
+        FilterDefinitions = lastState?.FilterDefinitions ?? new List<IFilterDefinition<T>>()
+    };
+
+    /// <summary>ساخت فایل Excel از همهٔ ردیف‌های فیلتر/سورت‌شده (بدون دانلود).</summary>
+    public async Task<ErpBrowserFile> BuildExcelAsync(CancellationToken ct = default)
+    {
+        var columns = EffectiveExportColumns;
+        var rows = await LoadAllRowsAsync(ct);
+        var headers = columns.Select(c => c.Title).ToList();
+        var values = rows.Select(row => (IReadOnlyList<string?>)columns.Select(c => c.Value(row)).ToList()).ToList();
+        var bytes = ErpGridExport.WriteXlsx(ExportTitle ?? "خروجی", headers, values);
+        return new ErpBrowserFile(ErpGridExport.FileName(ExportTitle, "xlsx"), ErpGridExport.ExcelMime, bytes);
+    }
+
+    /// <summary>دکمهٔ «Excel»: ساخت فایل و ارسال به دانلود مرورگر.</summary>
+    public async Task ExportExcelAsync()
+    {
+        if (exporting || ServerData is null) return;
+        exporting = true;
+        try
+        {
+            var file = await BuildExcelAsync();
+            await ErpBrowserIo.DownloadAsync(JS, file);
+        }
+        finally { exporting = false; }
+    }
 
     private MudDataGrid<T>? grid;
 }

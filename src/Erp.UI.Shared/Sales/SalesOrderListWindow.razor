@@ -42,7 +42,7 @@ else
             </div>
         </div>
     }
-    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" RowClicked="row => OpenRow(row)" RowsPerPage="20">
+    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" RowClicked="row => OpenRow(row)" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols">
         <Columns>
             <PropertyColumn T="SalesOrderListRow" TProperty="string" Property="x => x.OrderNumber" Title="شماره سفارش" SortBy="x => x.OrderNumber">
                 <CellTemplate><bdi class="sales-order-number">@PersianDigits.Format(context.Item.OrderNumber)</bdi></CellTemplate>
@@ -75,6 +75,15 @@ else
 
 @code {
     private ErpDataGrid<SalesOrderListRow>? grid;
+    private IReadOnlyList<ErpExportColumn<SalesOrderListRow>> ExportCols =>
+    [
+        new("شماره سفارش", x => PersianDigits.Format(x.OrderNumber)),
+        new("مشتری", x => PersianDigits.Format(x.CustomerName)),
+        new("گروه کالا", x => LookupText(groups.FirstOrDefault(item => item.Id == x.HeaderProductGroupId))),
+        new("تاریخ سفارش", x => PersianDigits.Format(x.OrderDate.ToDateTime(TimeOnly.MinValue).ToString("yyyy/MM/dd", CultureInfo.GetCultureInfo("fa-IR")))),
+        new("جمع مقدار", x => SalesNumber.Format(x.TotalQuantity)),
+        new("وضعیت", x => LookupText(config.Statuses.FirstOrDefault(item => item.Id == x.OrderStatusId)))
+    ];
     private IReadOnlyList<SalesLookup> customers = [], groups = [];
     private SalesConfiguration config = new([], [], []);
     private long? customerId, groupId;

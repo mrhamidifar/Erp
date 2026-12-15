@@ -14,7 +14,7 @@
             </MudStack>
         </MudPaper>
     }
-    <ErpDataGrid T="RoleListItem" @ref="grid" ServerData="LoadRoles" RowsPerPage="20">
+    <ErpDataGrid T="RoleListItem" @ref="grid" ServerData="LoadRoles" RowsPerPage="20" ExportTitle="نقش‌ها" ExportColumns="@ExportCols">
         <Columns>
             <PropertyColumn T="RoleListItem" TProperty="string" Property="x => x.Name" Title="نام" />
             <PropertyColumn T="RoleListItem" TProperty="string" Property="x => x.Description" Title="شرح">
@@ -34,6 +34,12 @@
 </MudStack>
 @code {
     private ErpDataGrid<RoleListItem>? grid;
+    private IReadOnlyList<ErpExportColumn<RoleListItem>> ExportCols =>
+    [
+        new("نام", x => PersianDigits.Format(x.Name)),
+        new("شرح", x => x.Description ?? "—"),
+        new("کاربران", x => PersianDigits.Format(x.UserCount.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+    ];
     private int? editing;
     private string name = "", description = "";
     private string? error;

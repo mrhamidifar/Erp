@@ -140,3 +140,7 @@
  .erp-window-body{padding:0 12px 12px}
  .erp-window-footer{padding:10px 12px;gap:10px;flex-wrap:wrap}
 }
+/* ERP-074: standard grid export toolbar */
+.erp-grid-shell{display:flex;flex-direction:column;gap:8px}
+.erp-grid-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.erp-grid-toolbar .mud-button-root{font-size:12px;border-radius:6px}

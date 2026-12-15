@@ -108,3 +108,12 @@ export function maximize(element) {
     return binding?.dotnet.invokeMethodAsync('CommitGeometry', 0, 0, parent.clientWidth, parent.clientHeight, 'Maximized', parent.clientWidth, parent.clientHeight);
 }
 export function dispose(element) { bindings.get(element)?.abort.abort(); bindings.delete(element); }
+export function downloadFile(name, mime, base64) {
+    const raw = atob(base64), bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    const link = document.createElement('a');
+    link.href = url; link.download = name; link.rel = 'noopener';
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+}

@@ -37,7 +37,7 @@
             </MudStack>
         </MudPaper>
     }
-    <ErpDataGrid T="UserListItem" @ref="grid" ServerData="LoadUsers" RowsPerPage="25">
+    <ErpDataGrid T="UserListItem" @ref="grid" ServerData="LoadUsers" RowsPerPage="25" ExportTitle="کاربران" ExportColumns="@ExportCols">
         <Columns>
             <PropertyColumn T="UserListItem" TProperty="string" Property="x => x.UserName" Title="نام کاربری" />
             <PropertyColumn T="UserListItem" TProperty="string" Property="x => x.DisplayName" Title="نام نمایشی" />
@@ -65,6 +65,14 @@
 </MudStack>
 @code {
     private ErpDataGrid<UserListItem>? grid;
+    private IReadOnlyList<ErpExportColumn<UserListItem>> ExportCols =>
+    [
+        new("نام کاربری", x => PersianDigits.Format(x.UserName)),
+        new("نام نمایشی", x => PersianDigits.Format(x.DisplayName)),
+        new("فعال", x => x.IsActive ? "بله" : "خیر"),
+        new("نقش‌ها", x => PersianDigits.Format(string.Join("، ", x.Roles))),
+        new("تغییر رمز", x => x.MustChangePassword ? "الزامی" : "خیر")
+    ];
     private List<RoleListItem> roles = [];
     private IReadOnlyCollection<int> selectedRoles = [];
     private int? editing, resetId;

@@ -15,7 +15,7 @@
                 </ErpSelect>
                 <ErpLookupPicker T="SampleItem" Label="انتخاب از فهرست" Value="@selected" ValueChanged="@(v => selected = v)" Items="@items" TitleFunc="static x => x.Name" CodeFunc="static x => x.Code" />
             </MudStack>
-            <ErpDataGrid T="SampleItem" @ref="grid" ServerData="LoadItems" RowsPerPage="10">
+            <ErpDataGrid T="SampleItem" @ref="grid" ServerData="LoadItems" RowsPerPage="10" ExportTitle="ترکیب کامپوننت‌ها" ExportColumns="@exportCols">
                 <Columns>
                     <PropertyColumn T="SampleItem" TProperty="int" Property="x => x.Id" Title="شناسه" />
                     <PropertyColumn T="SampleItem" TProperty="string" Property="x => x.Name" Title="نام" />
@@ -50,6 +50,13 @@
     ];
 
     private ErpDataGrid<SampleItem>? grid;
+    private IReadOnlyList<ErpExportColumn<SampleItem>> exportCols =>
+    [
+        new("شناسه", x => PersianDigits.Format(x.Id.ToString(System.Globalization.CultureInfo.InvariantCulture))),
+        new("نام", x => PersianDigits.Format(x.Name)),
+        new("کد", x => PersianDigits.Format(x.Code)),
+        new("وضعیت", x => x.Status)
+    ];
     private SampleItem? selected, pendingDelete;
     private string filter = "", status = "all";
 
