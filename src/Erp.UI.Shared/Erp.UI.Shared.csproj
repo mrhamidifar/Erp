@@ -12,11 +12,17 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
     <PackageReference Include="MudBlazor" />
     <PackageReference Include="ClosedXML" />
+    <PackageReference Include="QuestPDF" />
     <PackageReference Include="Microsoft.Extensions.Validation" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Erp.Contracts\Erp.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="wwwroot\fonts\Vazirmatn-Regular.ttf" LogicalName="Erp.UI.Shared.Fonts.Vazirmatn-Regular.ttf" />
+    <EmbeddedResource Include="wwwroot\fonts\Vazirmatn-Bold.ttf" LogicalName="Erp.UI.Shared.Fonts.Vazirmatn-Bold.ttf" />
   </ItemGroup>
 
 </Project>

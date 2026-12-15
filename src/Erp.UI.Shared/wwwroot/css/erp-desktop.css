@@ -144,3 +144,15 @@
 .erp-grid-shell{display:flex;flex-direction:column;gap:8px}
 .erp-grid-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .erp-grid-toolbar .mud-button-root{font-size:12px;border-radius:6px}
+/* ERP-074: print view — only the targeted grid/window area prints, on A4 landscape */
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  body.erp-printing *{visibility:hidden !important;box-shadow:none !important;text-shadow:none !important}
+  body.erp-printing .erp-print-target,body.erp-printing .erp-print-target *{visibility:visible !important}
+  body.erp-printing .erp-print-target{position:absolute;inset:0 auto auto 0;width:100%;margin:0;padding:0;overflow:visible !important;max-height:none !important;height:auto !important;background:#fff !important}
+  body.erp-printing .erp-shell,body.erp-printing .erp-workspace,body.erp-printing .erp-window,body.erp-printing .erp-window-content,body.erp-printing .erp-window-body{overflow:visible !important;max-height:none !important;height:auto !important}
+  body.erp-printing .erp-print-target .erp-grid-toolbar,body.erp-printing .erp-print-target .erp-window-footer,body.erp-printing .erp-print-target .erp-window-reload,body.erp-printing .erp-print-target .erp-grid-actions,body.erp-printing .erp-print-target .erp-grid-actions-cell,body.erp-printing .erp-print-target .mud-table-pagination-toolbar,body.erp-printing .erp-print-target .erp-window-header-icon{display:none !important}
+  body.erp-printing .erp-print-target .mud-table-container,body.erp-printing .erp-print-target .mud-table-root,body.erp-printing .erp-print-target .mud-table-head,body.erp-printing .erp-print-target .mud-table-body{overflow:visible !important;max-height:none !important;height:auto !important;display:table !important}
+  body.erp-printing .erp-print-target .mud-table-head,body.erp-printing .erp-print-target .mud-table-body{display:table-row-group !important}
+  body.erp-printing .erp-print-target .mud-table-container table{display:table !important;width:100% !important}
+}

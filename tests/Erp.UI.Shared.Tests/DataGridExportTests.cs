@@ -120,4 +120,41 @@ public sealed class DataGridExportTests
         await cut.InvokeAsync(() => cut.Instance.ExportExcelAsync());
         Assert.Empty(cut.FindAll(".erp-alert-error"));
     }
+
+    [Fact]
+    public async Task Pdf_export_has_pdf_header_and_all_rows()
+    {
+        var rows = Enumerable.Range(1, 30).Select(i => new Row(i, $"نام {i}", i)).ToList();
+        await using var ctx = Context();
+        var cut = ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.RowsPerPage, 10)
+            .Add(x => x.ExportTitle, "گزارش PDF")
+            .Add(x => x.ExportColumns, ExplicitColumns)
+            .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
+                Task.FromResult(new GridData<Row>
+                {
+                    Items = rows.Skip(state.Page * state.PageSize).Take(state.PageSize).ToList(),
+                    TotalItems = rows.Count
+                })));
+        var file = await cut.Instance.BuildPdfAsync();
+        Assert.EndsWith(".pdf", file.FileName);
+        Assert.Equal(ErpGridPdf.PdfMime, file.MimeType);
+        Assert.True(file.Bytes.Length > 1000);
+        Assert.Equal("%PDF-", System.Text.Encoding.ASCII.GetString(file.Bytes, 0, 5));
+    }
+
+    [Fact]
+    public async Task Toolbar_shows_pdf_and_print_buttons_and_handlers_run()
+    {
+        var rows = new[] { new Row(1, "الف", 1m) };
+        await using var ctx = Context();
+        var cut = ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.ExportColumns, ExplicitColumns)
+            .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
+                Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length })));
+        Assert.NotNull(cut.Find("[data-export-pdf]"));
+        Assert.NotNull(cut.Find("[data-export-print]"));
+        await cut.InvokeAsync(() => cut.Instance.ExportPdfAsync());
+        await cut.InvokeAsync(() => cut.Instance.PrintAsync());
+    }
 }

@@ -117,3 +117,18 @@ export function downloadFile(name, mime, base64) {
     document.body.appendChild(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
+export function printElement(element) {
+    if (!element) return;
+    const root = element.closest('.erp-grid-shell, .erp-window-content') || element;
+    const cleanup = () => {
+        root.classList.remove('erp-print-target');
+        document.body.classList.remove('erp-printing');
+        window.removeEventListener('afterprint', cleanup);
+    };
+    document.body.classList.add('erp-printing');
+    root.classList.add('erp-print-target');
+    window.addEventListener('afterprint', cleanup);
+    setTimeout(() => {
+        try { window.print(); } finally { setTimeout(cleanup, 1500); }
+    }, 40);
+}

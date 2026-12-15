@@ -4,11 +4,16 @@
 @using Erp.UI.Shared.Export
 @inject IJSRuntime JS
 
-<div class="erp-grid-shell @Class">
+<div class="erp-grid-shell @Class" @ref="shell">
     <div class="erp-grid-toolbar" data-grid-toolbar>
         <MudButton data-export-excel Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success"
                    StartIcon="@Icons.Material.Outlined.FileDownload" OnClick="ExportExcelAsync"
                    Disabled="@(exporting || ServerData is null)">Excel</MudButton>
+        <MudButton data-export-pdf Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
+                   StartIcon="@Icons.Material.Outlined.PictureAsPdf" OnClick="ExportPdfAsync"
+                   Disabled="@(exporting || ServerData is null)">PDF</MudButton>
+        <MudButton data-export-print Size="Size.Small" Variant="Variant.Outlined"
+                   StartIcon="@Icons.Material.Outlined.Print" OnClick="PrintAsync">چاپ</MudButton>
         @if (Toolbar is not null) { @Toolbar }
     </div>
     <MudDataGrid T="T" @ref="grid" Class="erp-data-grid"
@@ -135,5 +140,34 @@
         finally { exporting = false; }
     }
 
+    /// <summary>ساخت فایل PDF (QuestPDF + فونت Vazirmatn) از همهٔ ردیف‌های فیلتر/سورت‌شده.</summary>
+    public async Task<ErpBrowserFile> BuildPdfAsync(CancellationToken ct = default)
+    {
+        var columns = EffectiveExportColumns;
+        var rows = await LoadAllRowsAsync(ct);
+        var headers = columns.Select(c => c.Title).ToList();
+        var values = rows.Select(row => (IReadOnlyList<string?>)columns.Select(c => c.Value(row)).ToList()).ToList();
+        var caption = "تاریخ گزارش: " + PersianDigits.Format(DateTime.Now.ToString("yyyy/MM/dd HH:mm", System.Globalization.CultureInfo.GetCultureInfo("fa-IR")));
+        var bytes = ErpGridPdf.Write(ExportTitle ?? "خروجی", headers, values, caption);
+        return new ErpBrowserFile(ErpGridExport.FileName(ExportTitle, "pdf"), ErpGridPdf.PdfMime, bytes);
+    }
+
+    /// <summary>دکمهٔ «PDF»: ساخت فایل و ارسال به دانلود مرورگر.</summary>
+    public async Task ExportPdfAsync()
+    {
+        if (exporting || ServerData is null) return;
+        exporting = true;
+        try
+        {
+            var file = await BuildPdfAsync();
+            await ErpBrowserIo.DownloadAsync(JS, file);
+        }
+        finally { exporting = false; }
+    }
+
+    /// <summary>دکمهٔ «چاپ»: نمای چاپی مرورگر برای همین گرید (CSS @media print).</summary>
+    public Task PrintAsync() => ErpBrowserIo.PrintAsync(JS, shell);
+
+    private ElementReference shell;
     private MudDataGrid<T>? grid;
 }
