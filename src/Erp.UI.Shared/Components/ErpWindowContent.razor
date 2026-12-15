@@ -1,0 +1,34 @@
+@* ErpWindowContent — shared window chrome: header (icon + title + caption + optional reload) + scrollable body + fixed footer. *@
+
+<div class="erp-window-content @Class">
+    <header class="erp-window-header">
+        <div class="erp-window-header-title">
+            @if (Icon is not null)
+            {
+                <span class="erp-window-header-icon" aria-hidden="true"><MudIcon Icon="@Icon" /></span>
+            }
+            <div>
+                <MudText Typo="Typo.h6">@Title</MudText>
+                @if (Caption is not null) { <MudText Typo="Typo.body2" Class="erp-window-header-caption">@Caption</MudText> }
+            </div>
+        </div>
+        @if (Reload.HasDelegate)
+        {
+            <MudButton Class="erp-window-reload" Size="Size.Small" Variant="Variant.Text"
+                       StartIcon="@Icons.Material.Outlined.Refresh" OnClick="@Reload" Disabled="@ReloadDisabled">بارگذاری مجدد</MudButton>
+        }
+    </header>
+    <div class="erp-window-body">@ChildContent</div>
+    @if (Footer is not null) { <footer class="erp-window-footer">@Footer</footer> }
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Caption { get; set; }
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public EventCallback Reload { get; set; }
+    [Parameter] public bool ReloadDisabled { get; set; }
+    [Parameter] public string Class { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
+}

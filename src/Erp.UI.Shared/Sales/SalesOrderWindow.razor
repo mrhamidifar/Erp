@@ -5,36 +5,37 @@
 
 <MudRTLProvider RightToLeft="true">
 <div dir="rtl" class="sales-order erp-content-fluid" data-testid="sales-order-window">
-    <div class="sales-order-scroll">
-        <header class="sales-heading">
-            <div class="sales-heading-title">
-                <span class="sales-heading-icon"><MudIcon Icon="@Icons.Material.Outlined.ReceiptLong" /></span>
-                <div>
-                    <MudText Typo="Typo.h6">ثبت سفارش مشتری</MudText>
-                    <MudText Typo="Typo.body2" Class="sales-caption">@(editMode ? "سفارش باز شده قابل ویرایش است؛ تغییرات را ذخیره کنید." : "اطلاعات سفارش و اقلام مورد نیاز را وارد کنید.")</MudText>
-                </div>
+    <ErpCrudPage Title="ثبت سفارش مشتری"
+                 Caption="@(editMode ? "سفارش باز شده قابل ویرایش است؛ تغییرات را ذخیره کنید." : "اطلاعات سفارش و اقلام مورد نیاز را وارد کنید.")"
+                 Icon="@Icons.Material.Outlined.ReceiptLong"
+                 Reload="LoadAsync" ReloadDisabled="@(busy || readOnly)">
+        <Footer>
+            <div class="sales-total" data-total aria-live="polite"><span>جمع مقدار</span><strong>@SalesNumber.Format(rows.Where(x => x.ValidQuantity).Sum(x => x.Quantity))</strong></div>
+            <div class="sales-footer-actions">
+                <MudButton data-register Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Outlined.CheckCircle" OnClick="RegisterAsync" Disabled="@(!CanRegister)">@(editMode ? "ذخیره تغییرات" : "ثبت سفارش")</MudButton>
+                <MudButton data-cancel Variant="Variant.Outlined" OnClick="CancelAsync" Disabled="@(busy || (OrderId is not null && !editMode))">انصراف</MudButton>
             </div>
-            <MudButton Class="sales-reload" Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Refresh" OnClick="LoadAsync" Disabled="@(busy || readOnly)">بارگذاری مجدد</MudButton>
-        </header>
-        @if (error is not null) { <MudAlert Severity="Severity.Error">@PersianDigits.Format(error)</MudAlert> }
-        @if (success is not null) { <MudAlert Severity="Severity.Success">@success</MudAlert> }
-        <section class="sales-header-panel" aria-label="اطلاعات سفارش">
+        </Footer>
+        <ChildContent>
+            @if (error is not null) { <MudAlert Severity="Severity.Error">@PersianDigits.Format(error)</MudAlert> }
+            @if (success is not null) { <MudAlert Severity="Severity.Success">@success</MudAlert> }
+            <section class="sales-header-panel" aria-label="اطلاعات سفارش">
             <div class="sales-section-title"><MudText Typo="Typo.subtitle2">اطلاعات سفارش</MudText></div>
             <div class="sales-header">
-            <MudAutocomplete T="SalesLookup" Label="مشتری" Placeholder="انتخاب کنید…" Value="customer" ValueChanged="@(value => customer = value)" SearchFunc="SearchCustomers" ToStringFunc="LookupText" Clearable="true" ResetValueOnEmptyText="true" MaxItems="@((int?)null)" Disabled="@(busy || readOnly)" Margin="Margin.Dense" Variant="Variant.Outlined" />
-            <div>
-                <MudSelect T="long?" Label="گروه کالا" Placeholder="انتخاب کنید…" Value="groupId" ValueChanged="GroupChanged" ToStringFunc="GroupText" Disabled="@(busy || readOnly)" Clearable="true" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined">
-                    @foreach (var group in groups) { <MudSelectItem T="long?" Value="@((long?)group.Id)">@LookupText(group)</MudSelectItem> }
-                </MudSelect>
-                @if (productsLoading) { <small role="status">در حال دریافت کالاها…</small> }
-                @if (productsError is not null) { <small role="alert">@PersianDigits.Format(productsError)</small> }
-            </div>
-            <MudTextField T="string" Label="شماره سفارش" Value="@PersianDigits.Format(number)" ReadOnly="true" Placeholder="پس از ثبت تولید می‌شود" Disabled="@(busy || readOnly)" Margin="Margin.Dense" Variant="Variant.Outlined" />
-            <ErpDatePicker Label="تاریخ سفارش" @bind-Value="date" Disabled="@(busy || readOnly)" />
-            <MudSelect T="int?" Label="نوع فروش" Placeholder="انتخاب کنید…" @bind-Value="salesTypeId" Disabled="@(busy || readOnly)" Margin="Margin.Dense" Variant="Variant.Outlined" ToStringFunc="SalesTypeText" Clearable="true" Dense="true">
-                @foreach (var type in config.SalesTypes) { <MudSelectItem T="int?" Value="@((int?)type.Id)">@LookupText(type)</MudSelectItem> }
-            </MudSelect>
-            <div class="sales-header-notes"><MudTextField T="string" Label="توضیحات سفارش" @bind-Value="notes" Lines="1" MaxLength="2000" Disabled="@(busy || readOnly)" Margin="Margin.Dense" Variant="Variant.Outlined" /></div>
+                <ErpLookupPicker T="SalesLookup" Label="مشتری" Placeholder="انتخاب کنید…" Value="@customer" ValueChanged="@(v => customer = v)" Items="@customers" TitleFunc="static x => x.Title" CodeFunc="static x => x.Code" Disabled="@(busy || readOnly)" />
+                <div>
+                    <ErpSelect T="long?" Label="گروه کالا" Placeholder="انتخاب کنید…" Value="@groupId" ValueChanged="@GroupChanged" ToStringFunc="@GroupText" Disabled="@(busy || readOnly)" Clearable="true">
+                        @foreach (var group in groups) { <MudSelectItem T="long?" Value="@((long?)group.Id)">@LookupText(group)</MudSelectItem> }
+                    </ErpSelect>
+                    @if (productsLoading) { <small role="status">در حال دریافت کالاها…</small> }
+                    @if (productsError is not null) { <small role="alert">@PersianDigits.Format(productsError)</small> }
+                </div>
+                <ErpTextField Label="شماره سفارش" Value="@PersianDigits.Format(number)" ReadOnly="true" Placeholder="پس از ثبت تولید می‌شود" Disabled="@(busy || readOnly)" />
+                <ErpDatePicker Label="تاریخ سفارش" @bind-Value="date" Disabled="@(busy || readOnly)" />
+                <ErpSelect T="int?" Label="نوع فروش" Placeholder="انتخاب کنید…" Value="@salesTypeId" ValueChanged="@(v => salesTypeId = v)" ToStringFunc="@SalesTypeText" Disabled="@(busy || readOnly)" Clearable="true">
+                    @foreach (var type in config.SalesTypes) { <MudSelectItem T="int?" Value="@((int?)type.Id)">@LookupText(type)</MudSelectItem> }
+                </ErpSelect>
+                <div class="sales-header-notes"><ErpTextField Label="توضیحات سفارش" @bind-Value="notes" MaxLength="2000" Disabled="@(busy || readOnly)" /></div>
             </div>
         </section>
         @if (productsCleared) { <MudAlert Severity="Severity.Warning" data-products-cleared>با تغییر گروه کالا، کالاهای انتخاب‌شده در همه ردیف‌ها پاک شدند. کالاهای گروه جدید را دوباره انتخاب کنید.</MudAlert> }
@@ -63,31 +64,26 @@
                     <tr @key="row" data-row>
                         <td class="sales-row-number">@PersianDigits.Format((rows.IndexOf(row) + 1).ToString(CultureInfo.InvariantCulture))</td>
                         @if (saved is not null || OrderId is not null) { <td class="sales-item-number">@PersianDigits.Format(row.ItemNumber ?? "")</td> }
-                        <td><MudAutocomplete @key="(row, groupVersion)" T="SalesProductLookup" Label="کالا" Placeholder="انتخاب کنید…" Value="row.Product" ValueChanged="@(value => ProductChanged(row, value, renderedGroupVersion))" SearchFunc="@((search, ct) => Search(products, search, ct, x => x.Title, x => x.Code ?? ""))" ToStringFunc="LookupText" MaxItems="@((int?)null)" MinCharacters="0" Clearable="true" ResetValueOnEmptyText="true" Disabled="@(busy || readOnly || groupId is null || productsLoading)" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined">
-                            <NoItemsTemplate><MudText Class="pa-2">کالایی یافت نشد.</MudText></NoItemsTemplate>
-                        </MudAutocomplete>
+                        <td>
+                            <ErpLookupPicker @key="(row, groupVersion)" T="SalesProductLookup" Label="کالا" Placeholder="انتخاب کنید…" Value="@row.Product" ValueChanged="@(v => ProductChanged(row, v, renderedGroupVersion))" Items="@products" TitleFunc="static x => x.Title" CodeFunc="static x => x.Code" Disabled="@(busy || readOnly || groupId is null || productsLoading)">
+                                <NoItemsTemplate><MudText Class="pa-2">کالایی یافت نشد.</MudText></NoItemsTemplate>
+                            </ErpLookupPicker>
                         </td>
                         <td>
-                            <MudTextField T="string" Label="مقدار" Value="@row.QuantityText" ValueChanged="@(value => SetQuantity(row, value ?? ""))" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(busy || readOnly)" Error="@(row.QuantityText.Length > 0 && !row.ValidQuantity)" ErrorText="مقدار مثبت با حداکثر چهار رقم اعشار وارد کنید." UserAttributes="@(new Dictionary<string, object> { ["data-quantity"] = "true", ["inputmode"] = "decimal" })" />
+                            <ErpTextField Label="مقدار" Value="@row.QuantityText" ValueChanged="@(value => SetQuantity(row, value ?? ""))" Immediate="true" Disabled="@(busy || readOnly)" Error="@(row.QuantityText.Length > 0 && !row.ValidQuantity)" ErrorText="مقدار مثبت با حداکثر چهار رقم اعشار وارد کنید." UserAttributes="@(new Dictionary<string, object> { ["data-quantity"] = "true", ["inputmode"] = "decimal" })" />
                         </td>
                         <td>
                             <div class="sales-unit-display" data-unit-display aria-label="واحد">@UnitDisplay(row)</div>
                         </td>
-                        <td><MudTextField T="string" Label="یادداشت قلم" @bind-Value="row.Notes" MaxLength="1000" Disabled="@(busy || readOnly)" Margin="Margin.Dense" Variant="Variant.Outlined" /></td>
+                        <td><ErpTextField Label="یادداشت قلم" @bind-Value="row.Notes" MaxLength="1000" Disabled="@(busy || readOnly)" /></td>
                         <td><MudIconButton data-remove-row Icon="@Icons.Material.Filled.DeleteOutline" aria-label="حذف ردیف" OnClick="@(() => rows.Remove(row))" Disabled="@(busy || readOnly)" Size="Size.Small" /></td>
                     </tr>
                 }
                 </tbody>
             </table>
         </div>
-    </div>
-    <footer class="sales-footer">
-        <div class="sales-total" data-total aria-live="polite"><span>جمع مقدار</span><strong>@SalesNumber.Format(rows.Where(x => x.ValidQuantity).Sum(x => x.Quantity))</strong></div>
-        <div class="sales-footer-actions">
-            <MudButton data-register Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Outlined.CheckCircle" OnClick="RegisterAsync" Disabled="@(!CanRegister)">@(editMode ? "ذخیره تغییرات" : "ثبت سفارش")</MudButton>
-            <MudButton data-cancel Variant="Variant.Outlined" OnClick="CancelAsync" Disabled="@(busy || (OrderId is not null && !editMode))">انصراف</MudButton>
-        </div>
-    </footer>
+        </ChildContent>
+    </ErpCrudPage>
 </div>
 </MudRTLProvider>
 

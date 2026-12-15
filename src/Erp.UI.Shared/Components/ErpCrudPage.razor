@@ -1,0 +1,17 @@
+@* ErpCrudPage — shared CRUD form page: window chrome (header + scrollable body + strong footer). *@
+
+<ErpWindowContent Title="@Title" Caption="@Caption" Icon="@Icon"
+                  Reload="@Reload" ReloadDisabled="@ReloadDisabled" Class="@($"erp-crud-page {Class}")" Footer="@Footer">
+    @ChildContent
+</ErpWindowContent>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Caption { get; set; }
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public EventCallback Reload { get; set; }
+    [Parameter] public bool ReloadDisabled { get; set; }
+    [Parameter] public string Class { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
+}

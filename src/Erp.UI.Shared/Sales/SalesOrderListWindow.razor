@@ -19,13 +19,13 @@ else
         </div>
     </div>
     <MudStack Row="true" Wrap="Wrap.Wrap" Class="sales-list-filters my-3" Spacing="2">
-        <MudTextField T="string" Label="شماره سفارش" @bind-Value="number" Margin="Margin.Dense" Variant="Variant.Outlined" Class="sales-filter-number" />
-        <MudSelect T="long?" Label="مشتری" @bind-Value="customerId" Clearable="true" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" ToStringFunc="CustomerText" Class="sales-filter-customer">
+        <ErpTextField Label="شماره سفارش" @bind-Value="number" Class="sales-filter-number" />
+        <ErpSelect T="long?" Label="مشتری" @bind-Value="customerId" Clearable="true" ToStringFunc="CustomerText" Class="sales-filter-customer">
             @foreach (var value in customers) { <MudSelectItem T="long?" Value="@((long?)value.Id)">@LookupText(value)</MudSelectItem> }
-        </MudSelect>
-        <MudSelect T="long?" Label="گروه کالا" @bind-Value="groupId" Clearable="true" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" ToStringFunc="GroupText" Class="sales-filter-group">
+        </ErpSelect>
+        <ErpSelect T="long?" Label="گروه کالا" @bind-Value="groupId" Clearable="true" ToStringFunc="GroupText" Class="sales-filter-group">
             @foreach (var value in groups) { <MudSelectItem T="long?" Value="@((long?)value.Id)">@LookupText(value)</MudSelectItem> }
-        </MudSelect>
+        </ErpSelect>
         <ErpDatePicker Label="از تاریخ" @bind-Value="from" />
         <ErpDatePicker Label="تا تاریخ" @bind-Value="to" />
         <MudButton data-search Variant="Variant.Filled" Color="Color.Primary" OnClick="Filter" StartIcon="@Icons.Material.Filled.Search">جستجو</MudButton>
@@ -42,41 +42,39 @@ else
             </div>
         </div>
     }
-    <MudDataGrid T="SalesOrderListRow" @ref="grid" ServerData="Load" RowClick="Open" SortMode="SortMode.Single" RowsPerPage="20" Dense="true" Hover="true" Striped="true">
+    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" RowClicked="row => OpenRow(row)" RowsPerPage="20">
         <Columns>
-            <PropertyColumn Property="x => x.OrderNumber" Title="شماره سفارش" SortBy="x => x.OrderNumber">
+            <PropertyColumn T="SalesOrderListRow" TProperty="string" Property="x => x.OrderNumber" Title="شماره سفارش" SortBy="x => x.OrderNumber">
                 <CellTemplate><bdi class="sales-order-number">@PersianDigits.Format(context.Item.OrderNumber)</bdi></CellTemplate>
             </PropertyColumn>
-            <PropertyColumn Property="x => x.CustomerName" Title="مشتری" SortBy="x => x.CustomerName" />
-            <TemplateColumn Title="گروه کالا" Sortable="false">
+            <PropertyColumn T="SalesOrderListRow" TProperty="string" Property="x => x.CustomerName" Title="مشتری" SortBy="x => x.CustomerName">
+                <CellTemplate>@PersianDigits.Format(context.Item.CustomerName)</CellTemplate>
+            </PropertyColumn>
+            <TemplateColumn T="SalesOrderListRow" Title="گروه کالا" Sortable="false">
                 <CellTemplate>@LookupText(groups.FirstOrDefault(x => x.Id == context.Item.HeaderProductGroupId))</CellTemplate>
             </TemplateColumn>
-            <PropertyColumn Property="x => x.OrderDate" Title="تاریخ سفارش" SortBy="x => x.OrderDate">
+            <PropertyColumn T="SalesOrderListRow" TProperty="System.DateOnly" Property="x => x.OrderDate" Title="تاریخ سفارش" SortBy="x => x.OrderDate">
                 <CellTemplate>@PersianDigits.Format(context.Item.OrderDate.ToDateTime(TimeOnly.MinValue).ToString("yyyy/MM/dd", CultureInfo.GetCultureInfo("fa-IR")))</CellTemplate>
             </PropertyColumn>
-            <PropertyColumn Property="x => x.TotalQuantity" Title="جمع مقدار" Sortable="false">
+            <PropertyColumn T="SalesOrderListRow" TProperty="decimal" Property="x => x.TotalQuantity" Title="جمع مقدار" Sortable="false">
                 <CellTemplate>@SalesNumber.Format(context.Item.TotalQuantity)</CellTemplate>
             </PropertyColumn>
-            <TemplateColumn Title="وضعیت" Sortable="false">
+            <TemplateColumn T="SalesOrderListRow" Title="وضعیت" Sortable="false">
                 <CellTemplate>@LookupText(config.Statuses.FirstOrDefault(x => x.Id == context.Item.OrderStatusId))</CellTemplate>
             </TemplateColumn>
-            <TemplateColumn Title="اقدامات" Sortable="false">
+            <TemplateColumn T="SalesOrderListRow" Title="اقدامات" Sortable="false" CellClass="erp-grid-actions-cell">
                 <CellTemplate>
-                    <span @onclick:stopPropagation>
-                        <MudIconButton data-edit Size="Size.Small" Icon="@Icons.Material.Filled.Edit" aria-label="ویرایش" OnClick="@(() => OpenEdit(context.Item.Id))" />
-                        <MudIconButton data-delete Size="Size.Small" Icon="@Icons.Material.Filled.Delete" aria-label="حذف" OnClick="@(() => pendingDelete = context.Item)" />
-                    </span>
+                    <ErpRowActionButtons Edit="() => OpenEditRow(context.Item)" Delete="() => RequestDelete(context.Item)" />
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
-        <PagerContent><MudDataGridPager T="SalesOrderListRow" /></PagerContent>
-    </MudDataGrid>
+    </ErpDataGrid>
 }
 </div>
 </MudRTLProvider>
 
 @code {
-    private MudDataGrid<SalesOrderListRow>? grid;
+    private ErpDataGrid<SalesOrderListRow>? grid;
     private IReadOnlyList<SalesLookup> customers = [], groups = [];
     private SalesConfiguration config = new([], [], []);
     private long? customerId, groupId;
@@ -85,6 +83,9 @@ else
     private int? selectedId;
     private bool edit;
     private SalesOrderListRow? pendingDelete;
+    private void OpenEditRow(SalesOrderListRow row) => (selectedId, edit) = (row.Id, true);
+    private void RequestDelete(SalesOrderListRow row) => pendingDelete = row;
+    private Task OpenRow(SalesOrderListRow row) { (selectedId, edit) = (row.Id, false); StateHasChanged(); return Task.CompletedTask; }
     protected override async Task OnInitializedAsync()
     {
         try
@@ -116,7 +117,7 @@ else
         }
         catch (Exception e) { error = e.Message; return new() { Items = [], TotalItems = 0 }; }
     }
-    private async Task Filter() { if (grid is not null) { grid.NavigateTo(Page.First); await grid.ReloadServerData(); } }
+    private async Task Filter() { if (grid?.Instance is { } g) { g.NavigateTo(Page.First); await g.ReloadServerData(); } }
     private async Task Reset() { number = null; customerId = null; groupId = null; from = null; to = null; await Filter(); }
     private async Task ConfirmDeleteAsync(SalesOrderListRow row)
     {
@@ -124,7 +125,7 @@ else
         try
         {
             await Api.DeleteAsync(row.Id);
-            if (grid is not null) await grid.ReloadServerData();
+            if (grid?.Instance is { } g) await g.ReloadServerData();
         }
         catch (Exception e) { error = e.Message; }
     }

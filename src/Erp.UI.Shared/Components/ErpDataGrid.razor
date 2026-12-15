@@ -1,0 +1,54 @@
+@* ErpDataGrid<T> — shared server-side grid chrome: RTL, Persian paging, NoRecords/Loading,
+   server data/sort, row click + standard actions column (ErpRowActionButtons). *@
+@typeparam T
+
+<MudDataGrid T="T" @ref="grid" Class="@($"erp-data-grid {Class}")"
+             ServerData="@ServerData" RowClick="@HandleRowClick"
+             Dense="@Dense" Hover="@Hover" Striped="@Striped" SortMode="SortMode.Single"
+             RowsPerPage="@RowsPerPage" Elevation="0">
+    <Columns>@Columns</Columns>
+    <NoRecordsContent>@(NoRecords ?? DefaultNoRecords)</NoRecordsContent>
+    <LoadingContent>@(Loading ?? DefaultLoading)</LoadingContent>
+    <PagerContent>@(Pager ?? DefaultPager)</PagerContent>
+</MudDataGrid>
+
+@code {
+    /// <summary>ستون‌ها از بیرون (با نوع صریح). برای ستون اقدامات استاندارد از ErpRowActionButtons استفاده کنید.</summary>
+    [Parameter] public RenderFragment? Columns { get; set; }
+    [Parameter] public Func<GridState<T>, CancellationToken, Task<GridData<T>>>? ServerData { get; set; }
+    [Parameter] public Func<T, Task>? RowClicked { get; set; }
+    [Parameter] public int RowsPerPage { get; set; } = 20;
+    [Parameter] public bool Dense { get; set; } = true;
+    [Parameter] public bool Hover { get; set; } = true;
+    [Parameter] public bool Striped { get; set; } = true;
+    [Parameter] public string Class { get; set; } = "";
+    [Parameter] public RenderFragment? NoRecords { get; set; }
+    [Parameter] public RenderFragment? Loading { get; set; }
+    [Parameter] public RenderFragment? Pager { get; set; }
+
+    private Task HandleRowClick(DataGridRowClickEventArgs<T> args) => RowClicked is null ? Task.CompletedTask : RowClicked(args.Item);
+
+    private RenderFragment DefaultNoRecords => __builder =>
+    {
+        <div class="erp-grid-empty">
+            <MudIcon Icon="@Icons.Material.Outlined.Inbox" Size="Size.Large" aria-hidden="true" />
+            <MudText Typo="Typo.subtitle2">داده‌ای یافت نشد</MudText>
+            <MudText Typo="Typo.body2" Class="text-secondary">فیلترها را تغییر دهید یا دوباره جستجو کنید.</MudText>
+        </div>
+    };
+
+    private RenderFragment DefaultLoading => __builder =>
+    {
+        <div class="erp-grid-loading">
+            <MudProgressCircular Color="Color.Primary" Size="Size.Small" Indeterminate="true" />
+            <MudText Typo="Typo.body2">در حال دریافت اطلاعات…</MudText>
+        </div>
+    };
+
+    private RenderFragment DefaultPager => __builder => { <MudDataGridPager T="T" PageSizeSelector="false" ShowPageNumber="false" /> };
+
+    /// <summary>Exposed for windows that need to reload/refresh the grid (filters, deletes).</summary>
+    public MudDataGrid<T>? Instance => grid;
+
+    private MudDataGrid<T>? grid;
+}
