@@ -4,7 +4,7 @@
 <div dir="rtl" class="erp-content-fluid" data-testid="composition-sample">
     <ErpCrudPage Title="ترکیب کامپوننت‌های مشترک"
                  Caption="پنجرهٔ نمونه برای اثبات استفادهٔ مجدد از کامپوننت‌های مشترک (ERP-073)"
-                 Icon="@Icons.Material.Outlined.Widgets">
+                 Icon="@Icons.Material.Outlined.Widgets" Reload="ReloadAsync">
         <MudStack Spacing="2" Class="mt-4">
             <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
                 <ErpTextField Label="فیلتر نام" @bind-Value="filter" />
@@ -59,6 +59,12 @@
     ];
     private SampleItem? selected, pendingDelete;
     private string filter = "", status = "all";
+
+    private async Task ReloadAsync()
+    {
+        filter = ""; status = "all"; selected = null; pendingDelete = null;
+        if (grid?.Instance is { } g) await g.ReloadServerData();
+    }
 
     private Task<GridData<SampleItem>> LoadItems(GridState<SampleItem> state, CancellationToken ct)
     {
