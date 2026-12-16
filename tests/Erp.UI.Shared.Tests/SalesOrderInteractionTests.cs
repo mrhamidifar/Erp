@@ -66,6 +66,7 @@ public sealed class SalesOrderInteractionTests
         provider.WaitForAssertion(() => Assert.Single(provider.FindAll(".mud-list-item")));
         provider.Find(".mud-list-item").Click();
         cut.Find("[data-add-row]").Click();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindComponents<MudAutocomplete<SalesProductLookup>>().Count));
         Assert.Equal(api.Products[24], cut.FindComponents<MudAutocomplete<SalesProductLookup>>()[0].Instance.GetState(x => x.Value));
         Assert.False(cut.FindComponents<MudAutocomplete<SalesProductLookup>>()[1].Instance.Disabled);
         Assert.All(cut.FindAll("input[role='combobox']"), input => Assert.DoesNotContain("410025", input.GetAttribute("value") ?? ""));
