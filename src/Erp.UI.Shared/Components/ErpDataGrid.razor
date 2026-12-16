@@ -47,10 +47,10 @@
             {
                 <TemplateColumn T="T" Sortable="false" CellClass="erp-grid-select-cell">
                     <HeaderTemplate>
-                        <input type="checkbox" data-select-all checked="@allSelected" @onchange="e => ToggleAll(e.Value is true)" />
+                        <input type="checkbox" data-select-all checked="@allSelected" @onclick:stopPropagation @onchange="e => ToggleAll(e.Value is true)" />
                     </HeaderTemplate>
                     <CellTemplate>
-                        <input type="checkbox" data-select checked="@IsSelected(context.Item)" @onchange="e => ToggleOne(context.Item, e.Value is true)" />
+                        <input type="checkbox" data-select checked="@IsSelected(context.Item)" @onclick:stopPropagation @onchange="e => ToggleOne(context.Item, e.Value is true)" />
                     </CellTemplate>
                 </TemplateColumn>
             }
