@@ -2,6 +2,7 @@
 @using Erp.UI.Shared.Forms
 @using System.Globalization
 @inject ISalesApi Api
+@inject IJSRuntime JS
 
 <MudRTLProvider RightToLeft="true">
 <div dir="rtl" class="sales-order erp-content-fluid" data-testid="sales-order-window">
@@ -9,7 +10,7 @@
                  Caption="@(editMode ? "سفارش باز شده قابل ویرایش است؛ تغییرات را ذخیره کنید." : "اطلاعات سفارش و اقلام مورد نیاز را وارد کنید.")"
                  Icon="@Icons.Material.Outlined.ReceiptLong"
                  Reload="LoadAsync" ReloadDisabled="@(busy || readOnly)" PdfDocument="@PdfModel" Busy="@busy"
-                 IsDirty="@dirty">
+                 IsDirty="@dirty" SaveRequested="SaveShortcut" Shortcut="HandleShortcut">
         <Footer>
             <div class="sales-total" data-total aria-live="polite"><span>جمع مقدار</span><strong>@SalesNumber.Format(rows.Where(x => x.ValidQuantity).Sum(x => x.Quantity))</strong></div>
             <div class="sales-footer-actions">
@@ -138,6 +139,39 @@
                 ]).ToList(),
                 Summary: [new("جمع مقدار", SalesNumber.Format(rows.Where(x => x.ValidQuantity).Sum(x => x.Quantity)))])
         ]);
+
+    private int? pendingFocusIndex;
+
+    private async Task SaveShortcut() { if (CanRegister) await RegisterAsync(); }
+
+    private void HandleShortcut(string command)
+    {
+        if (!command.StartsWith("quantity-enter", StringComparison.Ordinal)) return;
+        if (busy || readOnly) return;
+        var parts = command.Split(':');
+        if (parts.Length != 2 || !int.TryParse(parts[1], out var index)) return;
+        if (index < 0 || index >= rows.Count) return;
+        if (index == rows.Count - 1)
+        {
+            if (rows.Count >= 99) return;
+            AddRow();
+            pendingFocusIndex = rows.Count - 1;
+        }
+        else pendingFocusIndex = index + 1;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (pendingFocusIndex is not { } index) return;
+        pendingFocusIndex = null;
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "/_content/Erp.UI.Shared/js/erp-desktop.js");
+            await module.InvokeVoidAsync("focusQuantityIndex", null, index);
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException or NullReferenceException) { }
+    }
 
     protected override Task OnInitializedAsync() => LoadAsync();
     private async Task LoadAsync()

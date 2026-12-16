@@ -4,7 +4,7 @@
 @using Erp.UI.Shared.Export
 @inject IJSRuntime JS
 
-<div class="erp-grid-shell @Class" @ref="shell">
+<div class="erp-grid-shell @Class" @ref="shell" @onkeydown="ContainerKeyDown">
     <div class="erp-grid-toolbar" data-grid-toolbar>
         <MudButton data-export-excel Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success"
                    StartIcon="@Icons.Material.Outlined.FileDownload" OnClick="ExportExcelAsync"
@@ -42,6 +42,9 @@
     [Parameter] public RenderFragment? Pager { get; set; }
     [Parameter] public RenderFragment? Toolbar { get; set; }
 
+    /// <summary>F2 روی ردیف فعال (ویرایش سریع).</summary>
+    [Parameter] public Func<T, Task>? EditRequested { get; set; }
+
     /// <summary>عنوان گرید برای نام فایل خروجی و عنوان برگهٔ Excel.</summary>
     [Parameter] public string? ExportTitle { get; set; }
 
@@ -58,6 +61,7 @@
         var data = await ServerData(state, ct);
         lastState = state;
         lastTotal = data.TotalItems;
+        lastItems = data.Items?.ToList() ?? [];
         return data;
     }
 
@@ -170,4 +174,44 @@
 
     private ElementReference shell;
     private MudDataGrid<T>? grid;
+    private List<T> lastItems = [];
+    private DotNetObjectReference<ErpDataGrid<T>>? objectRef;
+    private IJSObjectReference? module;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "/_content/Erp.UI.Shared/js/erp-desktop.js");
+            if (module is null) return;
+            objectRef ??= DotNetObjectReference.Create(this);
+            await module.InvokeVoidAsync("bindShortcuts", shell, objectRef);
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException or NullReferenceException) { }
+    }
+
+    /// <summary>میان‌بر صفحه‌کلید: F2 (ویرایش ردیف فعال) و Ctrl+F (فوکوس جستجو).</summary>
+    [JSInvokable]
+    public async Task OnShortcut(string command)
+    {
+        if (command.StartsWith("f2", StringComparison.Ordinal) && EditRequested is not null)
+        {
+            var parts = command.Split(':');
+            if (parts.Length == 2 && int.TryParse(parts[1], out var index) && index >= 0 && index < lastItems.Count)
+                await EditRequested(lastItems[index]);
+        }
+    }
+
+    private async Task ContainerKeyDown(KeyboardEventArgs e)
+    {
+        if (module is null) return;
+        if (e.Key is "ArrowUp" or "ArrowDown" or "ArrowLeft" or "ArrowRight")
+        {
+            try { await module.InvokeVoidAsync("gridNav", shell, e.Key); }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException) { }
+        }
+    }
+
+    public void Dispose() => objectRef?.Dispose();
 }

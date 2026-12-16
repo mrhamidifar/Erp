@@ -65,6 +65,12 @@
     /// <summary>نشانگر ● کنار عنوان برای تغییرات ثبت‌نشده (Dirty Guard).</summary>
     [Parameter] public bool Dirty { get; set; }
 
+    /// <summary>Ctrl+S — ذخیرهٔ فرم (میان‌بر صفحه‌کلید).</summary>
+    [Parameter] public EventCallback SaveRequested { get; set; }
+
+    /// <summary>سایر فرمان‌های میان‌بر (ErpCrudPage → فرم) مانند quantity-enter.</summary>
+    [Parameter] public EventCallback<string> Shortcut { get; set; }
+
     private ElementReference root;
 
     /// <summary>نمای چاپی مرورگر برای همین فرم (CSS @media print).</summary>
@@ -86,4 +92,29 @@
         if (file is not null) { await ErpBrowserIo.DownloadAsync(JS, file); return; }
         await PrintAsync();
     }
+
+    private DotNetObjectReference<ErpWindowContent>? objectRef;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "/_content/Erp.UI.Shared/js/erp-desktop.js");
+            if (module is null) return;
+            objectRef ??= DotNetObjectReference.Create(this);
+            await module.InvokeVoidAsync("bindShortcuts", root, objectRef);
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException or NullReferenceException) { }
+    }
+
+    /// <summary>Keyboard shortcuts: save (Ctrl+S) and form commands like quantity-enter.</summary>
+    [JSInvokable]
+    public async Task OnShortcut(string command)
+    {
+        if (command == "save") { if (SaveRequested.HasDelegate) await SaveRequested.InvokeAsync(); return; }
+        if (Shortcut.HasDelegate) await Shortcut.InvokeAsync(command);
+    }
+
+    public void Dispose() => objectRef?.Dispose();
 }

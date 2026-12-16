@@ -1,5 +1,6 @@
 using Bunit;
 using Erp.Contracts.Sales;
+using Erp.UI.Shared.Components;
 using Erp.UI.Shared.Sales;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
@@ -329,6 +330,20 @@ public sealed class SalesOrderInteractionTests
         cut.WaitForAssertion(() => Assert.Equal(67891, api.DeletedId));
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-confirm-delete]")));
         Assert.Contains("/api/sales/orders/67891", api.Paths);
+    }
+
+    [Fact]
+    public async Task Enter_in_quantity_adds_next_row_via_shortcut()
+    {
+        var api = new FakeSalesApi();
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderWindow>();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("tbody tr")));
+        var shell = cut.FindComponent<ErpWindowContent>();
+        await cut.InvokeAsync(() => shell.Instance.OnShortcut("quantity-enter:0"));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tbody tr").Count));
+        await cut.InvokeAsync(() => shell.Instance.OnShortcut("quantity-enter:0"));
+        Assert.Equal(2, cut.FindAll("tbody tr").Count);
     }
 
     [Fact]

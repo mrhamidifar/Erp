@@ -4,7 +4,8 @@
 
 <ErpWindowContent Title="@Title" Caption="@Caption" Icon="@Icon"
                   Reload="@Reload" ReloadDisabled="@ReloadDisabled" Class="@($"erp-crud-page {Class}")" Footer="@Footer"
-                  ShowExport="@ShowExport" PdfDocument="@PdfDocument" Busy="@Busy" Dirty="@IsDirty">
+                  ShowExport="@ShowExport" PdfDocument="@PdfDocument" Busy="@Busy" Dirty="@IsDirty"
+                  SaveRequested="@SaveRequested" Shortcut="@Shortcut">
     @ChildContent
     @if (pendingCloseConfirm)
     {
@@ -28,6 +29,8 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public RenderFragment? Footer { get; set; }
     [Parameter] public bool ShowExport { get; set; } = true;
+    [Parameter] public EventCallback SaveRequested { get; set; }
+    [Parameter] public EventCallback<string> Shortcut { get; set; }
     [Parameter] public ErpFormPdfDocument? PdfDocument { get; set; }
     [Parameter] public bool Busy { get; set; }
 

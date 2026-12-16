@@ -132,3 +132,78 @@ export function printElement(element) {
         try { window.print(); } finally { setTimeout(cleanup, 1500); }
     }, 40);
 }
+export function focusSearchIn(rootEl) {
+    const scope = (rootEl && rootEl.closest && rootEl.closest('.erp-window-content')) || document;
+    const target = scope.querySelector('[data-search-input]') || scope.querySelector('input');
+    if (!target) return false;
+    target.focus();
+    if (target.select) target.select();
+    return true;
+}
+export function gridNav(gridEl, key) {
+    if (!gridEl) return false;
+    const cells = [...gridEl.querySelectorAll('td, th')].filter(c => c.getBoundingClientRect().width > 0);
+    if (!cells.length) return false;
+    let current = document.activeElement && document.activeElement.closest ? document.activeElement.closest('td, th') : null;
+    if (!current) { current = cells[0]; current.tabIndex = -1; current.focus(); return true; }
+    const row = current.parentElement;
+    const colIndex = [...row.children].indexOf(current);
+    const rows = [...row.parentElement.children];
+    const rowIndex = rows.indexOf(row);
+    let next = null;
+    if (key === 'ArrowLeft') next = current.previousElementSibling;
+    else if (key === 'ArrowRight') next = current.nextElementSibling;
+    else if (key === 'ArrowDown') next = rows[rowIndex + 1] ? rows[rowIndex + 1].children[colIndex] : null;
+    else if (key === 'ArrowUp') next = rows[rowIndex - 1] ? rows[rowIndex - 1].children[colIndex] : null;
+    if (!next) return false;
+    next.tabIndex = -1;
+    next.focus();
+    return true;
+}
+export function activeRowIndex(gridEl) {
+    if (!gridEl) return -1;
+    const active = document.activeElement;
+    const tr = active && active.closest ? active.closest('tbody tr') : null;
+    if (!tr) return -1;
+    return [...tr.parentElement.children].indexOf(tr);
+}
+export function focusQuantityIndex(rootEl, index) {
+    const scope = rootEl || document;
+    const inputs = [...scope.querySelectorAll('[data-quantity]')];
+    const el = inputs[index];
+    if (!el) return false;
+    el.focus();
+    if (el.select) el.select();
+    return true;
+}
+export function bindShortcuts(element, dotnetRef) {
+    if (!element) return;
+    const onKey = (e) => {
+        const ctrl = e.ctrlKey || e.metaKey;
+        if (ctrl && (e.key === 's' || e.key === 'S')) {
+            e.preventDefault();
+            dotnetRef.invokeMethodAsync('OnShortcut', 'save').catch(() => {});
+            return;
+        }
+        if (ctrl && (e.key === 'f' || e.key === 'F')) {
+            e.preventDefault();
+            focusSearchIn(element);
+            return;
+        }
+        if (e.key === 'F2') {
+            e.preventDefault();
+            const active = document.activeElement;
+            const tr = active && active.closest ? active.closest('tbody tr') : null;
+            const idx = tr && tr.parentElement ? [...tr.parentElement.children].indexOf(tr) : -1;
+            dotnetRef.invokeMethodAsync('OnShortcut', 'f2:' + idx).catch(() => {});
+            return;
+        }
+        if (e.target && e.target.matches && e.target.matches('[data-quantity]') && e.key === 'Enter') {
+            e.preventDefault();
+            const inputs = [...element.querySelectorAll('[data-quantity]')];
+            const idx = inputs.indexOf(e.target);
+            dotnetRef.invokeMethodAsync('OnShortcut', 'quantity-enter:' + idx).catch(() => {});
+        }
+    };
+    element.addEventListener('keydown', onKey);
+}
