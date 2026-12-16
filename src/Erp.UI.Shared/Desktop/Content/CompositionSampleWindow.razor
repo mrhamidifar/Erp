@@ -19,7 +19,10 @@
                          RowClicked="@(row => { selected = row; return Task.CompletedTask; })"
                          EditRequested="@(row => { selected = row; return Task.CompletedTask; })"
                          CopyRequested="@(row => { note = "کپی: " + row.Name; return Task.CompletedTask; })"
-                         DeleteRequested="@(row => { pendingDelete = row; return Task.CompletedTask; })">
+                         DeleteRequested="@(row => { pendingDelete = row; return Task.CompletedTask; })"
+                         Selectable="true"
+                         BulkDeleteRequested="@(list => { note = "حذف گروهی: " + list.Count.ToString(System.Globalization.CultureInfo.InvariantCulture); return Task.CompletedTask; })"
+                         BulkStatusRequested="@(list => { note = "تغییر وضعیت گروهی: " + list.Count.ToString(System.Globalization.CultureInfo.InvariantCulture); return Task.CompletedTask; })">
                 <Columns>
                     <PropertyColumn T="SampleItem" TProperty="int" Property="x => x.Id" Title="شناسه" />
                     <PropertyColumn T="SampleItem" TProperty="string" Property="x => x.Name" Title="نام" />

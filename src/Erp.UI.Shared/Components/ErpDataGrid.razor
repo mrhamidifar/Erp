@@ -23,13 +23,39 @@
             <MudButton data-grid-view="@view.Name" Size="Size.Small" Variant="Variant.Text"
                        StartIcon="@Icons.Material.Outlined.Bookmark" OnClick="() => ApplyViewAsync(view)">@view.Name</MudButton>
         }
+        @if (Selectable && selectedItems.Count > 0)
+        {
+            <span class="erp-grid-selection-count" data-selection-count>@PersianDigits.Format(selectedItems.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)) انتخاب‌شده</span>
+            <MudButton data-bulk-excel Size="Size.Small" Variant="Variant.Text" OnClick="BulkExportExcelAsync">Excel انتخاب‌شده</MudButton>
+            @if (BulkStatusRequested is not null)
+            {
+                <MudButton data-bulk-status Size="Size.Small" Variant="Variant.Text" OnClick="BulkStatusAsync">تغییر وضعیت گروهی</MudButton>
+            }
+            @if (BulkDeleteRequested is not null)
+            {
+                <MudButton data-bulk-delete Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="BulkDeleteAsync">حذف گروهی</MudButton>
+            }
+        }
         @if (Toolbar is not null) { @Toolbar }
     </div>
     <MudDataGrid T="T" @ref="grid" Class="erp-data-grid"
                  ServerData="@HandleServerData" RowClick="@HandleRowClick"
                  Dense="@Dense" Hover="@Hover" Striped="@Striped" SortMode="SortMode.Single"
                  RowsPerPage="@RowsPerPage" Elevation="0">
-        <Columns>@Columns</Columns>
+        <Columns>
+            @if (Selectable)
+            {
+                <TemplateColumn T="T" Sortable="false" CellClass="erp-grid-select-cell">
+                    <HeaderTemplate>
+                        <input type="checkbox" data-select-all checked="@allSelected" @onchange="e => ToggleAll(e.Value is true)" />
+                    </HeaderTemplate>
+                    <CellTemplate>
+                        <input type="checkbox" data-select checked="@IsSelected(context.Item)" @onchange="e => ToggleOne(context.Item, e.Value is true)" />
+                    </CellTemplate>
+                </TemplateColumn>
+            }
+            @Columns
+        </Columns>
         <NoRecordsContent>@(NoRecords ?? DefaultNoRecords)</NoRecordsContent>
         <LoadingContent>@(Loading ?? DefaultLoading)</LoadingContent>
         <PagerContent>@(Pager ?? DefaultPager)</PagerContent>
@@ -77,6 +103,10 @@
     [Parameter] public Func<T, Task>? EditRequested { get; set; }
     [Parameter] public Func<T, Task>? CopyRequested { get; set; }
     [Parameter] public Func<T, Task>? DeleteRequested { get; set; }
+    /// <summary>چک‌باکس انتخاب چندردیفی + عملیات گروهی (ERP-074-13).</summary>
+    [Parameter] public bool Selectable { get; set; }
+    [Parameter] public Func<IReadOnlyList<T>, Task>? BulkDeleteRequested { get; set; }
+    [Parameter] public Func<IReadOnlyList<T>, Task>? BulkStatusRequested { get; set; }
 
     /// <summary>عنوان گرید برای نام فایل خروجی و عنوان برگهٔ Excel.</summary>
     [Parameter] public string? ExportTitle { get; set; }
@@ -127,6 +157,40 @@
         StateHasChanged();
         if (callback is not null) await callback(item);
     }
+
+    private readonly List<T> selectedItems = [];
+
+    private bool allSelected => lastItems.Count > 0 && lastItems.All(selectedItems.Contains);
+
+    private bool IsSelected(T item) => selectedItems.Contains(item);
+
+    private void ToggleOne(T item, bool on)
+    {
+        if (on) { if (!selectedItems.Contains(item)) selectedItems.Add(item); }
+        else selectedItems.Remove(item);
+        StateHasChanged();
+    }
+
+    private void ToggleAll(bool on)
+    {
+        if (on) { foreach (var item in lastItems) if (!selectedItems.Contains(item)) selectedItems.Add(item); }
+        else selectedItems.Clear();
+        StateHasChanged();
+    }
+
+    private async Task BulkExportExcelAsync()
+    {
+        if (selectedItems.Count == 0) return;
+        var columns = EffectiveExportColumns;
+        var headers = columns.Select(c => c.Title).ToList();
+        var values = selectedItems.Select(row => (IReadOnlyList<string?>)columns.Select(c => c.Value(row)).ToList()).ToList();
+        var bytes = ErpGridExport.WriteXlsx(ExportTitle ?? "خروجی", headers, values);
+        await ErpBrowserIo.DownloadAsync(JS, new ErpBrowserFile(ErpGridExport.FileName(ExportTitle, "xlsx"), ErpGridExport.ExcelMime, bytes));
+    }
+
+    private Task BulkStatusAsync() => BulkStatusRequested is null ? Task.CompletedTask : BulkStatusRequested(selectedItems.ToList());
+
+    private Task BulkDeleteAsync() => BulkDeleteRequested is null ? Task.CompletedTask : BulkDeleteRequested(selectedItems.ToList());
 
     private Task HandleRowClick(DataGridRowClickEventArgs<T> args) => RowClicked is null ? Task.CompletedTask : RowClicked(args.Item);
 
