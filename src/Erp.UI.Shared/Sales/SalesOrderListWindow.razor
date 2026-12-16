@@ -45,8 +45,30 @@ else
             </div>
         </div>
     }
-    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" RowClicked="row => OpenRow(row)" EditRequested="OpenEditRow" CopyRequested="RequestCopyRow" DeleteRequested="RequestDeleteRow" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols">
-        <Columns>
+    @if (historyFor is { } hrow)
+    {
+        <div class="sales-confirm" data-history-panel>
+            <MudText Typo="Typo.body2">تاریخچهٔ سفارش «@PersianDigits.Format(hrow.OrderNumber)»</MudText>
+            @if (historyLoading) { <MudText Typo="Typo.body2">در حال بارگذاری…</MudText> }
+            else if (history.Count == 0) { <MudText Typo="Typo.body2">تاریخچه‌ای ثبت نشده است.</MudText> }
+            else
+            {
+                <ul class="sales-history-list">
+                    @foreach (var h in history)
+                    {
+                        <li data-history-row>
+                            <b>@h.Action</b> — @PersianDigits.Format(h.At.ToLocalTime().ToString("yyyy/MM/dd HH:mm", CultureInfo.GetCultureInfo("fa-IR")))
+                            @if (h.UserId is { } uid) { <span> — کاربر @PersianDigits.Format(uid.ToString(CultureInfo.InvariantCulture))</span> }
+                        </li>
+                    }
+                </ul>
+            }
+            <div class="sales-confirm-actions">
+                <MudButton data-history-close Variant="Variant.Outlined" OnClick="CloseHistory">بستن</MudButton>
+            </div>
+        </div>
+    }
+    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" RowClicked="row => OpenRow(row)" EditRequested="OpenEditRow" CopyRequested="RequestCopyRow" DeleteRequested="RequestDeleteRow" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols">        <Columns>
             <PropertyColumn T="SalesOrderListRow" TProperty="string" Property="x => x.OrderNumber" Title="شماره سفارش" SortBy="x => x.OrderNumber">
                 <CellTemplate><bdi class="sales-order-number">@PersianDigits.Format(context.Item.OrderNumber)</bdi></CellTemplate>
             </PropertyColumn>
@@ -67,7 +89,7 @@ else
             </TemplateColumn>
             <TemplateColumn T="SalesOrderListRow" Title="اقدامات" Sortable="false" CellClass="erp-grid-actions-cell">
                 <CellTemplate>
-                    <ErpRowActionButtons Edit="() => OpenEditRow(context.Item)" Copy="() => OpenCopyRow(context.Item)" Delete="() => RequestDelete(context.Item)" />
+                    <ErpRowActionButtons Edit="() => OpenEditRow(context.Item)" Copy="() => OpenCopyRow(context.Item)" Delete="() => RequestDelete(context.Item)" History="() => OpenHistory(context.Item)" />
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -132,6 +154,21 @@ else
     }
 
     private void OpenCopyRow(SalesOrderListRow row) => (selectedId, edit, copy) = (row.Id, false, true);
+    private SalesOrderListRow? historyFor;
+    private readonly List<SalesHistoryRow> history = [];
+    private bool historyLoading;
+
+    private async Task OpenHistory(SalesOrderListRow row)
+    {
+        historyFor = row;
+        history.Clear();
+        historyLoading = true;
+        try { history.AddRange(await Api.GetHistoryAsync(row.Id)); }
+        catch (Exception ex) { error = ex.Message; }
+        finally { historyLoading = false; }
+    }
+
+    private void CloseHistory() { historyFor = null; history.Clear(); }
     private Task RequestCopyRow(SalesOrderListRow row) { OpenCopyRow(row); StateHasChanged(); return Task.CompletedTask; }
     private Task RequestDeleteRow(SalesOrderListRow row) { RequestDelete(row); return Task.CompletedTask; }
 

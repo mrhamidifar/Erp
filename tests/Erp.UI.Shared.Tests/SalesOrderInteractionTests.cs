@@ -408,6 +408,21 @@ public sealed class SalesOrderInteractionTests
             DeletedId = id;
             return Task.CompletedTask;
         }
+        public List<SalesTrashRow> Trash { get; } = [new(555, "052680009", "مشتری حذف‌شده", new DateTimeOffset(2026, 12, 14, 9, 30, 0, TimeSpan.Zero))];
+        public int? RestoredId { get; private set; }
+        public Task<IReadOnlyList<SalesTrashRow>> GetTrashAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<SalesTrashRow>>(Trash);
+        public Task RestoreAsync(int id, CancellationToken cancellationToken = default)
+        {
+            RestoredId = id;
+            Trash.RemoveAll(x => x.Id == id);
+            return Task.CompletedTask;
+        }
+        public Task<IReadOnlyList<SalesHistoryRow>> GetHistoryAsync(int id, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<SalesHistoryRow>>([
+                new("ایجاد", 1, null, new DateTimeOffset(2026, 12, 13, 8, 0, 0, TimeSpan.Zero)),
+                new("اصلاح", 2, null, new DateTimeOffset(2026, 12, 14, 10, 15, 0, TimeSpan.Zero))
+            ]);
         private static SalesOrderResponse Response(CreateSalesOrderRequest request) => new(67891, "052680001", request.CustomerId, request.OrderDate, request.SalesTypeId, 1, null, request.Notes, request.Items.Select((x, i) => new SalesOrderItemResponse(i + 1, x.ProductId, x.Quantity, x.UnitId, x.Notes, "052680001" + (i + 1).ToString("D2"))).ToList(), request.HeaderProductGroupId);
         private static SalesOrderResponse Response(UpdateSalesOrderRequest request) => new(67891, "052680001", request.CustomerId, request.OrderDate, request.SalesTypeId, 1, null, request.Notes, request.Items.Select((x, i) => new SalesOrderItemResponse(x.ItemId ?? i + 1, x.ProductId, x.Quantity, x.UnitId, x.Notes, "052680001" + (i + 1).ToString("D2"))).ToList(), request.HeaderProductGroupId);
     }

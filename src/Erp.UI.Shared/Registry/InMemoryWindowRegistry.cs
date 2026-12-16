@@ -7,6 +7,7 @@ public class InMemoryWindowRegistry : IWindowRegistry
         new("composition-sample", "ترکیب کامپوننت‌ها", MudBlazor.Icons.Material.Filled.Widgets, typeof(Erp.UI.Shared.Desktop.Content.CompositionSampleWindow), "نمونه‌ها", new(900,600), new(420,320)),
         new("sales-order", "ثبت سفارش مشتری", MudBlazor.Icons.Material.Filled.ShoppingCart, typeof(Erp.UI.Shared.Sales.SalesOrderWindow), "فروش", new(1280,820), new(500,400), "sales.orders.sales_order"),
         new("sales-order-list", "لیست سفارشات", MudBlazor.Icons.Material.Filled.ListAlt, typeof(Erp.UI.Shared.Sales.SalesOrderListWindow), "فروش", new(1280,820), new(500,400), "sales.orders.sales_order"),
+        new("sales-trash", "سطل زباله", MudBlazor.Icons.Material.Filled.DeleteSweep, typeof(Erp.UI.Shared.Sales.SalesTrashWindow), "فروش", new(1000,640), new(500,400), "sales.orders.sales_order"),
         new("security-users", "کاربران", MudBlazor.Icons.Material.Filled.People, typeof(Erp.UI.Shared.Security.UsersWindow), "امنیت", new(1000,680), new(500,360), "security.users.user_list"),
         new("security-roles", "نقش‌ها", MudBlazor.Icons.Material.Filled.Groups, typeof(Erp.UI.Shared.Security.RolesWindow), "امنیت", new(850,620), new(450,340), "security.roles.role_list"),
         new("security-role-permissions", "مجوزهای نقش", MudBlazor.Icons.Material.Filled.AccountTree, typeof(Erp.UI.Shared.Security.RolePermissionsWindow), "امنیت", new(950,700), new(500,360), "security.roles.role_permissions"),

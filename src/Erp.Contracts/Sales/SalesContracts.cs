@@ -16,4 +16,14 @@ public interface ISalesApi
     Task<SalesOrderResponse> CreateAsync(CreateSalesOrderRequest request, CancellationToken cancellationToken = default);
     Task<SalesOrderResponse> UpdateAsync(int id, UpdateSalesOrderRequest request, CancellationToken cancellationToken = default);
     Task DeleteAsync(int id, CancellationToken cancellationToken = default);
+    /// <summary>ERP-074-14: رکوردهای حذف‌شده (DeletedAt) برای سطل زباله.</summary>
+    Task<IReadOnlyList<SalesTrashRow>> GetTrashAsync(CancellationToken cancellationToken = default);
+    /// <summary>ERP-074-14: بازیابی رکورد حذف‌شده (DeletedAt=NULL).</summary>
+    Task RestoreAsync(int id, CancellationToken cancellationToken = default);
+    /// <summary>ERP-074-14: تاریخچهٔ audit رکورد (چه کسی/کی ایجاد، اصلاح، حذف).</summary>
+    Task<IReadOnlyList<SalesHistoryRow>> GetHistoryAsync(int id, CancellationToken cancellationToken = default);
 }
+/// <summary>ردیف سطل زبالهٔ سفارش (ERP-074-14).</summary>
+public sealed record SalesTrashRow(int Id, string OrderNumber, string CustomerName, DateTimeOffset? DeletedAt);
+/// <summary>ردیف تاریخچهٔ audit (ERP-074-14).</summary>
+public sealed record SalesHistoryRow(string Action, int? UserId, string? UserName, DateTimeOffset At);

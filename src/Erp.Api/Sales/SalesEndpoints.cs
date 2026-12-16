@@ -48,5 +48,10 @@ public static class SalesEndpoints
             await service.UpdateAsync(id, request, ct) is { } updated ? Results.Ok(updated) : Results.NotFound());
         group.MapDelete("/orders/{id:int}", async (int id, SalesOrderService service, CancellationToken ct) =>
             await service.DeleteAsync(id, ct) ? Results.NoContent() : Results.NotFound());
+        // ERP-074-14: recycle bin + audit history (no schema change; generic shape over DeletedAt/audit fields).
+        group.MapGet("/orders/trash", async (SalesOrderService service, CancellationToken ct) => Results.Ok(await service.GetTrashAsync(ct)));
+        group.MapPost("/orders/{id:int}/restore", async (int id, SalesOrderService service, CancellationToken ct) =>
+            await service.RestoreAsync(id, ct) ? Results.NoContent() : Results.NotFound());
+        group.MapGet("/orders/{id:int}/history", async (int id, SalesOrderService service, CancellationToken ct) => Results.Ok(await service.GetHistoryAsync(id, ct)));
     }
 }

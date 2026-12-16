@@ -16,6 +16,11 @@
         <MudButton data-delete Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
                    StartIcon="@Icons.Material.Outlined.DeleteOutline" OnClick="@Delete">حذف</MudButton>
     }
+    @if (History.HasDelegate)
+    {
+        <MudButton data-history Size="Size.Small" Variant="Variant.Outlined"
+                   StartIcon="@Icons.Material.Outlined.History" OnClick="@History">تاریخچه</MudButton>
+    }
 </span>
 
 @code {
@@ -23,4 +28,6 @@
     [Parameter] public EventCallback Delete { get; set; }
     /// <summary>کپی/تکرار رکورد به‌صورت پیش‌نویس جدید (ERP-074).</summary>
     [Parameter] public EventCallback Copy { get; set; }
+    /// <summary>تاریخچهٔ audit رکورد (ERP-074-14).</summary>
+    [Parameter] public EventCallback History { get; set; }
 }

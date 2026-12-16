@@ -28,4 +28,14 @@ public sealed class BffSalesApi(BffApiClient api) : ISalesApi
         var result = await api.SendAsync(HttpMethod.Delete, $"/api/sales/orders/{id}", null, cancellationToken);
         if (!result.Success) throw new InvalidOperationException($"حذف سفارش انجام نشد ({result.StatusCode} / {result.ErrorCode}). {result.ErrorMessage}");
     }
+    public async Task<IReadOnlyList<SalesTrashRow>> GetTrashAsync(CancellationToken cancellationToken = default) =>
+        await GetAsync<IReadOnlyList<SalesTrashRow>>("/api/sales/orders/trash", cancellationToken);
+    public async Task RestoreAsync(int id, CancellationToken cancellationToken = default)
+    {
+        if (id <= 0) throw new ArgumentOutOfRangeException(nameof(id));
+        var result = await api.SendAsync(HttpMethod.Post, $"/api/sales/orders/{id}/restore", null, cancellationToken);
+        if (!result.Success) throw new InvalidOperationException($"بازیابی سفارش انجام نشد ({result.StatusCode} / {result.ErrorCode}). {result.ErrorMessage}");
+    }
+    public async Task<IReadOnlyList<SalesHistoryRow>> GetHistoryAsync(int id, CancellationToken cancellationToken = default) =>
+        await GetAsync<IReadOnlyList<SalesHistoryRow>>($"/api/sales/orders/{id}/history", cancellationToken);
 }

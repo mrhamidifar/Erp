@@ -26,6 +26,12 @@ public interface ISalesOrderStore
     Task UpdateAsync(SalesOrder order, CancellationToken cancellationToken);
     Task DeleteAsync(SalesOrder order, CancellationToken cancellationToken);
     Task<IReadOnlyDictionary<long, int>> EnsureUnitsAsync(IReadOnlyList<SalesLookup> units, CancellationToken cancellationToken);
+    /// <summary>ERP-074-14: سفارش‌های حذف‌شده (DeletedAt) — سطل زباله.</summary>
+    Task<IReadOnlyList<SalesTrashRow>> ListTrashAsync(CancellationToken cancellationToken);
+    /// <summary>ERP-074-14: بازیابی سفارش حذف‌شده (DeletedAt=NULL روی هدر و اقلام).</summary>
+    Task<bool> RestoreAsync(int id, CancellationToken cancellationToken);
+    /// <summary>ERP-074-14: تاریخچهٔ audit سفارش.</summary>
+    Task<IReadOnlyList<SalesHistoryRow>> HistoryAsync(int id, CancellationToken cancellationToken);
 }
 
 public sealed class SalesOrderService(ISalesOrderStore store, IRahkaranGateway gateway)
@@ -108,6 +114,12 @@ public sealed class SalesOrderService(ISalesOrderStore store, IRahkaranGateway g
         var order = await store.GetAsync(id, cancellationToken);
         return order is null ? null : Map(order);
     }
+
+    public Task<IReadOnlyList<SalesTrashRow>> GetTrashAsync(CancellationToken cancellationToken = default) => store.ListTrashAsync(cancellationToken);
+
+    public Task<bool> RestoreAsync(int id, CancellationToken cancellationToken = default) => store.RestoreAsync(id, cancellationToken);
+
+    public Task<IReadOnlyList<SalesHistoryRow>> GetHistoryAsync(int id, CancellationToken cancellationToken = default) => store.HistoryAsync(id, cancellationToken);
 
     private static void ValidateRequest(long customerId, DateOnly orderDate, int salesTypeId, string? notes,
         IReadOnlyList<SalesOrderItemRequest> items, long headerProductGroupId)

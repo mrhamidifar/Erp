@@ -1,0 +1,86 @@
+@* SalesTrashWindow — سطل زبالهٔ سفارش‌ها (ERP-074-14): رکوردهای DeletedAt‌دار + بازیابی. *@
+@using Erp.Contracts.Sales
+@using Erp.UI.Shared.Forms
+@using System.Globalization
+@inject ISalesApi Api
+@inject IServiceProvider Services
+@using Microsoft.Extensions.DependencyInjection
+
+<MudRTLProvider RightToLeft="true">
+<div dir="rtl" class="erp-content-fluid" data-testid="sales-trash">
+    <ErpCrudPage Title="سطل زباله" Caption="سفارش‌های حذف‌شده؛ امکان بازیابی هر رکورد" Icon="@Icons.Material.Outlined.DeleteSweep" Reload="LoadAsync" Busy="@busy">
+        @if (error is not null) { <MudAlert Severity="Severity.Error" Dense="true">@PersianDigits.Format(error)</MudAlert> }
+        <ErpDataGrid T="SalesTrashRow" @ref="grid" ServerData="Load" RowsPerPage="20" ExportTitle="سطل زباله" ExportColumns="@exportCols">
+            <Columns>
+                <PropertyColumn T="SalesTrashRow" TProperty="string" Property="x => x.OrderNumber" Title="شماره سفارش">
+                    <CellTemplate><bdi class="sales-order-number">@PersianDigits.Format(context.Item.OrderNumber)</bdi></CellTemplate>
+                </PropertyColumn>
+                <PropertyColumn T="SalesTrashRow" TProperty="string" Property="x => x.CustomerName" Title="مشتری" />
+                <PropertyColumn T="SalesTrashRow" TProperty="DateTimeOffset?" Property="x => x.DeletedAt" Title="زمان حذف">
+                    <CellTemplate>@DeletedText(context.Item.DeletedAt)</CellTemplate>
+                </PropertyColumn>
+                <TemplateColumn T="SalesTrashRow" Title="اقدامات" Sortable="false" CellClass="erp-grid-actions-cell">
+                    <CellTemplate>
+                        <MudButton data-restore Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success"
+                                   StartIcon="@Icons.Material.Outlined.Restore" OnClick="() => RestoreAsync(context.Item)">بازیابی</MudButton>
+                    </CellTemplate>
+                </TemplateColumn>
+            </Columns>
+        </ErpDataGrid>
+    </ErpCrudPage>
+</div>
+</MudRTLProvider>
+
+@code {
+    private ErpDataGrid<SalesTrashRow>? grid;
+    private readonly List<SalesTrashRow> rows = [];
+    private bool busy;
+    private string? error;
+
+    private static readonly IReadOnlyList<ErpExportColumn<SalesTrashRow>> exportCols =
+    [
+        new("شماره سفارش", x => PersianDigits.Format(x.OrderNumber)),
+        new("مشتری", x => x.CustomerName),
+        new("زمان حذف", x => DeletedText(x.DeletedAt))
+    ];
+
+    private static string DeletedText(DateTimeOffset? value) =>
+        value is { } v ? PersianDigits.Format(v.ToLocalTime().ToString("yyyy/MM/dd HH:mm", CultureInfo.GetCultureInfo("fa-IR"))) : "";
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        busy = true;
+        error = null;
+        try
+        {
+            rows.Clear();
+            rows.AddRange(await Api.GetTrashAsync());
+        }
+        catch (Exception ex) { error = ex.Message; }
+        finally { busy = false; }
+        if (grid?.Instance is { } g) await g.ReloadServerData();
+    }
+
+    private Task<GridData<SalesTrashRow>> Load(GridState<SalesTrashRow> state, CancellationToken ct)
+    {
+        var items = rows.Skip(state.Page * state.PageSize).Take(state.PageSize).ToList();
+        return Task.FromResult(new GridData<SalesTrashRow> { Items = items, TotalItems = rows.Count });
+    }
+
+    private async Task RestoreAsync(SalesTrashRow row)
+    {
+        busy = true;
+        error = null;
+        try
+        {
+            await Api.RestoreAsync(row.Id);
+            Services.GetService<ISalesChangeNotifier>()?.NotifyChanged();
+            rows.Remove(row);
+        }
+        catch (Exception ex) { error = ex.Message; }
+        finally { busy = false; }
+        if (grid?.Instance is { } g) await g.ReloadServerData();
+    }
+}

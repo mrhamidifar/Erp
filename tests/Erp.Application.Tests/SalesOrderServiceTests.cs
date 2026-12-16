@@ -116,6 +116,17 @@ public sealed class SalesOrderServiceTests
         public Task UpdateAsync(SalesOrder value, CancellationToken ct) { Order = value; return Task.CompletedTask; }
         public Task<IReadOnlyDictionary<long, int>> EnsureUnitsAsync(IReadOnlyList<SalesLookup> units, CancellationToken ct) =>
             Task.FromResult<IReadOnlyDictionary<long, int>>(units.ToDictionary(u => u.Id, u => (int)u.Id));
+        public Task<IReadOnlyList<SalesTrashRow>> ListTrashAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<SalesTrashRow>>(Order is { DeletedAt: not null } o ? [new(o.Id, o.OrderNumber, o.CustomerName, o.DeletedAt)] : []);
+        public Task<bool> RestoreAsync(int id, CancellationToken ct)
+        {
+            if (Order is not { DeletedAt: not null } o || o.Id != id) return Task.FromResult(false);
+            o.DeletedAt = null;
+            foreach (var item in o.Items) item.DeletedAt = null;
+            return Task.FromResult(true);
+        }
+        public Task<IReadOnlyList<SalesHistoryRow>> HistoryAsync(int id, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<SalesHistoryRow>>(Order is { } o ? [new("ایجاد", o.CreatedBy, null, o.CreatedAt)] : []);
         public Task DeleteAsync(SalesOrder value, CancellationToken ct)
         {
             var now = DateTimeOffset.UtcNow;

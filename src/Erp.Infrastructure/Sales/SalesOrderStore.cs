@@ -116,6 +116,37 @@ public sealed class SalesOrderStore(SalesDbContext db, IConfiguration configurat
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<SalesTrashRow>> ListTrashAsync(CancellationToken cancellationToken) =>
+        await db.Orders.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.DeletedAt != null)
+            .OrderByDescending(x => x.DeletedAt)
+            .Select(x => new SalesTrashRow(x.Id, x.OrderNumber, x.CustomerName, x.DeletedAt))
+            .ToListAsync(cancellationToken);
+
+    public async Task<bool> RestoreAsync(int id, CancellationToken cancellationToken)
+    {
+        var order = await db.Orders.IgnoreQueryFilters().Include(x => x.Items)
+            .SingleOrDefaultAsync(x => x.Id == id && x.DeletedAt != null, cancellationToken);
+        if (order is null) return false;
+        // ERP-074-14: restore clears the soft-delete stamp on header and items; no schema change.
+        order.DeletedAt = null;
+        foreach (var item in order.Items) item.DeletedAt = null;
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<IReadOnlyList<SalesHistoryRow>> HistoryAsync(int id, CancellationToken cancellationToken)
+    {
+        var order = await db.Orders.IgnoreQueryFilters().AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (order is null) return [];
+        var rows = new List<SalesHistoryRow>();
+        if (order.CreatedAt != default) rows.Add(new("ایجاد", order.CreatedBy, null, order.CreatedAt));
+        if (order.ModifiedAt is { } modified) rows.Add(new("اصلاح", order.ModifiedBy, null, modified));
+        if (order.DeletedAt is { } deleted) rows.Add(new("حذف", order.DeletedBy, null, deleted));
+        return rows.OrderByDescending(x => x.At).ToList();
+    }
+
     public async Task<IReadOnlyDictionary<long, int>> EnsureUnitsAsync(IReadOnlyList<SalesLookup> units, CancellationToken cancellationToken)
     {
         // The unit of measure is a Rahkaran product attribute. sales.Unit stays an integer-identity
