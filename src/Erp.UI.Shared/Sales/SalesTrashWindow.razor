@@ -8,7 +8,8 @@
 
 <MudRTLProvider RightToLeft="true">
 <div dir="rtl" class="erp-content-fluid" data-testid="sales-trash">
-    <ErpCrudPage Title="سطل زباله" Caption="سفارش‌های حذف‌شده؛ امکان بازیابی هر رکورد" Icon="@Icons.Material.Outlined.DeleteSweep" Reload="LoadAsync" Busy="@busy">
+    <ErpCrudPage Title="سطل زباله" Caption="سفارش‌های حذف‌شده؛ امکان بازیابی هر رکورد" Icon="@Icons.Material.Outlined.DeleteSweep" Reload="LoadAsync" Busy="@busy"
+                 NotifyMessage="@success" NotifySeverity="Severity.Success">
         @if (error is not null) { <MudAlert Severity="Severity.Error" Dense="true">@PersianDigits.Format(error)</MudAlert> }
         <ErpDataGrid T="SalesTrashRow" @ref="grid" ServerData="Load" RowsPerPage="20" ExportTitle="سطل زباله" ExportColumns="@exportCols">
             <Columns>
@@ -35,7 +36,7 @@
     private ErpDataGrid<SalesTrashRow>? grid;
     private readonly List<SalesTrashRow> rows = [];
     private bool busy;
-    private string? error;
+    private string? error, success;
 
     private static readonly IReadOnlyList<ErpExportColumn<SalesTrashRow>> exportCols =
     [
@@ -78,6 +79,7 @@
             await Api.RestoreAsync(row.Id);
             Services.GetService<ISalesChangeNotifier>()?.NotifyChanged();
             rows.Remove(row);
+            success = $"سفارش {PersianDigits.Format(row.OrderNumber)} — بازیابی شد";
         }
         catch (Exception ex) { error = ex.Message; }
         finally { busy = false; }
