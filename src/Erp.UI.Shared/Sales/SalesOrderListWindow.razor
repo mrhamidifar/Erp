@@ -45,7 +45,7 @@ else
             </div>
         </div>
     }
-    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" RowClicked="row => OpenRow(row)" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols">
+    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" RowClicked="row => OpenRow(row)" EditRequested="OpenEditRow" CopyRequested="RequestCopyRow" DeleteRequested="RequestDeleteRow" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols">
         <Columns>
             <PropertyColumn T="SalesOrderListRow" TProperty="string" Property="x => x.OrderNumber" Title="شماره سفارش" SortBy="x => x.OrderNumber">
                 <CellTemplate><bdi class="sales-order-number">@PersianDigits.Format(context.Item.OrderNumber)</bdi></CellTemplate>
@@ -132,6 +132,8 @@ else
     }
 
     private void OpenCopyRow(SalesOrderListRow row) => (selectedId, edit, copy) = (row.Id, false, true);
+    private Task RequestCopyRow(SalesOrderListRow row) { OpenCopyRow(row); StateHasChanged(); return Task.CompletedTask; }
+    private Task RequestDeleteRow(SalesOrderListRow row) { RequestDelete(row); return Task.CompletedTask; }
 
     public void Dispose() { if (notifier is not null) notifier.Changed -= OnSalesChanged; }
     private void RequestDelete(SalesOrderListRow row) => pendingDelete = row;

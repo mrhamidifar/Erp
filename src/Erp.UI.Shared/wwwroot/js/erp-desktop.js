@@ -207,3 +207,13 @@ export function bindShortcuts(element, dotnetRef) {
     };
     element.addEventListener('keydown', onKey);
 }
+export function contextRow(element, dotnetRef) {
+    if (!element) return;
+    element.addEventListener('contextmenu', (e) => {
+        const tr = e.target && e.target.closest ? e.target.closest('tbody tr') : null;
+        if (!tr || !tr.parentElement) return;
+        e.preventDefault();
+        const idx = [...tr.parentElement.children].indexOf(tr);
+        dotnetRef.invokeMethodAsync('OnContextRow', idx, Math.round(e.clientX), Math.round(e.clientY)).catch(() => {});
+    });
+}

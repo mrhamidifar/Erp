@@ -34,6 +34,28 @@
         <LoadingContent>@(Loading ?? DefaultLoading)</LoadingContent>
         <PagerContent>@(Pager ?? DefaultPager)</PagerContent>
     </MudDataGrid>
+    @if (contextItem is { } ctx)
+    {
+        <div class="erp-grid-context-backdrop" @onclick="CloseContextMenu" @oncontextmenu:preventDefault @oncontextmenu="CloseContextMenu"></div>
+        <div class="erp-grid-context-menu" role="menu" data-context-menu style="@("left:" + contextX.ToString("0") + "px;top:" + contextY.ToString("0") + "px")">
+            @if (RowClicked is not null)
+            {
+                <button type="button" data-ctx="details" @onclick='() => ContextActionAsync(ctx, "details")'>جزئیات</button>
+            }
+            @if (EditRequested is not null)
+            {
+                <button type="button" data-ctx="edit" @onclick='() => ContextActionAsync(ctx, "edit")'>ویرایش</button>
+            }
+            @if (CopyRequested is not null)
+            {
+                <button type="button" data-ctx="copy" @onclick='() => ContextActionAsync(ctx, "copy")'>کپی</button>
+            }
+            @if (DeleteRequested is not null)
+            {
+                <button type="button" data-ctx="delete" @onclick='() => ContextActionAsync(ctx, "delete")'>حذف</button>
+            }
+        </div>
+    }
 </div>
 
 @code {
@@ -53,6 +75,8 @@
 
     /// <summary>F2 روی ردیف فعال (ویرایش سریع).</summary>
     [Parameter] public Func<T, Task>? EditRequested { get; set; }
+    [Parameter] public Func<T, Task>? CopyRequested { get; set; }
+    [Parameter] public Func<T, Task>? DeleteRequested { get; set; }
 
     /// <summary>عنوان گرید برای نام فایل خروجی و عنوان برگهٔ Excel.</summary>
     [Parameter] public string? ExportTitle { get; set; }
@@ -72,6 +96,36 @@
         lastTotal = data.TotalItems;
         lastItems = data.Items?.ToList() ?? [];
         return data;
+    }
+
+    private T? contextItem;
+    private double contextX, contextY;
+
+    [JSInvokable]
+    public void OnContextRow(int index, double x, double y)
+    {
+        if (index < 0 || index >= lastItems.Count) return;
+        contextItem = lastItems[index];
+        contextX = x;
+        contextY = y;
+        StateHasChanged();
+    }
+
+    private void CloseContextMenu() { contextItem = default; StateHasChanged(); }
+
+    private async Task ContextActionAsync(T item, string action)
+    {
+        var callback = action switch
+        {
+            "details" => RowClicked,
+            "edit" => EditRequested,
+            "copy" => CopyRequested,
+            "delete" => DeleteRequested,
+            _ => null
+        };
+        contextItem = default;
+        StateHasChanged();
+        if (callback is not null) await callback(item);
     }
 
     private Task HandleRowClick(DataGridRowClickEventArgs<T> args) => RowClicked is null ? Task.CompletedTask : RowClicked(args.Item);
@@ -259,6 +313,7 @@
             if (module is null) return;
             objectRef ??= DotNetObjectReference.Create(this);
             await module.InvokeVoidAsync("bindShortcuts", shell, objectRef);
+            await module.InvokeVoidAsync("contextRow", shell, objectRef);
         }
         catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException or NullReferenceException) { }
     }

@@ -15,7 +15,11 @@
                 </ErpSelect>
                 <ErpLookupPicker T="SampleItem" Label="انتخاب از فهرست" Value="@selected" ValueChanged="@(v => selected = v)" Items="@items" TitleFunc="static x => x.Name" CodeFunc="static x => x.Code" />
             </MudStack>
-            <ErpDataGrid T="SampleItem" @ref="grid" ServerData="LoadItems" RowsPerPage="10" ExportTitle="ترکیب کامپوننت‌ها" ExportColumns="@exportCols">
+            <ErpDataGrid T="SampleItem" @ref="grid" ServerData="LoadItems" RowsPerPage="10" ExportTitle="ترکیب کامپوننت‌ها" ExportColumns="@exportCols"
+                         RowClicked="@(row => { selected = row; return Task.CompletedTask; })"
+                         EditRequested="@(row => { selected = row; return Task.CompletedTask; })"
+                         CopyRequested="@(row => { note = "کپی: " + row.Name; return Task.CompletedTask; })"
+                         DeleteRequested="@(row => { pendingDelete = row; return Task.CompletedTask; })">
                 <Columns>
                     <PropertyColumn T="SampleItem" TProperty="int" Property="x => x.Id" Title="شناسه" />
                     <PropertyColumn T="SampleItem" TProperty="string" Property="x => x.Name" Title="نام" />
@@ -31,6 +35,7 @@
                 </Columns>
             </ErpDataGrid>
             @if (pendingDelete is not null) { <MudAlert Severity="Severity.Warning" Dense="true">حذف «@pendingDelete.Name» خواسته شد (نمونه).</MudAlert> }
+            @if (note.Length > 0) { <MudAlert Severity="Severity.Info" Dense="true" data-ctx-note>@note</MudAlert> }
             @if (selected is not null) { <MudAlert Severity="Severity.Info" Dense="true">انتخاب: @selected.Name — @selected.Code</MudAlert> }
         </MudStack>
     </ErpCrudPage>
@@ -58,7 +63,7 @@
         new("وضعیت", x => x.Status)
     ];
     private SampleItem? selected, pendingDelete;
-    private string filter = "", status = "all";
+    private string filter = "", status = "all", note = "";
 
     private async Task ReloadAsync()
     {
