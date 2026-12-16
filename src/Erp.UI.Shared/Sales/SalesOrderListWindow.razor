@@ -2,6 +2,9 @@
 @using Erp.UI.Shared.Forms
 @using System.Globalization
 @inject ISalesApi Api
+@inject IServiceProvider Services
+@implements IDisposable
+@using Microsoft.Extensions.DependencyInjection
 
 <MudRTLProvider RightToLeft="true">
 <div dir="rtl" class="pa-4" data-testid="sales-order-list">
@@ -92,8 +95,45 @@ else
     private int? selectedId;
     private bool edit, copy;
     private SalesOrderListRow? pendingDelete;
-    private void OpenEditRow(SalesOrderListRow row) => (selectedId, edit, copy) = (row.Id, true, false);
+    private async Task OpenEditRow(SalesOrderListRow row)
+    {
+        var state = Services.GetService<DesktopState>();
+        var registry = Services.GetService<IWindowRegistry>();
+        if (state is not null && registry is not null)
+        {
+            try
+            {
+                var descriptor = (await registry.GetWindowsAsync(default)).FirstOrDefault(d => d.Code == "sales-order");
+                if (descriptor is not null)
+                {
+                    state.Open(descriptor, new Dictionary<string, object> { ["OrderId"] = row.Id, ["StartEditable"] = true, ["CopyAsNew"] = false });
+                    return;
+                }
+            }
+            catch (InvalidOperationException) { }
+        }
+        (selectedId, edit, copy) = (row.Id, true, false);
+    }
+    private ISalesChangeNotifier? notifier;
+
+    private void SubscribeNotifier()
+    {
+        notifier = Services.GetService<ISalesChangeNotifier>();
+        if (notifier is not null) notifier.Changed += OnSalesChanged;
+    }
+
+    private void OnSalesChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            if (selectedId is null && grid?.Instance is { } panel) await panel.ReloadServerData();
+            StateHasChanged();
+        });
+    }
+
     private void OpenCopyRow(SalesOrderListRow row) => (selectedId, edit, copy) = (row.Id, false, true);
+
+    public void Dispose() { if (notifier is not null) notifier.Changed -= OnSalesChanged; }
     private void RequestDelete(SalesOrderListRow row) => pendingDelete = row;
     private Task OpenRow(SalesOrderListRow row) { (selectedId, edit, copy) = (row.Id, false, false); StateHasChanged(); return Task.CompletedTask; }
     protected override async Task OnInitializedAsync()
@@ -105,6 +145,7 @@ else
             config = await Api.GetAsync<SalesConfiguration>("/api/sales/configuration");
         }
         catch (Exception e) { error = e.Message; }
+        SubscribeNotifier();
     }
     private static string LookupText(SalesLookup? value) => value is null ? "—" : PersianDigits.Format(string.IsNullOrWhiteSpace(value.Code) ? value.Title : $"{value.Title} — {value.Code}");
     private string CustomerText(long? id) => LookupText(customers.FirstOrDefault(x => x.Id == id));
@@ -135,6 +176,7 @@ else
         try
         {
             await Api.DeleteAsync(row.Id);
+            notifier?.NotifyChanged();
             if (grid?.Instance is { } g) await g.ReloadServerData();
         }
         catch (Exception e) { error = e.Message; }

@@ -3,6 +3,8 @@
 @using System.Globalization
 @inject ISalesApi Api
 @inject IJSRuntime JS
+@inject IServiceProvider Services
+@using Microsoft.Extensions.DependencyInjection
 
 <MudRTLProvider RightToLeft="true">
 <div dir="rtl" class="sales-order erp-content-fluid" data-testid="sales-order-window">
@@ -141,6 +143,8 @@
         ]);
 
     private int? pendingFocusIndex;
+
+    private void NotifyChange() => Services.GetService<Erp.UI.Shared.Sales.ISalesChangeNotifier>()?.NotifyChanged();
 
     private async Task SaveShortcut() { if (CanRegister) await RegisterAsync(); }
 
@@ -298,6 +302,7 @@
                 await DisplayAsync(readback);
                 editMode = false;
                 success = $"سفارش {PersianDigits.Format(readback.OrderNumber)} — به‌روزرسانی شد";
+                NotifyChange();
             }
             else
             {
@@ -307,6 +312,7 @@
                 var readback = await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{created.Id}");
                 await DisplayAsync(readback);
                 success = $"سفارش {PersianDigits.Format(readback.OrderNumber)} — اطلاعات ثبت‌شده";
+                NotifyChange();
             }
         }
         catch (Exception e) { error = e.Message; }

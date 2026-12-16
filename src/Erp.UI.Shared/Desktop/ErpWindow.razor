@@ -10,7 +10,7 @@
             <button aria-label="بستن" @onclick="() => State.RequestCloseAsync(Window.Id)"><MudIcon Icon="@Icons.Material.Filled.Close" /></button>
         </div>
     </header>
-    <div class="window-content"><div class="window-content-inner"><CascadingValue Value="@(new WindowContext(State, Window.Id))"><DynamicComponent Type="Window.Descriptor.ComponentType" /></CascadingValue></div></div>
+    <div class="window-content"><div class="window-content-inner"><CascadingValue Value="@(new WindowContext(State, Window.Id))"><DynamicComponent Type="Window.Descriptor.ComponentType" Parameters="@Window.Parameters" /></CascadingValue></div></div>
     @foreach (var direction in directions) { <span class="resize-handle resize-@direction" data-resize="@direction" aria-hidden="true"></span> }
 </section>
 @code {

@@ -89,7 +89,7 @@ public class DesktopState
     public IReadOnlyList<WindowInstance> Windows => windows.AsReadOnly();
     public Guid? FocusedId { get; private set; }
     public event Action? Changed;
-    public WindowInstance Open(Erp.UI.Shared.Registry.WindowDescriptor descriptor)
+    public WindowInstance Open(Erp.UI.Shared.Registry.WindowDescriptor descriptor, System.Collections.Generic.IDictionary<string, object>? parameters = null)
     {
         if (windows.Count >= MaxOpenWindows) throw new InvalidOperationException("حداکثر 12 پنجره مجاز است.");
         var width = Math.Min(descriptor.DefaultSize.Width, viewportWidth * .7);
@@ -97,7 +97,7 @@ public class DesktopState
         const int inset = 24;
         var slots = Math.Max(1, (int)(Math.Max(0, Math.Min(viewportWidth - width, viewportHeight - height) - inset) / 32) + 1);
         var offset = inset + windows.Count % slots * 32;
-        var window = new WindowInstance(descriptor, new(viewportWidth - width - offset, offset, width, height));
+        var window = new WindowInstance(descriptor, new(viewportWidth - width - offset, offset, width, height)) { Parameters = parameters };
         window.Sequence = ++sequence;
         var duplicate = windows.Count(w => w.Descriptor.Code == descriptor.Code) + 1;
         if (duplicate > 1) window.Title += " (" + PersianDigits.Format(duplicate.ToString(System.Globalization.CultureInfo.InvariantCulture)) + ")";

@@ -36,6 +36,7 @@ builder.Services.AddScoped<Erp.Contracts.Sales.ISalesApi, Erp.App.Web.Sales.BffS
 builder.Services.AddScoped<BffAccountService>();
 builder.Services.AddScoped<BffCurrentUser>();
 builder.Services.AddScoped<ICurrentUser>(provider => provider.GetRequiredService<BffCurrentUser>());
+builder.Services.AddScoped<Erp.UI.Shared.Sales.ISalesChangeNotifier, Erp.UI.Shared.Sales.SalesChangeNotifier>();
 builder.Services.AddHttpClient(BffHttpClients.Direct, client => client.BaseAddress = apiBaseUri);
 builder.Services.AddHttpClient(BffHttpClients.Api, client => client.BaseAddress = apiBaseUri).AddHttpMessageHandler<BffTokenHandler>();
 
