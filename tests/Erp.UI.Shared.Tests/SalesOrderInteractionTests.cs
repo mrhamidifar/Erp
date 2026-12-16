@@ -331,6 +331,29 @@ public sealed class SalesOrderInteractionTests
         Assert.Contains("/api/sales/orders/67891", api.Paths);
     }
 
+    [Fact]
+    public async Task Copy_as_new_prefills_form_without_item_numbers_and_registers_new_order()
+    {
+        var api = new FakeSalesApi
+        {
+            Existing = new SalesOrderResponse(67891, "052680001", 20001, new DateOnly(2026, 12, 13), 1, 1, 987654, "یادداشت منبع",
+                [new SalesOrderItemResponse(11, 410001, 5, 2, "یادداشت قلم", "05268000101")], 997)
+        };
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderWindow>(p => p.Add(x => x.OrderId, 67891).Add(x => x.CopyAsNew, true));
+        cut.WaitForAssertion(() => Assert.Contains("/api/sales/orders/67891", api.Paths));
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("tbody tr")));
+        Assert.Equal("۵", cut.Find("[data-quantity]").GetAttribute("value"));
+        Assert.DoesNotContain("شماره قلم", cut.Find("thead").TextContent);
+        Assert.False(cut.Find("footer [data-register]").HasAttribute("disabled"));
+        cut.Find("footer [data-register]").Click();
+        cut.WaitForAssertion(() => Assert.NotNull(api.Created));
+        var item = Assert.Single(api.Created!.Items);
+        Assert.Equal(410001, item.ProductId);
+        Assert.Equal(5m, item.Quantity);
+        Assert.Equal("یادداشت قلم", item.Notes);
+    }
+
     internal sealed class FakeSalesApi : ISalesApi
     {
         public List<string> Paths { get; } = [];
@@ -338,6 +361,7 @@ public sealed class SalesOrderInteractionTests
         public UpdateSalesOrderRequest? Updated { get; private set; }
         public int? DeletedId { get; private set; }
         public Func<string, Task<List<SalesProductLookup>>>? ProductLoader { get; set; }
+        public SalesOrderResponse? Existing { get; set; }
         public List<SalesProductLookup> Products { get; } = Enumerable.Range(1, 25).Select(i => new SalesProductLookup(410000 + i, $"کالای آزمایشی {i}", $"SKU-{i:000}", UnitId: 2, UnitName: "کیلوگرم")).ToList();
         public async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken = default)
         {
@@ -349,7 +373,7 @@ public sealed class SalesOrderInteractionTests
                 "/api/sales/configuration" => new SalesConfiguration([new(1, "داخلی")], [new(2, "کیلوگرم")], [new(1, "ثبت شده")]),
                 _ when path.Contains("/products", StringComparison.Ordinal) => ProductLoader is null ? Products : await ProductLoader(path),
                 _ when path.StartsWith("/api/sales/orders?", StringComparison.Ordinal) => new SalesOrderPage([new(67891, "052680001", 20001, "مشتری آزمایشی", 997, new(2026, 12, 13), 1, 2)], 1, 1, 20),
-                _ when path.StartsWith("/api/sales/orders/", StringComparison.Ordinal) => Response(Created!),
+                _ when path.StartsWith("/api/sales/orders/", StringComparison.Ordinal) => Existing is not null ? Existing : Response(Created!),
                 _ => throw new InvalidOperationException(path)
             };
             return (T)result;

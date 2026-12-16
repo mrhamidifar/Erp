@@ -6,6 +6,11 @@
         <MudButton data-edit Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
                    StartIcon="@Icons.Material.Outlined.Edit" OnClick="@Edit">ویرایش</MudButton>
     }
+    @if (Copy.HasDelegate)
+    {
+        <MudButton data-copy Size="Size.Small" Variant="Variant.Outlined"
+                   StartIcon="@Icons.Material.Outlined.ContentCopy" OnClick="@Copy">کپی</MudButton>
+    }
     @if (Delete.HasDelegate)
     {
         <MudButton data-delete Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
@@ -16,4 +21,6 @@
 @code {
     [Parameter] public EventCallback Edit { get; set; }
     [Parameter] public EventCallback Delete { get; set; }
+    /// <summary>کپی/تکرار رکورد به‌صورت پیش‌نویس جدید (ERP-074).</summary>
+    [Parameter] public EventCallback Copy { get; set; }
 }

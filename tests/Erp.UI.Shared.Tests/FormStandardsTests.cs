@@ -30,8 +30,8 @@ public sealed class FormStandardsTests
         Assert.Equal("لوله", cut.Find("input").GetAttribute("value"));
 
         await cut.InvokeAsync(() => reload.Click());
-        cut.WaitForAssertion(() => Assert.Equal(5, cut.FindAll("tbody tr").Count));
         cut.WaitForAssertion(() => Assert.Equal("", cut.Find("input").GetAttribute("value") ?? ""));
+        cut.WaitForAssertion(() => Assert.Equal(5, cut.FindAll("tbody tr").Count));
     }
 
     [Fact]
@@ -95,5 +95,18 @@ public sealed class FormStandardsTests
         Assert.True(allowed);
         Assert.DoesNotContain(state.Windows, w => w.Id == window.Id);
         Assert.Empty(cut.FindAll("[data-close-confirm]"));
+    }
+
+    [Fact]
+    public async Task Row_actions_show_copy_when_handler_is_provided()
+    {
+        await using var ctx = Context();
+        var clicked = 0;
+        var cut = ctx.Render<Erp.UI.Shared.Components.ErpRowActionButtons>(p => p
+            .Add(x => x.Copy, EventCallback.Factory.Create(this, () => clicked++)));
+        var copy = cut.Find("[data-copy]");
+        Assert.Contains("کپی", copy.TextContent);
+        copy.Click();
+        Assert.Equal(1, clicked);
     }
 }

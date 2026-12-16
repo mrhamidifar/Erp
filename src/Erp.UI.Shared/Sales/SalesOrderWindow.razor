@@ -51,7 +51,7 @@
             <table class="sales-items" aria-label="اقلام سفارش">
                 <thead><tr>
                     <th scope="col" class="col-row">ردیف</th>
-                    @if (saved is not null || OrderId is not null) { <th scope="col" class="col-item">شماره قلم</th> }
+                    @if (saved is not null || (OrderId is not null && !CopyAsNew)) { <th scope="col" class="col-item">شماره قلم</th> }
                     <th scope="col" class="col-product">کالا</th>
                     <th scope="col" class="col-qty">مقدار</th>
                     <th scope="col" class="col-unit">واحد</th>
@@ -64,7 +64,7 @@
                     var renderedGroupVersion = groupVersion;
                     <tr @key="row" data-row>
                         <td class="sales-row-number">@PersianDigits.Format((rows.IndexOf(row) + 1).ToString(CultureInfo.InvariantCulture))</td>
-                        @if (saved is not null || OrderId is not null) { <td class="sales-item-number">@PersianDigits.Format(row.ItemNumber ?? "")</td> }
+                        @if (saved is not null || (OrderId is not null && !CopyAsNew)) { <td class="sales-item-number">@PersianDigits.Format(row.ItemNumber ?? "")</td> }
                         <td>
                             <ErpLookupPicker @key="(row, groupVersion)" T="SalesProductLookup" Label="کالا" Placeholder="انتخاب کنید…" Value="@row.Product" ValueChanged="@(v => ProductChanged(row, v, renderedGroupVersion))" Items="@products" TitleFunc="static x => x.Title" CodeFunc="static x => x.Code" Disabled="@(busy || readOnly || groupId is null || productsLoading)">
                                 <NoItemsTemplate><MudText Class="pa-2">کالایی یافت نشد.</MudText></NoItemsTemplate>
@@ -91,8 +91,10 @@
 @code {
     [Parameter] public int? OrderId { get; set; }
     [Parameter] public bool StartEditable { get; set; }
+    /// <summary>کپی سفارش موجود به‌صورت پیش‌نویس جدید (شماره و شناسهٔ اقلام پاک می‌شوند).</summary>
+    [Parameter] public bool CopyAsNew { get; set; }
     private bool editMode;
-    private bool readOnly => !editMode && (OrderId is not null || saved is not null);
+    private bool readOnly => !editMode && !CopyAsNew && (OrderId is not null || saved is not null);
     private SalesConfiguration config = new([], [], []);
     private IReadOnlyList<SalesLookup> customers = [], groups = [];
     private SalesLookup? customer;
@@ -147,11 +149,21 @@
             groups = await Api.GetAsync<List<SalesLookup>>("/api/sales/product-groups?groupingId=576");
             config = await Api.GetAsync<SalesConfiguration>("/api/sales/configuration");
             loaded = true;
-            if (OrderId is { } id) await DisplayAsync(await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{id}"));
-            if (StartEditable) editMode = true;
+            if (OrderId is { } id)
+            {
+                await DisplayAsync(await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{id}"));
+                if (CopyAsNew) ClearForCopy();
+            }
+            if (StartEditable && !CopyAsNew) editMode = true;
         }
         catch (Exception e) { error = e.Message; }
         finally { busy = false; dirty = false; }
+    }
+    private void ClearForCopy()
+    {
+        saved = null; number = ""; editMode = false;
+        foreach (var row in rows) { row.ItemId = null; row.ItemNumber = null; }
+        dirty = false;
     }
     private async Task DisplayAsync(SalesOrderResponse order)
     {

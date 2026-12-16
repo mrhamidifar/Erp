@@ -8,7 +8,7 @@
 @if (selectedId is { } id)
 {
     <MudButton OnClick="Back" StartIcon="@Icons.Material.Filled.ArrowRight">بازگشت به لیست سفارشات</MudButton>
-    <SalesOrderWindow @key="(id, edit)" OrderId="id" StartEditable="edit" />
+    <SalesOrderWindow @key="(id, edit, copy)" OrderId="id" StartEditable="edit" CopyAsNew="copy" />
 }
 else
 {
@@ -64,7 +64,7 @@ else
             </TemplateColumn>
             <TemplateColumn T="SalesOrderListRow" Title="اقدامات" Sortable="false" CellClass="erp-grid-actions-cell">
                 <CellTemplate>
-                    <ErpRowActionButtons Edit="() => OpenEditRow(context.Item)" Delete="() => RequestDelete(context.Item)" />
+                    <ErpRowActionButtons Edit="() => OpenEditRow(context.Item)" Copy="() => OpenCopyRow(context.Item)" Delete="() => RequestDelete(context.Item)" />
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -90,11 +90,12 @@ else
     private string? number, error;
     private DateTime? from, to;
     private int? selectedId;
-    private bool edit;
+    private bool edit, copy;
     private SalesOrderListRow? pendingDelete;
-    private void OpenEditRow(SalesOrderListRow row) => (selectedId, edit) = (row.Id, true);
+    private void OpenEditRow(SalesOrderListRow row) => (selectedId, edit, copy) = (row.Id, true, false);
+    private void OpenCopyRow(SalesOrderListRow row) => (selectedId, edit, copy) = (row.Id, false, true);
     private void RequestDelete(SalesOrderListRow row) => pendingDelete = row;
-    private Task OpenRow(SalesOrderListRow row) { (selectedId, edit) = (row.Id, false); StateHasChanged(); return Task.CompletedTask; }
+    private Task OpenRow(SalesOrderListRow row) { (selectedId, edit, copy) = (row.Id, false, false); StateHasChanged(); return Task.CompletedTask; }
     protected override async Task OnInitializedAsync()
     {
         try
@@ -138,7 +139,7 @@ else
         }
         catch (Exception e) { error = e.Message; }
     }
-    private void Open(DataGridRowClickEventArgs<SalesOrderListRow> args) => (selectedId, edit) = (args.Item.Id, false);
-    private void OpenEdit(int id) => (selectedId, edit) = (id, true);
-    private void Back() => (selectedId, edit) = (null, false);
+    private void Open(DataGridRowClickEventArgs<SalesOrderListRow> args) => (selectedId, edit, copy) = (args.Item.Id, false, false);
+    private void OpenEdit(int id) => (selectedId, edit, copy) = (id, true, false);
+    private void Back() => (selectedId, edit, copy) = (null, false, false);
 }
