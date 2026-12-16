@@ -16,6 +16,7 @@ export function init(element, dotnet, options = {}) {
         const report = () => { const v = viewport(); dotnet.invokeMethodAsync('Viewport', v.width, v.height).catch(() => {}); };
         document.addEventListener('keydown', e => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); dotnet.invokeMethodAsync('Shortcut', 'palette').catch(() => {}); }
+            else if (e.key === 'F1') { e.preventDefault(); dotnet.invokeMethodAsync('Shortcut', 'help').catch(() => {}); }
             else if (e.key === 'Escape') {
                 const target = e.target instanceof Element ? e.target : document.activeElement;
                 const popover = document.querySelector('.mud-popover-open, .mud-dialog-container .mud-dialog') ||

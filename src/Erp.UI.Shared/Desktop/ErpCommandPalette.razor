@@ -8,6 +8,12 @@
 <div class="palette-backdrop" @onclick="OnDismiss">
 <section class="erp-palette" role="dialog" aria-modal="true" aria-label="جستجوی برنامه‌ها" @onclick:stopPropagation>
 <div class="shell-search"><MudIcon Icon="@Icons.Material.Filled.Search" /><input @ref="input" aria-label="جستجوی برنامه" placeholder="جستجوی برنامه…" value="@query" @oninput="Search" @onkeydown="KeyDown" @onkeydown:stopPropagation /></div>
+@if (query.Length == 0 && RecentWindows.Count > 0) { <h3>آخرین‌ها</h3> }
+@foreach (var d in RecentWindows)
+{ <button data-recent="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)"><MudIcon Icon="@d.Icon" /> @PersianDigits.Format(d.Title)</button> }
+@if (query.Length == 0 && TopRecords.Count > 0) { <h3>رکوردهای پربازدید</h3> }
+@foreach (var r in TopRecords)
+{ <button data-top-record="@r.Id" @onclick='() => OpenRecord(new RecordHit(r.Id, r.Label, ""))'><MudIcon Icon="@Icons.Material.Outlined.ReceiptLong" /> @PersianDigits.Format(r.Label)</button> }
 @if (Apps.Count > 0) { <h3>برنامه‌ها</h3> }
 @foreach (var d in Apps)
 { <button class="@(selected == Apps.IndexOf(d) ? "selected" : "")" data-result="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)"><MudIcon Icon="@d.Icon" /> @PersianDigits.Format(d.Title)</button> }
@@ -55,6 +61,11 @@
     private sealed record RecordHit(int OrderId, string Title, string Subtitle);
     private readonly List<RecordHit> Records = [];
     private List<SalesLookup>? customerCache;
+    private Desktop.State.RecentActivityStore? recent;
+    private List<WindowDescriptor> RecentWindows => recent?.RecentWindows
+        .Select(code => windows.FirstOrDefault(w => w.Code == code))
+        .Where(d => d is not null).Select(d => d!).ToList() ?? [];
+    private IReadOnlyList<(int Id, string Label, int Count)> TopRecords => recent?.TopRecords ?? [];
 
     private async Task SearchRecordsAsync()
     {
@@ -101,6 +112,7 @@
         var descriptor = windows.FirstOrDefault(d => d.Code == "sales-order");
         if (descriptor is not null)
             State.Open(descriptor, new Dictionary<string, object> { ["OrderId"] = hit.OrderId, ["StartEditable"] = false, ["CopyAsNew"] = false });
+        recent?.RecordOpened(hit.OrderId, hit.Title);
         Records.Clear();
         await OnDismiss.InvokeAsync();
     }
@@ -109,6 +121,7 @@
     private IReadOnlyList<WindowDescriptor> windows = [];
     protected override async Task OnInitializedAsync()
     {
+        recent = Services.GetService<Desktop.State.RecentActivityStore>();
         try { var result = await Registry.GetWindowsAsync(lifetime.Token); if (!lifetime.IsCancellationRequested) windows = result; }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
     }

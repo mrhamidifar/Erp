@@ -12,7 +12,8 @@
                  Caption="@(editMode ? "سفارش باز شده قابل ویرایش است؛ تغییرات را ذخیره کنید." : "اطلاعات سفارش و اقلام مورد نیاز را وارد کنید.")"
                  Icon="@Icons.Material.Outlined.ReceiptLong"
                  Reload="LoadAsync" ReloadDisabled="@(busy || readOnly)" PdfDocument="@PdfModel" Busy="@busy"
-                 IsDirty="@dirty" SaveRequested="SaveShortcut" Shortcut="HandleShortcut">
+                 IsDirty="@dirty" SaveRequested="SaveShortcut" Shortcut="HandleShortcut"
+                 NotifyMessage="@success" NotifySeverity="Severity.Success">
         <Footer>
             <div class="sales-total" data-total aria-live="polite"><span>جمع مقدار</span><strong>@SalesNumber.Format(rows.Where(x => x.ValidQuantity).Sum(x => x.Quantity))</strong></div>
             <div class="sales-footer-actions">

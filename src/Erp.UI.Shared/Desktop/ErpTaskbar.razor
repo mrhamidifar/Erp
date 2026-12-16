@@ -9,7 +9,7 @@
 <button class="@(State.FocusedId == w.Id ? "active" : "") @(w.Mode == WindowMode.Minimized ? "minimized" : "")" data-task="@w.Id" @onclick="() => Activate(w)"><MudIcon Icon="@w.Descriptor.Icon" /> @PersianDigits.Format(w.Title)</button>
 }
 </div>
-<button @onclick="OnTheme" aria-label="تغییر پوسته"><MudIcon Icon="@(Dark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" /></button><MudChip T="string" Class="guest-user"><AvatarContent><MudAvatar Size="Size.Small">م</MudAvatar></AvatarContent><ChildContent>@(DisplayName ?? "کاربر مهمان")</ChildContent></MudChip>
+<button @onclick="OnTheme" aria-label="تغییر پوسته"><MudIcon Icon="@(Dark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)" /></button><button data-help @onclick="OnHelp" aria-label="راهنمای میانبرها" title="راهنمای میانبرها (F1)"><MudIcon Icon="@Icons.Material.Filled.HelpOutline" /></button><MudChip T="string" Class="guest-user"><AvatarContent><MudAvatar Size="Size.Small">م</MudAvatar></AvatarContent><ChildContent>@(DisplayName ?? "کاربر مهمان")</ChildContent></MudChip>
 @if (DisplayName is not null) { <a href="/logout" data-enhance-nav="false">خروج</a> }
 <time dir="ltr">@PersianDigits.Format(now.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture))<small>@PersianDigits.Format(PersianDate)</small></time>
 </footer>
@@ -19,6 +19,7 @@
     [Parameter] public EventCallback OnLauncher { get; set; }
     [Parameter] public EventCallback OnPalette { get; set; }
     [Parameter] public EventCallback OnTheme { get; set; }
+    [Parameter] public EventCallback OnHelp { get; set; }
     private DateTime now = DateTime.Now;
     private System.Threading.Timer? timer;
     private readonly System.Globalization.PersianCalendar calendar = new();

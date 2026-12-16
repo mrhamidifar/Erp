@@ -38,6 +38,9 @@ builder.Services.AddScoped<BffCurrentUser>();
 builder.Services.AddScoped<ICurrentUser>(provider => provider.GetRequiredService<BffCurrentUser>());
 builder.Services.AddScoped<Erp.UI.Shared.Sales.ISalesChangeNotifier, Erp.UI.Shared.Sales.SalesChangeNotifier>();
 builder.Services.AddScoped<Erp.UI.Shared.Components.IErpGridViewStore, Erp.UI.Shared.Components.InMemoryGridViewStore>();
+builder.Services.AddScoped<Erp.UI.Shared.Components.IErpNotifier>(provider =>
+    new Erp.UI.Shared.Components.MudErpNotifier(provider.GetService<MudBlazor.ISnackbar>()));
+builder.Services.AddScoped<Erp.UI.Shared.Desktop.State.RecentActivityStore>();
 builder.Services.AddHttpClient(BffHttpClients.Direct, client => client.BaseAddress = apiBaseUri);
 builder.Services.AddHttpClient(BffHttpClients.Api, client => client.BaseAddress = apiBaseUri).AddHttpMessageHandler<BffTokenHandler>();
 

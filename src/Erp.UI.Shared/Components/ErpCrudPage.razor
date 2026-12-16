@@ -1,5 +1,7 @@
 @* ErpCrudPage — shared CRUD form page: window chrome (header + scrollable body + strong footer). ERP-074: چاپ/PDF، Busy overlay، Dirty Guard. *@
 @using Erp.UI.Shared.Export
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
 @implements IDisposable
 
 <ErpWindowContent Title="@Title" Caption="@Caption" Icon="@Icon"
@@ -38,7 +40,11 @@
     [Parameter] public bool IsDirty { get; set; }
 
     [CascadingParameter] public Desktop.State.WindowContext? Window { get; set; }
+    /// <summary>ERP-074-15: اعلان سراسری — پارامتر NotifyMessage برای نمایش موفق/خطا/هشدار در Snackbar.</summary>
+    [Parameter] public string? NotifyMessage { get; set; }
+    [Parameter] public Severity NotifySeverity { get; set; } = Severity.Success;
 
+    private string? lastNotified;
     private bool pendingCloseConfirm;
     private bool guardRegistered;
 
@@ -48,6 +54,18 @@
         {
             guardRegistered = true;
             Window.State.RegisterCloseGuard(Window.WindowId, GuardCloseAsync);
+        }
+        if (!string.IsNullOrWhiteSpace(NotifyMessage) && NotifyMessage != lastNotified)
+        {
+            lastNotified = NotifyMessage;
+            var notifier = Services.GetService(typeof(IErpNotifier)) as IErpNotifier;
+            switch (NotifySeverity)
+            {
+                case Severity.Error: notifier?.Error(NotifyMessage); break;
+                case Severity.Warning: notifier?.Warning(NotifyMessage); break;
+                case Severity.Info: notifier?.Info(NotifyMessage); break;
+                default: notifier?.Success(NotifyMessage); break;
+            }
         }
     }
 
