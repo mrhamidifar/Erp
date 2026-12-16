@@ -45,6 +45,16 @@ else
             </div>
         </div>
     }
+    @if (pendingBulkDelete is { Count: > 0 } bulkTargets)
+    {
+        <div class="sales-confirm" data-confirm-bulk-delete>
+            <MudText Typo="Typo.body2">@PersianDigits.Format(bulkTargets.Count.ToString(CultureInfo.InvariantCulture)) سفارش انتخاب‌شده حذف شود؟</MudText>
+            <div class="sales-confirm-actions">
+                <MudButton data-bulk-confirm-ok Color="Color.Error" Variant="Variant.Filled" OnClick="ConfirmBulkDeleteAsync">حذف گروهی</MudButton>
+                <MudButton data-bulk-confirm-cancel Variant="Variant.Outlined" OnClick="() => pendingBulkDelete = null">انصراف</MudButton>
+            </div>
+        </div>
+    }
     @if (historyFor is { } hrow)
     {
         <div class="sales-confirm" data-history-panel>
@@ -68,7 +78,7 @@ else
             </div>
         </div>
     }
-    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" RowClicked="row => OpenRow(row)" EditRequested="OpenEditRow" CopyRequested="RequestCopyRow" DeleteRequested="RequestDeleteRow" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols">        <Columns>
+    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" RowClicked="row => OpenRow(row)" EditRequested="OpenEditRow" CopyRequested="RequestCopyRow" DeleteRequested="RequestDeleteRow" Selectable="true" BulkDeleteRequested="RequestBulkDelete" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols">        <Columns>
             <PropertyColumn T="SalesOrderListRow" TProperty="string" Property="x => x.OrderNumber" Title="شماره سفارش" SortBy="x => x.OrderNumber">
                 <CellTemplate><bdi class="sales-order-number">@PersianDigits.Format(context.Item.OrderNumber)</bdi></CellTemplate>
             </PropertyColumn>
@@ -169,6 +179,27 @@ else
     }
 
     private void CloseHistory() { historyFor = null; history.Clear(); }
+    private List<SalesOrderListRow>? pendingBulkDelete;
+
+    private Task RequestBulkDelete(IReadOnlyList<SalesOrderListRow> rows)
+    {
+        pendingBulkDelete = rows.ToList();
+        return Task.CompletedTask;
+    }
+
+    private async Task ConfirmBulkDeleteAsync()
+    {
+        if (pendingBulkDelete is not { Count: > 0 } targets) return;
+        pendingBulkDelete = null;
+        error = null;
+        try
+        {
+            foreach (var row in targets) await Api.DeleteAsync(row.Id);
+            notifier?.NotifyChanged();
+        }
+        catch (Exception ex) { error = ex.Message; }
+        if (grid?.Instance is { } g) await g.ReloadServerData();
+    }
     private Task RequestCopyRow(SalesOrderListRow row) { OpenCopyRow(row); StateHasChanged(); return Task.CompletedTask; }
     private Task RequestDeleteRow(SalesOrderListRow row) { RequestDelete(row); return Task.CompletedTask; }
 
