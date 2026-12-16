@@ -215,6 +215,12 @@ export function contextRow(element, dotnetRef) {
         if (!tr || !tr.parentElement) return;
         e.preventDefault();
         const idx = [...tr.parentElement.children].indexOf(tr);
-        dotnetRef.invokeMethodAsync('OnContextRow', idx, Math.round(e.clientX), Math.round(e.clientY)).catch(() => {});
+        // A transformed ancestor (ErpWindow uses translate) becomes the containing block for
+        // position:fixed, so report coordinates relative to the nearest window.
+        const win = element.closest('.erp-window');
+        const r = win ? win.getBoundingClientRect() : null;
+        const x = r ? e.clientX - r.left : e.clientX;
+        const y = r ? e.clientY - r.top : e.clientY;
+        dotnetRef.invokeMethodAsync('OnContextRow', idx, Math.round(x), Math.round(y)).catch(() => {});
     });
 }
