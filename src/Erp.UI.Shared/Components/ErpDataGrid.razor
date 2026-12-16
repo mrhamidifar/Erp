@@ -3,6 +3,8 @@
 @typeparam T
 @using Erp.UI.Shared.Export
 @inject IJSRuntime JS
+@inject IServiceProvider Services
+@using Microsoft.Extensions.DependencyInjection
 
 <div class="erp-grid-shell @Class" @ref="shell" @onkeydown="ContainerKeyDown">
     <div class="erp-grid-toolbar" data-grid-toolbar>
@@ -14,6 +16,13 @@
                    Disabled="@(exporting || ServerData is null)">PDF</MudButton>
         <MudButton data-export-print Size="Size.Small" Variant="Variant.Outlined"
                    StartIcon="@Icons.Material.Outlined.Print" OnClick="PrintAsync">چاپ</MudButton>
+        <MudButton data-grid-save-view Size="Size.Small" Variant="Variant.Text"
+                   StartIcon="@Icons.Material.Outlined.BookmarkAdd" OnClick="SaveCurrentView">ذخیرهٔ نما</MudButton>
+        @foreach (var view in savedViews)
+        {
+            <MudButton data-grid-view="@view.Name" Size="Size.Small" Variant="Variant.Text"
+                       StartIcon="@Icons.Material.Outlined.Bookmark" OnClick="() => ApplyViewAsync(view)">@view.Name</MudButton>
+        }
         @if (Toolbar is not null) { @Toolbar }
     </div>
     <MudDataGrid T="T" @ref="grid" Class="erp-data-grid"
@@ -175,12 +184,75 @@
     private ElementReference shell;
     private MudDataGrid<T>? grid;
     private List<T> lastItems = [];
+    private List<ErpGridView> savedViews = [];
+
+    /// <summary>Saved-view key (defaults to ExportTitle or type name).</summary>
+    [Parameter] public string? GridKey { get; set; }
+
+    private string EffectiveGridKey => GridKey ?? ExportTitle ?? typeof(T).Name;
+
+    private string ViewUserId
+    {
+        get
+        {
+            var user = Services.GetService<Erp.Contracts.ICurrentUser>();
+            return user?.UserId?.ToString() ?? user?.UserName ?? "";
+        }
+    }
+
+    private void LoadViews()
+    {
+        var store = Services.GetService<IErpGridViewStore>();
+        savedViews = store is null ? [] : [.. store.Get(ViewUserId, EffectiveGridKey)];
+    }
+
+    private IEnumerable<Column<T>> RenderedColumns()
+    {
+        var field = typeof(MudDataGrid<T>).GetField("RenderedColumns", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+        return field?.GetValue(grid!) is System.Collections.IEnumerable columns ? columns.Cast<Column<T>>() : [];
+    }
+
+    private void SaveCurrentView()
+    {
+        var store = Services.GetService<IErpGridViewStore>();
+        if (store is null || grid is null) return;
+        var hidden = RenderedColumns()
+            .Where(c => (bool?)c.GetType().GetProperty("Hidden")?.GetValue(c) == true)
+            .Select(c => c.GetType().GetProperty("Title")?.GetValue(c) as string)
+            .Where(t => !string.IsNullOrEmpty(t))
+            .Select(t => t!)
+            .ToList();
+        var sort = lastState?.SortDefinitions?.FirstOrDefault();
+        var view = new ErpGridView("نمای من", hidden, sort?.SortBy, sort?.Descending ?? false, null, 0, EffectiveGridKey);
+        store.Save(ViewUserId, EffectiveGridKey, view);
+        LoadViews();
+    }
+
+    private async Task ApplyViewAsync(ErpGridView view)
+    {
+        if (grid is null) return;
+        foreach (var column in RenderedColumns())
+        {
+            var title = column.GetType().GetProperty("Title")?.GetValue(column) as string;
+            if (string.IsNullOrEmpty(title)) continue;
+            var shouldHide = view.HiddenColumns.Contains(title);
+            try
+            {
+                var method = column.GetType().GetMethod(shouldHide ? "HideAsync" : "ShowAsync", Type.EmptyTypes);
+                if (method?.Invoke(column, null) is Task task) await task;
+                else column.GetType().GetProperty("Hidden")?.SetValue(column, shouldHide);
+            }
+            catch (Exception) { }
+        }
+        StateHasChanged();
+    }
     private DotNetObjectReference<ErpDataGrid<T>>? objectRef;
     private IJSObjectReference? module;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
+        LoadViews();
         try
         {
             module = await JS.InvokeAsync<IJSObjectReference>("import", "/_content/Erp.UI.Shared/js/erp-desktop.js");
