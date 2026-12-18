@@ -1,27 +1,32 @@
 # CURRENT STATE — ERP
 
-آخرین به‌روزرسانی: 2026-12-21
+آخرین به‌روزرسانی: 2026-12-18
 
 ## Git
-- Branch: feature/sales
-- HEAD: 952cdcf (fix(sales): read rahkaran customerId and name fields — ERP-070)
+- Branch: feature/ui-components
+- HEAD: 9e4881c (docs(ui): design-system standard ERP-074؛ والد: 6947ec4 fix(ui): anchor grid context menu — ERP-074-12)
 - Worktree: پاک (بدون تغییر commit‌نشده)
-- Merge به main: انجام‌نشده | Push: انجام‌نشده (credential مالک لازم)
+- Merge به main: در حال انجام (merge --no-ff feature/ui-components → main) | Push: در انتظار credential مالک
 
-## Build / Test (آخرین تأیید معمار)
+## Build / Test (آخرین تأیید)
 - Build: 0 خطا / 0 هشدار
-- Test: 172 پاس / 0 شکست / 1 skip (تست SQL ایزوله)
-  - Application 18, Domain 23, App.Web 22, Infrastructure 22, UI.Shared 57, Api 30
+- Test: 209 پاس / 0 شکست / 1 skip (تست SQL ایزوله)
+  - Application 18, Domain 23, App.Web 22, Infrastructure 22, UI.Shared 94, Api 30
 
 ## وضعیت تأییدشده ماژول‌ها
-- Security: کامل، merge‌شده روی main (70272bd)، فعلاً با flag غیرفعال (Security:Enabled=false). کد حذف نشده.
+- Security: کامل (ERP-042..052)، merge‌شده روی main (70272bd)، فعلاً با flag غیرفعال (Security:Enabled=false). کد حذف نشده.
 - Sales: فرم ثبت سفارش مشتری کامل (ERP-056 تا 070): گروه در هدر، شماره‌ساز ۹/۱۱ رقمی، واحد خودکار از راهکاران، لیست با فیلتر/سورت/پیجینگ، CRUD کامل.
+- UI Shared (ERP-073/074): کامپوننت‌های مشترک (ErpDataGrid، ErpCrudPage، ErpWindowContent، ErpRowActionButtons، ...)، استاندارد UX/Design System، خروجی Excel/PDF/چاپ، کلیک راست گرید، انتخاب گروهی، نمای ذخیره‌شده، جستجوی سراسری، پالت فرمان، میان‌برها، سبد بازیافت، نوتیفیکیشن سراسری.
 
-## Taskهای فعال
-- ERP-070: تکمیل‌شده (commit 952cdcf؛ باگ contract مشتریان رفع و زنده تأیید شد — gateway 200 با ۴۸۸ مشتری).
+## Taskهای تکمیل‌شده (روی feature/ui-components)
+- ERP-060..070 (Sales) — commitها: 27d3845 … 952cdcf
+- ERP-071 (Orchestrator v2.0 / AGENTS.md / CURRENT_STATE) — 8446c27
+- ERP-073 (کامپوننت‌های مشترک)
+- ERP-074 (استاندارد Design System/UX؛ زیرکارها: ERP-074-6..15 از جمله ERP-074-12 fix context menu — 6947ec4، ERP-074-13 selection/bulk، ERP-074-14 recycle bin، ERP-074-15 palette/snackbar/tooltips)
 
-## Taskهای تکمیل‌شده (روی feature/sales)
-ERP-060, 061, 062, 063, 064, 065, 066(a/b), 067, 068, 069, 070 — commitها: 27d3845 … 952cdcf.
+## Taskهای منسوخ / معوق
+- ERP-072: منسوخ — فقط روی شاخهٔ bench-kimi است و به این شاخه/main منتقل نمی‌شود.
+- ERP-075 (Autosave پیش‌نویس فرم‌های طولانی): معوق — در این مرحله پیاده‌سازی نمی‌شود.
 
 ## Taskهای مسدود
 - push به GitHub: نیاز credential مالک (Repository not found).
@@ -49,4 +54,4 @@ ERP-060, 061, 062, 063, 064, 065, 066(a/b), 067, 068, 069, 070 — commitها: 2
 - Migrationها روی Erp2 اعمال‌شده (Security: InitialSecurity+ERP052؛ Sales: InitialSales+Snapshots+HeaderGroupAndYearNumbering)
 
 ## قدم بعدی (پیشنهادی)
-- Merge feature/sales به main (نیاز تأیید مالک) + سپس push (نیاز credential مالک).
+- Push main به GitHub (نیاز credential مالک)؛ سپس ERP-075 (Autosave) و بازگرداندن انحرافات موقت قبل از فعال‌سازی امنیت.
