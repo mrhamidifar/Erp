@@ -1,21 +1,40 @@
-<MudStack Class="pa-4" Spacing="2"><MudText Typo="Typo.h6">درخت مجوزها</MudText>
-@if (error is not null) { <MudAlert>@error</MudAlert> }
-@if (Can("create") || editing is not null && Can("edit")) {
-<MudSelect T="int?" Label="والد / انتقال" @bind-Value="parentId"><MudSelectItem T="int?" Value="@((int?)null)">ریشه</MudSelectItem>@foreach (var n in nodes.Where(x => x.Depth < 5 && x.Id != editing)) { <MudSelectItem T="int?" Value="@((int?)n.Id)">@n.Title — @n.Key</MudSelectItem> }</MudSelect>
-<MudText>نوع: @KindTitle — سطح @Depth</MudText>
-@if (Depth == 5) { <MudSelect T="string" @bind-Value="code" Label="عملیات کاتالوگ">@foreach (var action in actions) { <MudSelectItem Value="action.Code">@action.Title</MudSelectItem> }</MudSelect> }
-else { <MudTextField @bind-Value="code" Label="کد lowercase snake_case" /> }
-<MudTextField @bind-Value="title" Label="عنوان" />
-<MudButton data-mutate="save" OnClick="Save">@(editing is null ? "ایجاد گره" : "ذخیره / تغییر نام")</MudButton>
-@if (editing is not null && Can("edit")) { <MudButton data-mutate="move" OnClick="Move">انتقال به والد انتخابی</MudButton> }
-<MudButton OnClick="Clear">گره جدید</MudButton>
-}
-@foreach (var n in nodes.OrderBy(x => x.Key,StringComparer.Ordinal)) {
-<MudPaper Class="pa-2" Outlined="true" Style="@($"margin-inline-start:{(n.Depth-1)*16}px")"><MudText>@n.Title — @n.KindCode — @(n.IsActive ? "فعال" : "غیرفعال")</MudText><small><bdi>@n.Key</bdi></small>
-@if (Can("edit")) { <MudButton data-mutate="edit" OnClick="() => Edit(n)">ویرایش</MudButton> }
-@if (Can("delete") && n.IsActive) { <MudButton data-mutate="deactivate" Color="Color.Error" OnClick="() => Deactivate(n)">غیرفعال</MudButton> }
-</MudPaper>
-}
+<MudStack Class="pa-4" Spacing="2">
+    <MudText Typo="Typo.h6">درخت مجوزها</MudText>
+    @if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
+    @if (Can("create") || editing is not null && Can("edit"))
+    {
+        <MudPaper Class="pa-3" Outlined="true">
+            <MudStack Spacing="2">
+                <ErpSelect T="int?" Label="والد / انتقال" Value="@parentId" ValueChanged="@(v => parentId = v)">
+                    <MudSelectItem T="int?" Value="@((int?)null)">ریشه</MudSelectItem>
+                    @foreach (var n in nodes.Where(x => x.Depth < 5 && x.Id != editing)) { <MudSelectItem T="int?" Value="@((int?)n.Id)">@n.Title — @n.Key</MudSelectItem> }
+                </ErpSelect>
+                <MudText>نوع: @KindTitle — سطح @Depth</MudText>
+                @if (Depth == 5)
+                {
+                    <ErpSelect T="string" Label="عملیات کاتالوگ" @bind-Value="code">
+                        @foreach (var action in actions) { <MudSelectItem T="string" Value="action.Code">@action.Title</MudSelectItem> }
+                    </ErpSelect>
+                }
+                else { <ErpTextField Label="کد lowercase snake_case" @bind-Value="code" /> }
+                <ErpTextField Label="عنوان" @bind-Value="title" />
+                <MudStack Row="true" Spacing="2">
+                    <MudButton data-mutate="save" Variant="Variant.Filled" Color="Color.Primary" OnClick="Save">@(editing is null ? "ایجاد گره" : "ذخیره / تغییر نام")</MudButton>
+                    @if (editing is not null && Can("edit")) { <MudButton data-mutate="move" Variant="Variant.Outlined" OnClick="Move">انتقال به والد انتخابی</MudButton> }
+                    <MudButton Variant="Variant.Outlined" OnClick="Clear">گره جدید</MudButton>
+                </MudStack>
+            </MudStack>
+        </MudPaper>
+    }
+    @foreach (var n in nodes.OrderBy(x => x.Key, StringComparer.Ordinal))
+    {
+        <MudPaper Class="pa-2" Outlined="true" Style="@($"margin-inline-start:{(n.Depth - 1) * 16}px")">
+            <MudText>@n.Title — @n.KindCode — @(n.IsActive ? "فعال" : "غیرفعال")</MudText>
+            <small><bdi>@n.Key</bdi></small>
+            @if (Can("edit")) { <MudButton data-mutate="edit" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Edit" OnClick="() => Edit(n)">ویرایش</MudButton> }
+            @if (Can("delete") && n.IsActive) { <MudButton data-mutate="deactivate" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" OnClick="() => Deactivate(n)">غیرفعال</MudButton> }
+        </MudPaper>
+    }
 </MudStack>
 @code {
     private List<PermissionNodeDto> nodes = [];
@@ -31,7 +50,7 @@ else { <MudTextField @bind-Value="code" Label="کد lowercase snake_case" /> }
     private async Task Load() { try { nodes = await Api.GetAsync<List<PermissionNodeDto>>("/api/security/permissions/nodes"); } catch (Exception ex) { error = ex.Message; } }
     private void Clear() { editing = parentId = null; code = title = ""; }
     private void Edit(PermissionNodeDto n) { editing = n.Id; parentId = n.ParentId; code = n.Code; title = n.Title; }
-    private async Task Save() { if (!System.Text.RegularExpressions.Regex.IsMatch(code, "^[a-z][a-z0-9_]*$")) { error = "کد باید lowercase snake_case باشد."; return; } try { await Api.SendAsync(editing is null ? HttpMethod.Post : HttpMethod.Put, "/api/security/permissions/nodes" + (editing is null ? "" : "/" + editing), editing is null ? new CreateNodeRequest(parentId,code,title) : new UpdateNodeRequest(code,title)); Clear(); await Load(); } catch (Exception ex) { error = ex.Message; } }
+    private async Task Save() { if (!System.Text.RegularExpressions.Regex.IsMatch(code, "^[a-z][a-z0-9_]*$")) { error = "کد باید lowercase snake_case باشد."; return; } try { await Api.SendAsync(editing is null ? HttpMethod.Post : HttpMethod.Put, "/api/security/permissions/nodes" + (editing is null ? "" : "/" + editing), editing is null ? new CreateNodeRequest(parentId, code, title) : new UpdateNodeRequest(code, title)); Clear(); await Load(); } catch (Exception ex) { error = ex.Message; } }
     private async Task Move() { try { await Api.SendAsync(HttpMethod.Post, $"/api/security/permissions/nodes/{editing}/move", new MoveNodeRequest(parentId)); await Load(); } catch (Exception ex) { error = ex.Message; } }
     private async Task Deactivate(PermissionNodeDto n) { try { await Api.SendAsync(HttpMethod.Delete, "/api/security/permissions/nodes/" + n.Id); await Load(); } catch (Exception ex) { error = ex.Message; } }
 }

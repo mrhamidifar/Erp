@@ -1,0 +1,15 @@
+<MudDatePicker Label="@Label" Date="Value" DateChanged="ValueChanged" Culture="@(System.Globalization.CultureInfo.GetCultureInfo("fa-IR"))" DateFormat="yyyy/MM/dd" Converter="converter" Disabled="@Disabled" Margin="Margin.Dense" Variant="Variant.Outlined" />
+
+@code {
+    private static readonly PersianDateConverter converter = new();
+    private sealed class PersianDateConverter : IReversibleConverter<DateTime?, string>
+    {
+        private static readonly System.Globalization.CultureInfo Culture = System.Globalization.CultureInfo.GetCultureInfo("fa-IR");
+        public string Convert(DateTime? value) => value is null ? "" : PersianDigits.Format(value.Value.ToString("yyyy/MM/dd", Culture));
+        public DateTime? ConvertBack(string value) => string.IsNullOrWhiteSpace(value) ? null : DateTime.ParseExact(SalesNumber.Normalize(value), "yyyy/MM/dd", Culture);
+    }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string Label { get; set; } = "تاریخ";
+    [Parameter] public DateTime? Value { get; set; }
+    [Parameter] public EventCallback<DateTime?> ValueChanged { get; set; }
+}

@@ -12,7 +12,8 @@ namespace Erp.App.Web.Security;
 public sealed class BffCurrentUser(
     AuthenticationStateProvider authenticationState,
     BffApiClient api,
-    BffSessionContext context) : ICurrentUser, IPermissionRefreshNotifier
+    BffSessionContext context,
+    IConfiguration? configuration = null) : ICurrentUser, IPermissionRefreshNotifier
 {
     private HashSet<string> permissionKeys = new(StringComparer.Ordinal);
     private List<string> roles = [];
@@ -32,7 +33,7 @@ public sealed class BffCurrentUser(
 
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
-        if (context.SessionId is null)
+        if (configuration?.GetValue("Security:Enabled", true) != false && context.SessionId is null)
         {
             var state = await authenticationState.GetAuthenticationStateAsync();
             context.SessionId = state.User.FindFirst(BffTokenProvider.SessionIdClaim)?.Value
@@ -57,8 +58,8 @@ public sealed class BffCurrentUser(
         roles = [.. me.Roles];
         permissionKeys = new HashSet<string>(me.PermissionKeys, StringComparer.Ordinal);
         PermissionVersion = me.PermissionVersion;
-        MustChangePassword = me.MustChangePassword;
-        IdleTimeoutMinutes = me.IdleTimeoutMinutes;
+        MustChangePassword = configuration?.GetValue("Security:Enabled", true) != false && me.MustChangePassword;
+        IdleTimeoutMinutes = configuration?.GetValue("Security:Enabled", true) == false ? 0 : me.IdleTimeoutMinutes;
         AccessTokenMinutes = me.AccessTokenMinutes;
         Changed?.Invoke();
     }
@@ -66,6 +67,8 @@ public sealed class BffCurrentUser(
     /// <summary>Same prefix rule as the API: an exact key or any granted ancestor key.</summary>
     public bool HasPermission(string key)
     {
+        if (configuration?.GetValue("Security:Enabled", true) == false) return true;
+
         if (string.IsNullOrWhiteSpace(key) || permissionKeys.Count == 0)
         {
             return false;

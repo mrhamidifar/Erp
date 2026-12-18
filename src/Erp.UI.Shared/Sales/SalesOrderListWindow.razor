@@ -1,0 +1,257 @@
+@using Erp.Contracts.Sales
+@using Erp.UI.Shared.Forms
+@using System.Globalization
+@inject ISalesApi Api
+@inject IServiceProvider Services
+@implements IDisposable
+@using Microsoft.Extensions.DependencyInjection
+
+<MudRTLProvider RightToLeft="true">
+<div dir="rtl" class="pa-4" data-testid="sales-order-list">
+@if (selectedId is { } id)
+{
+    <MudButton OnClick="Back" StartIcon="@Icons.Material.Filled.ArrowRight">بازگشت به لیست سفارشات</MudButton>
+    <SalesOrderWindow @key="(id, edit, copy)" OrderId="id" StartEditable="edit" CopyAsNew="copy" />
+}
+else
+{
+    <div class="sales-list-heading">
+        <div>
+            <MudText Typo="Typo.h6">لیست سفارشات</MudText>
+            <MudText Typo="Typo.body2" Class="text-secondary">سفارش‌های ثبت‌شده مشتریان؛ کلیک روی ردیف برای مشاهده، ویرایش یا حذف.</MudText>
+        </div>
+    </div>
+    <MudStack Row="true" Wrap="Wrap.Wrap" Class="sales-list-filters my-3" Spacing="2">
+        <ErpTextField Label="شماره سفارش" @bind-Value="number" Class="sales-filter-number" />
+        <ErpSelect T="long?" Label="مشتری" @bind-Value="customerId" Clearable="true" ToStringFunc="CustomerText" Class="sales-filter-customer">
+            @foreach (var value in customers) { <MudSelectItem T="long?" Value="@((long?)value.Id)">@LookupText(value)</MudSelectItem> }
+        </ErpSelect>
+        <ErpSelect T="long?" Label="گروه کالا" @bind-Value="groupId" Clearable="true" ToStringFunc="GroupText" Class="sales-filter-group">
+            @foreach (var value in groups) { <MudSelectItem T="long?" Value="@((long?)value.Id)">@LookupText(value)</MudSelectItem> }
+        </ErpSelect>
+        <ErpDatePicker Label="از تاریخ" @bind-Value="from" />
+        <ErpDatePicker Label="تا تاریخ" @bind-Value="to" />
+        <MudButton data-search Variant="Variant.Filled" Color="Color.Primary" OnClick="Filter" StartIcon="@Icons.Material.Filled.Search">جستجو</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="Reset" StartIcon="@Icons.Material.Filled.RestartAlt">پاک‌کردن</MudButton>
+    </MudStack>
+    @if (error is not null) { <MudAlert Severity="Severity.Error">@PersianDigits.Format(error)</MudAlert> }
+    @if (pendingDelete is { } target)
+    {
+        <div class="sales-confirm" data-confirm-delete>
+            <MudText Typo="Typo.body2">سفارش «@PersianDigits.Format(target.OrderNumber)» حذف شود؟</MudText>
+            <div class="sales-confirm-actions">
+                <MudButton data-confirm-ok Color="Color.Error" Variant="Variant.Filled" OnClick="@(async () => await ConfirmDeleteAsync(target))">حذف</MudButton>
+                <MudButton data-confirm-cancel Variant="Variant.Outlined" OnClick="@(() => pendingDelete = null)">انصراف</MudButton>
+            </div>
+        </div>
+    }
+    @if (pendingBulkDelete is { Count: > 0 } bulkTargets)
+    {
+        <div class="sales-confirm" data-confirm-bulk-delete>
+            <MudText Typo="Typo.body2">@PersianDigits.Format(bulkTargets.Count.ToString(CultureInfo.InvariantCulture)) سفارش انتخاب‌شده حذف شود؟</MudText>
+            <div class="sales-confirm-actions">
+                <MudButton data-bulk-confirm-ok Color="Color.Error" Variant="Variant.Filled" OnClick="ConfirmBulkDeleteAsync">حذف گروهی</MudButton>
+                <MudButton data-bulk-confirm-cancel Variant="Variant.Outlined" OnClick="() => pendingBulkDelete = null">انصراف</MudButton>
+            </div>
+        </div>
+    }
+    @if (historyFor is { } hrow)
+    {
+        <div class="sales-confirm" data-history-panel>
+            <MudText Typo="Typo.body2">تاریخچهٔ سفارش «@PersianDigits.Format(hrow.OrderNumber)»</MudText>
+            @if (historyLoading) { <MudText Typo="Typo.body2">در حال بارگذاری…</MudText> }
+            else if (history.Count == 0) { <MudText Typo="Typo.body2">تاریخچه‌ای ثبت نشده است.</MudText> }
+            else
+            {
+                <ul class="sales-history-list">
+                    @foreach (var h in history)
+                    {
+                        <li data-history-row>
+                            <b>@h.Action</b> — @PersianDigits.Format(h.At.ToLocalTime().ToString("yyyy/MM/dd HH:mm", CultureInfo.GetCultureInfo("fa-IR")))
+                            @if (h.UserId is { } uid) { <span> — کاربر @PersianDigits.Format(uid.ToString(CultureInfo.InvariantCulture))</span> }
+                        </li>
+                    }
+                </ul>
+            }
+            <div class="sales-confirm-actions">
+                <MudButton data-history-close Variant="Variant.Outlined" OnClick="CloseHistory">بستن</MudButton>
+            </div>
+        </div>
+    }
+    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" RowClicked="row => OpenRow(row)" EditRequested="OpenEditRow" CopyRequested="RequestCopyRow" DeleteRequested="RequestDeleteRow" Selectable="true" BulkDeleteRequested="RequestBulkDelete" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols">        <Columns>
+            <PropertyColumn T="SalesOrderListRow" TProperty="string" Property="x => x.OrderNumber" Title="شماره سفارش" SortBy="x => x.OrderNumber">
+                <CellTemplate><bdi class="sales-order-number">@PersianDigits.Format(context.Item.OrderNumber)</bdi></CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn T="SalesOrderListRow" TProperty="string" Property="x => x.CustomerName" Title="مشتری" SortBy="x => x.CustomerName">
+                <CellTemplate>@PersianDigits.Format(context.Item.CustomerName)</CellTemplate>
+            </PropertyColumn>
+            <TemplateColumn T="SalesOrderListRow" Title="گروه کالا" Sortable="false">
+                <CellTemplate>@LookupText(groups.FirstOrDefault(x => x.Id == context.Item.HeaderProductGroupId))</CellTemplate>
+            </TemplateColumn>
+            <PropertyColumn T="SalesOrderListRow" TProperty="System.DateOnly" Property="x => x.OrderDate" Title="تاریخ سفارش" SortBy="x => x.OrderDate">
+                <CellTemplate>@PersianDigits.Format(context.Item.OrderDate.ToDateTime(TimeOnly.MinValue).ToString("yyyy/MM/dd", CultureInfo.GetCultureInfo("fa-IR")))</CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn T="SalesOrderListRow" TProperty="decimal" Property="x => x.TotalQuantity" Title="جمع مقدار" Sortable="false">
+                <CellTemplate>@SalesNumber.Format(context.Item.TotalQuantity)</CellTemplate>
+            </PropertyColumn>
+            <TemplateColumn T="SalesOrderListRow" Title="وضعیت" Sortable="false">
+                <CellTemplate>@LookupText(config.Statuses.FirstOrDefault(x => x.Id == context.Item.OrderStatusId))</CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="SalesOrderListRow" Title="اقدامات" Sortable="false" CellClass="erp-grid-actions-cell">
+                <CellTemplate>
+                    <ErpRowActionButtons Edit="() => OpenEditRow(context.Item)" Copy="() => OpenCopyRow(context.Item)" Delete="() => RequestDelete(context.Item)" History="() => OpenHistory(context.Item)" />
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+    </ErpDataGrid>
+}
+</div>
+</MudRTLProvider>
+
+@code {
+    private ErpDataGrid<SalesOrderListRow>? grid;
+    private IReadOnlyList<ErpExportColumn<SalesOrderListRow>> ExportCols =>
+    [
+        new("شماره سفارش", x => PersianDigits.Format(x.OrderNumber)),
+        new("مشتری", x => PersianDigits.Format(x.CustomerName)),
+        new("گروه کالا", x => LookupText(groups.FirstOrDefault(item => item.Id == x.HeaderProductGroupId))),
+        new("تاریخ سفارش", x => PersianDigits.Format(x.OrderDate.ToDateTime(TimeOnly.MinValue).ToString("yyyy/MM/dd", CultureInfo.GetCultureInfo("fa-IR")))),
+        new("جمع مقدار", x => SalesNumber.Format(x.TotalQuantity)),
+        new("وضعیت", x => LookupText(config.Statuses.FirstOrDefault(item => item.Id == x.OrderStatusId)))
+    ];
+    private IReadOnlyList<SalesLookup> customers = [], groups = [];
+    private SalesConfiguration config = new([], [], []);
+    private long? customerId, groupId;
+    private string? number, error;
+    private DateTime? from, to;
+    private int? selectedId;
+    private bool edit, copy;
+    private SalesOrderListRow? pendingDelete;
+    private async Task OpenEditRow(SalesOrderListRow row)
+    {
+        var state = Services.GetService<DesktopState>();
+        var registry = Services.GetService<IWindowRegistry>();
+        if (state is not null && registry is not null)
+        {
+            try
+            {
+                var descriptor = (await registry.GetWindowsAsync(default)).FirstOrDefault(d => d.Code == "sales-order");
+                if (descriptor is not null)
+                {
+                    state.Open(descriptor, new Dictionary<string, object> { ["OrderId"] = row.Id, ["StartEditable"] = true, ["CopyAsNew"] = false });
+                    return;
+                }
+            }
+            catch (InvalidOperationException) { }
+        }
+        (selectedId, edit, copy) = (row.Id, true, false);
+    }
+    private ISalesChangeNotifier? notifier;
+
+    private void SubscribeNotifier()
+    {
+        notifier = Services.GetService<ISalesChangeNotifier>();
+        if (notifier is not null) notifier.Changed += OnSalesChanged;
+    }
+
+    private void OnSalesChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            if (selectedId is null && grid?.Instance is { } panel) await panel.ReloadServerData();
+            StateHasChanged();
+        });
+    }
+
+    private void OpenCopyRow(SalesOrderListRow row) => (selectedId, edit, copy) = (row.Id, false, true);
+    private SalesOrderListRow? historyFor;
+    private readonly List<SalesHistoryRow> history = [];
+    private bool historyLoading;
+
+    private async Task OpenHistory(SalesOrderListRow row)
+    {
+        historyFor = row;
+        history.Clear();
+        historyLoading = true;
+        try { history.AddRange(await Api.GetHistoryAsync(row.Id)); }
+        catch (Exception ex) { error = ex.Message; }
+        finally { historyLoading = false; }
+    }
+
+    private void CloseHistory() { historyFor = null; history.Clear(); }
+    private List<SalesOrderListRow>? pendingBulkDelete;
+
+    private Task RequestBulkDelete(IReadOnlyList<SalesOrderListRow> rows)
+    {
+        pendingBulkDelete = rows.ToList();
+        return Task.CompletedTask;
+    }
+
+    private async Task ConfirmBulkDeleteAsync()
+    {
+        if (pendingBulkDelete is not { Count: > 0 } targets) return;
+        pendingBulkDelete = null;
+        error = null;
+        try
+        {
+            foreach (var row in targets) await Api.DeleteAsync(row.Id);
+            notifier?.NotifyChanged();
+        }
+        catch (Exception ex) { error = ex.Message; }
+        if (grid?.Instance is { } g) await g.ReloadServerData();
+    }
+    private Task RequestCopyRow(SalesOrderListRow row) { OpenCopyRow(row); StateHasChanged(); return Task.CompletedTask; }
+    private Task RequestDeleteRow(SalesOrderListRow row) { RequestDelete(row); return Task.CompletedTask; }
+
+    public void Dispose() { if (notifier is not null) notifier.Changed -= OnSalesChanged; }
+    private void RequestDelete(SalesOrderListRow row) => pendingDelete = row;
+    private Task OpenRow(SalesOrderListRow row) { (selectedId, edit, copy) = (row.Id, false, false); StateHasChanged(); return Task.CompletedTask; }
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            customers = await Api.GetAsync<List<SalesLookup>>("/api/sales/customers?state=2");
+            groups = await Api.GetAsync<List<SalesLookup>>("/api/sales/product-groups?groupingId=576");
+            config = await Api.GetAsync<SalesConfiguration>("/api/sales/configuration");
+        }
+        catch (Exception e) { error = e.Message; }
+        SubscribeNotifier();
+    }
+    private static string LookupText(SalesLookup? value) => value is null ? "—" : PersianDigits.Format(string.IsNullOrWhiteSpace(value.Code) ? value.Title : $"{value.Title} — {value.Code}");
+    private string CustomerText(long? id) => LookupText(customers.FirstOrDefault(x => x.Id == id));
+    private string GroupText(long? id) => LookupText(groups.FirstOrDefault(x => x.Id == id));
+    private async Task<GridData<SalesOrderListRow>> Load(GridState<SalesOrderListRow> state, CancellationToken ct)
+    {
+        try
+        {
+            error = null;
+            var sort = state.SortDefinitions.FirstOrDefault();
+            var key = sort?.SortBy switch { nameof(SalesOrderListRow.OrderNumber) => "orderNumber", nameof(SalesOrderListRow.OrderDate) => "orderDate", nameof(SalesOrderListRow.CustomerName) => "customerName", _ => "id" };
+            var path = $"/api/sales/orders?page={state.Page + 1}&pageSize={state.PageSize}&sortBy={key}&descending={(sort?.Descending ?? true).ToString().ToLowerInvariant()}";
+            if (customerId is { } c) path += $"&customerId={c}";
+            if (groupId is { } g) path += $"&headerProductGroupId={g}";
+            if (!string.IsNullOrWhiteSpace(number)) path += "&orderNumber=" + Uri.EscapeDataString(SalesNumber.Normalize(number));
+            if (from is { } f) path += "&dateFrom=" + f.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (to is { } t) path += "&dateTo=" + t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var result = await Api.GetAsync<SalesOrderPage>(path, ct);
+            return new() { Items = result.Items, TotalItems = result.TotalCount };
+        }
+        catch (Exception e) { error = e.Message; return new() { Items = [], TotalItems = 0 }; }
+    }
+    private async Task Filter() { if (grid?.Instance is { } g) { g.NavigateTo(Page.First); await g.ReloadServerData(); } }
+    private async Task Reset() { number = null; customerId = null; groupId = null; from = null; to = null; await Filter(); }
+    private async Task ConfirmDeleteAsync(SalesOrderListRow row)
+    {
+        pendingDelete = null;
+        try
+        {
+            await Api.DeleteAsync(row.Id);
+            notifier?.NotifyChanged();
+            if (grid?.Instance is { } g) await g.ReloadServerData();
+        }
+        catch (Exception e) { error = e.Message; }
+    }
+    private void Open(DataGridRowClickEventArgs<SalesOrderListRow> args) => (selectedId, edit, copy) = (args.Item.Id, false, false);
+    private void OpenEdit(int id) => (selectedId, edit, copy) = (id, true, false);
+    private void Back() => (selectedId, edit, copy) = (null, false, false);
+}

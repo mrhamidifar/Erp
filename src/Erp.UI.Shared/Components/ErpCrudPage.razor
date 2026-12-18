@@ -1,0 +1,92 @@
+@* ErpCrudPage — shared CRUD form page: window chrome (header + scrollable body + strong footer). ERP-074: چاپ/PDF، Busy overlay، Dirty Guard. *@
+@using Erp.UI.Shared.Export
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+@implements IDisposable
+
+<ErpWindowContent Title="@Title" Caption="@Caption" Icon="@Icon"
+                  Reload="@Reload" ReloadDisabled="@ReloadDisabled" Class="@($"erp-crud-page {Class}")" Footer="@Footer"
+                  ShowExport="@ShowExport" PdfDocument="@PdfDocument" Busy="@Busy" Dirty="@IsDirty"
+                  SaveRequested="@SaveRequested" Shortcut="@Shortcut">
+    @ChildContent
+    @if (pendingCloseConfirm)
+    {
+        <div class="erp-close-confirm" role="alertdialog" aria-label="تأیید خروج" data-close-confirm>
+            <MudText Typo="Typo.body2">تغییرات ثبت‌نشده دارید. بدون ذخیره بسته شود؟</MudText>
+            <div class="erp-close-confirm-actions">
+                <MudButton data-close-confirm-ok Color="Color.Error" Variant="Variant.Filled" OnClick="CloseAnyway">بستن بدون ذخیره</MudButton>
+                <MudButton data-close-confirm-cancel Variant="Variant.Outlined" OnClick="CancelCloseConfirm">انصراف</MudButton>
+            </div>
+        </div>
+    }
+</ErpWindowContent>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Caption { get; set; }
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public EventCallback Reload { get; set; }
+    [Parameter] public bool ReloadDisabled { get; set; }
+    [Parameter] public string Class { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
+    [Parameter] public bool ShowExport { get; set; } = true;
+    [Parameter] public EventCallback SaveRequested { get; set; }
+    [Parameter] public EventCallback<string> Shortcut { get; set; }
+    [Parameter] public ErpFormPdfDocument? PdfDocument { get; set; }
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Dirty Guard: تغییرات ثبت‌نشده (● کنار عنوان + پرسش تأیید هنگام بستن پنجره).</summary>
+    [Parameter] public bool IsDirty { get; set; }
+
+    [CascadingParameter] public Desktop.State.WindowContext? Window { get; set; }
+    /// <summary>ERP-074-15: اعلان سراسری — پارامتر NotifyMessage برای نمایش موفق/خطا/هشدار در Snackbar.</summary>
+    [Parameter] public string? NotifyMessage { get; set; }
+    [Parameter] public Severity NotifySeverity { get; set; } = Severity.Success;
+
+    private string? lastNotified;
+    private bool pendingCloseConfirm;
+    private bool guardRegistered;
+
+    protected override void OnParametersSet()
+    {
+        if (!guardRegistered && Window is not null)
+        {
+            guardRegistered = true;
+            Window.State.RegisterCloseGuard(Window.WindowId, GuardCloseAsync);
+        }
+        if (!string.IsNullOrWhiteSpace(NotifyMessage) && NotifyMessage != lastNotified)
+        {
+            lastNotified = NotifyMessage;
+            var notifier = Services.GetService(typeof(IErpNotifier)) as IErpNotifier;
+            switch (NotifySeverity)
+            {
+                case Severity.Error: notifier?.Error(NotifyMessage); break;
+                case Severity.Warning: notifier?.Warning(NotifyMessage); break;
+                case Severity.Info: notifier?.Info(NotifyMessage); break;
+                default: notifier?.Success(NotifyMessage); break;
+            }
+        }
+    }
+
+    private async Task<bool> GuardCloseAsync()
+    {
+        if (!IsDirty) return true;
+        pendingCloseConfirm = true;
+        await InvokeAsync(StateHasChanged);
+        return false;
+    }
+
+    private void CancelCloseConfirm() => pendingCloseConfirm = false;
+
+    private void CloseAnyway()
+    {
+        pendingCloseConfirm = false;
+        Window?.State.Close(Window.WindowId);
+    }
+
+    public void Dispose()
+    {
+        if (guardRegistered) Window?.State.RemoveCloseGuard(Window.WindowId);
+    }
+}

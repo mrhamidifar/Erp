@@ -3,6 +3,8 @@
 @inject DesktopState State
 @inject IWindowRegistry Registry
 @inject IJSRuntime JS
+@inject IServiceProvider Services
+@using Microsoft.Extensions.DependencyInjection
 <MudRTLProvider RightToLeft="true">
 <MudThemeProvider IsDarkMode="dark" Theme="theme" />
 <MudPopoverProvider /><MudDialogProvider /><MudSnackbarProvider />
@@ -14,9 +16,28 @@
             <ErpWindow @key="window.Id" Window="window" />
         }
     </main>
-    <ErpTaskbar DisplayName="@DisplayName" Dark="dark" OnLauncher="() => launcher = !launcher" OnPalette="() => palette = !palette" OnTheme="() => dark = !dark" />
+    <ErpTaskbar DisplayName="@DisplayName" Dark="dark" OnLauncher="() => launcher = !launcher" OnPalette="() => palette = !palette" OnTheme="() => dark = !dark" OnHelp="() => help = !help" />
     <ErpLauncher @key="registryVersion" Visible="launcher" OnOpen="OpenNew" />
     <ErpCommandPalette @key="(registryVersion, true)" Visible="palette" OnOpen="OpenOrFocus" OnDismiss="() => palette = false" />
+    @if (help)
+    {
+        <div class="palette-backdrop" @onclick="() => help = false">
+            <section class="erp-palette erp-help" role="dialog" aria-modal="true" aria-label="راهنمای میانبرها" data-shortcuts-help @onclick:stopPropagation>
+                <h3>راهنمای میانبرها</h3>
+                <ul>
+                    <li><kbd>Ctrl</kbd>+<kbd>K</kbd> جست‌وجوی برنامه‌ها و رکوردها</li>
+                    <li><kbd>Enter</kbd> افزودن ردیف / رفتن به فیلد بعدی</li>
+                    <li><kbd>Ctrl</kbd>+<kbd>S</kbd> ذخیرهٔ فرم</li>
+                    <li><kbd>Ctrl</kbd>+<kbd>F</kbd> فوکوس فیلد جست‌وجو</li>
+                    <li><kbd>F2</kbd> ویرایش ردیف فعال</li>
+                    <li><kbd>F1</kbd> همین راهنما</li>
+                    <li><kbd>Esc</kbd> بستن پالت / لانچر / پنجرهٔ فعال</li>
+                    <li>کلیک‌راست روی ردیف گرید: منوی زمینه (جزئیات، ویرایش، کپی، حذف)</li>
+                </ul>
+                <footer><kbd>Esc</kbd> بستن</footer>
+            </section>
+        </div>
+    }
     @if (error is not null) { <div role="alert" class="desktop-error" @onclick="() => error = null">@PersianDigits.Format(error)</div> }
 </div>
 </MudRTLProvider>
@@ -26,7 +47,7 @@
     [JSInvokable] public Task Activity() => OnActivity.InvokeAsync();
     [Parameter] public int IdleTimeoutMinutes { get; set; }
     [Parameter] public string? DisplayName { get; set; }
-    private bool dark, launcher, palette;
+    private bool dark, launcher, palette, help;
     private string? lastCode, error;
     private ElementReference root;
     private IJSObjectReference? module;
@@ -70,7 +91,8 @@
     private void Update() => _ = InvokeAsync(StateHasChanged);
     private void OpenNew(WindowDescriptor d)
     {
-        try { State.Open(d); error = null; } catch (InvalidOperationException ex) { error = ex.Message; }
+        try { State.Open(d); error = null; Services.GetService<Desktop.State.RecentActivityStore>()?.WindowOpened(d.Code); }
+        catch (InvalidOperationException ex) { error = ex.Message; }
         launcher = false;
     }
     private void OpenOrFocus(WindowDescriptor d)
@@ -92,8 +114,9 @@
     [JSInvokable] public void Shortcut(string key)
     {
         if (key == "palette") palette = !palette;
-        else if (palette || launcher) { palette = false; launcher = false; }
-        else if (key == "escape" && State.FocusedId is Guid id) State.Close(id);
+        else if (key == "help") help = !help;
+        else if (palette || launcher || help) { palette = false; launcher = false; help = false; }
+        else if (key == "escape" && State.FocusedId is Guid id) _ = State.RequestCloseAsync(id);
         StateHasChanged();
     }
     public async ValueTask DisposeAsync()

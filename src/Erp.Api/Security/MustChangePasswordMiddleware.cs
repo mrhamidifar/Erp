@@ -4,7 +4,7 @@ namespace Erp.Api.Security;
 /// Rejects every authenticated endpoint except change-password, me and logout while the token
 /// still carries pwd_change=1. The API answers 403 password_change_required.
 /// </summary>
-public sealed class MustChangePasswordMiddleware(RequestDelegate next)
+public sealed class MustChangePasswordMiddleware(RequestDelegate next, IConfiguration configuration)
 {
     private static readonly PathString[] AllowedPaths =
     [
@@ -19,7 +19,8 @@ public sealed class MustChangePasswordMiddleware(RequestDelegate next)
 
     public async Task InvokeAsync(HttpContext context)
     {
-        if (context.User.Identity?.IsAuthenticated == true
+        if (configuration.GetValue("Security:Enabled", true)
+            && context.User.Identity?.IsAuthenticated == true
             && context.User.HasClaim("pwd_change", "1")
             && !AllowedPaths.Any(path => context.Request.Path.StartsWithSegments(path, StringComparison.OrdinalIgnoreCase)))
         {

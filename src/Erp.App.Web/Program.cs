@@ -16,7 +16,7 @@ builder.Services.AddRazorComponents()
 builder.Services.AddMudServices();
 builder.Services.AddScoped<DesktopState>();
 builder.Services.AddScoped<InMemoryWindowRegistry>();
-builder.Services.AddScoped<IWindowRegistry>(provider => new PermissionWindowRegistry(provider.GetRequiredService<InMemoryWindowRegistry>(), provider.GetRequiredService<ICurrentUser>()));
+builder.Services.AddScoped<IWindowRegistry>(provider => new PermissionWindowRegistry(provider.GetRequiredService<InMemoryWindowRegistry>(), provider.GetRequiredService<ICurrentUser>(), provider.GetRequiredService<IConfiguration>()));
 
 // ---------------------------------------------------------------------------
 // BFF: the browser gets a Data-Protection-protected session cookie; tokens stay here.
@@ -32,9 +32,15 @@ builder.Services.AddSingleton<BffTokenProvider>();
 builder.Services.AddTransient<BffTokenHandler>();
 builder.Services.AddScoped<BffApiClient>();
 builder.Services.AddScoped<Erp.Contracts.Security.ISecurityApi, BffSecurityApi>();
+builder.Services.AddScoped<Erp.Contracts.Sales.ISalesApi, Erp.App.Web.Sales.BffSalesApi>();
 builder.Services.AddScoped<BffAccountService>();
 builder.Services.AddScoped<BffCurrentUser>();
 builder.Services.AddScoped<ICurrentUser>(provider => provider.GetRequiredService<BffCurrentUser>());
+builder.Services.AddScoped<Erp.UI.Shared.Sales.ISalesChangeNotifier, Erp.UI.Shared.Sales.SalesChangeNotifier>();
+builder.Services.AddScoped<Erp.UI.Shared.Components.IErpGridViewStore, Erp.UI.Shared.Components.InMemoryGridViewStore>();
+builder.Services.AddScoped<Erp.UI.Shared.Components.IErpNotifier>(provider =>
+    new Erp.UI.Shared.Components.MudErpNotifier(provider.GetService<MudBlazor.ISnackbar>()));
+builder.Services.AddScoped<Erp.UI.Shared.Desktop.State.RecentActivityStore>();
 builder.Services.AddHttpClient(BffHttpClients.Direct, client => client.BaseAddress = apiBaseUri);
 builder.Services.AddHttpClient(BffHttpClients.Api, client => client.BaseAddress = apiBaseUri).AddHttpMessageHandler<BffTokenHandler>();
 
@@ -71,7 +77,11 @@ builder.Services
             }
         };
     });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    if (!builder.Configuration.GetValue("Security:Enabled", true))
+        options.DefaultPolicy = new AuthorizationPolicyBuilder().RequireAssertion(_ => true).Build();
+});
 
 var app = builder.Build();
 

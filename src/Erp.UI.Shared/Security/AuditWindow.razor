@@ -1,26 +1,67 @@
-<MudStack Class="pa-4" Spacing="2"><MudText Typo="Typo.h6">گزارش ورود</MudText>
-@if (error is not null) { <MudAlert>@error</MudAlert> }
-@* TODO ERP-022: replace temporary Gregorian MudDatePicker with the approved Persian date control. *@
-<MudDatePicker @bind-Date="from" Label="از تاریخ (موقتاً میلادی)" /><MudDatePicker @bind-Date="to" Label="تا تاریخ (موقتاً میلادی)" />
-<MudTextField @bind-Value="userName" Label="نام کاربری" />
-<MudSelect T="string" @bind-Value="status" Label="نتیجه"><MudSelectItem Value="@("all")">همه</MudSelectItem><MudSelectItem Value="@("true")">موفق</MudSelectItem><MudSelectItem Value="@("false")">ناموفق</MudSelectItem></MudSelect>
-<MudButton OnClick="Search">اعمال فیلتر</MudButton>
-@if (CurrentUser.HasPermission("security.audit.login_audit.main.export")) { <MudButton data-export="csv" OnClick="Export">خروجی CSV</MudButton> }
-@if (csv is not null) { <a download="login-audit.csv" href="@("data:text/csv;charset=utf-8;base64," + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(csv)))">دریافت فایل CSV</a> }
-<MudTable Items="rows" Dense="true"><HeaderContent><MudTh>زمان</MudTh><MudTh>کاربر</MudTh><MudTh>نتیجه</MudTh><MudTh>علت</MudTh><MudTh>نشانی</MudTh></HeaderContent><RowTemplate><MudTd>@context.At.ToLocalTime()</MudTd><MudTd>@context.UserName</MudTd><MudTd>@(context.Succeeded ? "موفق" : "ناموفق")</MudTd><MudTd>@context.Reason</MudTd><MudTd><bdi>@context.Ip</bdi></MudTd></RowTemplate></MudTable>
-<MudStack Row="true"><MudButton OnClick="Previous" Disabled="@(page == 1)">قبلی</MudButton><MudText>صفحه @(page) — @total رویداد</MudText><MudButton OnClick="Next" Disabled="@(page*25 >= total)">بعدی</MudButton></MudStack>
+<MudStack Class="pa-4" Spacing="2">
+    <MudText Typo="Typo.h6">گزارش ورود</MudText>
+    @if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
+    @* TODO ERP-022: replace temporary Gregorian MudDatePicker with the approved Persian date control. *@
+    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
+        <ErpDatePicker Label="از تاریخ (موقتاً میلادی)" @bind-Value="from" />
+        <ErpDatePicker Label="تا تاریخ (موقتاً میلادی)" @bind-Value="to" />
+        <ErpTextField Label="نام کاربری" @bind-Value="userName" Class="erp-filter-search" />
+        <ErpSelect T="string" Label="نتیجه" @bind-Value="status">
+            <MudSelectItem T="string" Value="@("all")">همه</MudSelectItem>
+            <MudSelectItem T="string" Value="@("true")">موفق</MudSelectItem>
+            <MudSelectItem T="string" Value="@("false")">ناموفق</MudSelectItem>
+        </ErpSelect>
+        <MudButton data-filter Variant="Variant.Filled" Color="Color.Primary" OnClick="Search" StartIcon="@Icons.Material.Filled.Search">اعمال فیلتر</MudButton>
+        @if (CanExport) { <MudButton data-export="csv" Variant="Variant.Outlined" OnClick="Export" StartIcon="@Icons.Material.Outlined.Download">خروجی CSV</MudButton> }
+    </MudStack>
+    @if (csv is not null) { <a download="login-audit.csv" href="@("data:text/csv;charset=utf-8;base64," + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(csv)))">دریافت فایل CSV</a> }
+    <ErpDataGrid T="LoginAuditDto" @ref="grid" ServerData="LoadAudit" RowsPerPage="25" ExportTitle="گزارش ورود" ExportColumns="@ExportCols">
+        <Columns>
+            <TemplateColumn T="LoginAuditDto" Title="زمان" Sortable="false">
+                <CellTemplate>@context.Item.At.ToLocalTime()</CellTemplate>
+            </TemplateColumn>
+            <PropertyColumn T="LoginAuditDto" TProperty="string" Property="x => x.UserName" Title="کاربر" />
+            <TemplateColumn T="LoginAuditDto" Title="نتیجه" Sortable="false">
+                <CellTemplate>@(context.Item.Succeeded ? "موفق" : "ناموفق")</CellTemplate>
+            </TemplateColumn>
+            <PropertyColumn T="LoginAuditDto" TProperty="string" Property="x => x.Reason" Title="علت" />
+            <TemplateColumn T="LoginAuditDto" Title="نشانی" Sortable="false">
+                <CellTemplate><bdi>@context.Item.Ip</bdi></CellTemplate>
+            </TemplateColumn>
+        </Columns>
+    </ErpDataGrid>
 </MudStack>
 @code {
+    private ErpDataGrid<LoginAuditDto>? grid;
+    private IReadOnlyList<ErpExportColumn<LoginAuditDto>> ExportCols =>
+    [
+        new("زمان", x => PersianDigits.Format(x.At.ToLocalTime().ToString("yyyy/MM/dd HH:mm", System.Globalization.CultureInfo.GetCultureInfo("fa-IR")))),
+        new("کاربر", x => PersianDigits.Format(x.UserName)),
+        new("نتیجه", x => x.Succeeded ? "موفق" : "ناموفق"),
+        new("علت", x => x.Reason ?? "—"),
+        new("نشانی", x => x.Ip ?? "—")
+    ];
     private DateTime? from, to;
     private string userName = "", status = "all";
     private string? error, csv;
-    private int page = 1, total;
-    private IReadOnlyList<LoginAuditDto> rows = [];
+    private bool CanExport => CurrentUser.HasPermission("security.audit.login_audit.main.export");
     private string Query => "?userName=" + Uri.EscapeDataString(userName) + (status == "all" ? "" : "&succeeded=" + status) + (from is null ? "" : "&from=" + Uri.EscapeDataString(new DateTimeOffset(from.Value).ToString("O"))) + (to is null ? "" : "&to=" + Uri.EscapeDataString(new DateTimeOffset(to.Value.Date.AddDays(1).AddTicks(-1)).ToString("O")));
-    protected override Task OnInitializedAsync() => Load();
-    private async Task Load() { try { var result = await Api.GetAsync<PagedResult<LoginAuditDto>>("/api/security/audit" + Query + "&page=" + page); rows = result.Items; total = result.Total; } catch (Exception ex) { error = ex.Message; } }
-    private async Task Search() { page = 1; await Load(); }
-    private async Task Previous() { page--; await Load(); }
-    private async Task Next() { page++; await Load(); }
-    private async Task Export() { try { csv = await Api.ExportAuditAsync(Query); } catch (Exception ex) { error = ex.Message; } }
+    protected override Task OnInitializedAsync() => Task.CompletedTask;
+    private async Task<GridData<LoginAuditDto>> LoadAudit(GridState<LoginAuditDto> state, CancellationToken ct)
+    {
+        try
+        {
+            error = null;
+            var path = "/api/security/audit" + Query + "&page=" + (state.Page + 1) + "&pageSize=" + state.PageSize;
+            var result = await Api.GetAsync<PagedResult<LoginAuditDto>>(path, ct);
+            return new() { Items = result.Items, TotalItems = result.Total };
+        }
+        catch (Exception ex) { error = ex.Message; return new() { Items = [], TotalItems = 0 }; }
+    }
+    private async Task Search() { if (grid?.Instance is { } g) { g.NavigateTo(Page.First); await g.ReloadServerData(); } }
+    private async Task Export()
+    {
+        try { csv = await Api.ExportAuditAsync(Query); }
+        catch (Exception ex) { error = ex.Message; }
+    }
 }

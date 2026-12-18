@@ -16,6 +16,7 @@ export function init(element, dotnet, options = {}) {
         const report = () => { const v = viewport(); dotnet.invokeMethodAsync('Viewport', v.width, v.height).catch(() => {}); };
         document.addEventListener('keydown', e => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); dotnet.invokeMethodAsync('Shortcut', 'palette').catch(() => {}); }
+            else if (e.key === 'F1') { e.preventDefault(); dotnet.invokeMethodAsync('Shortcut', 'help').catch(() => {}); }
             else if (e.key === 'Escape') {
                 const target = e.target instanceof Element ? e.target : document.activeElement;
                 const popover = document.querySelector('.mud-popover-open, .mud-dialog-container .mud-dialog') ||
@@ -108,3 +109,118 @@ export function maximize(element) {
     return binding?.dotnet.invokeMethodAsync('CommitGeometry', 0, 0, parent.clientWidth, parent.clientHeight, 'Maximized', parent.clientWidth, parent.clientHeight);
 }
 export function dispose(element) { bindings.get(element)?.abort.abort(); bindings.delete(element); }
+export function downloadFile(name, mime, base64) {
+    const raw = atob(base64), bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    const link = document.createElement('a');
+    link.href = url; link.download = name; link.rel = 'noopener';
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+export function printElement(element) {
+    if (!element) return;
+    const root = element.closest('.erp-grid-shell, .erp-window-content') || element;
+    const cleanup = () => {
+        root.classList.remove('erp-print-target');
+        document.body.classList.remove('erp-printing');
+        window.removeEventListener('afterprint', cleanup);
+    };
+    document.body.classList.add('erp-printing');
+    root.classList.add('erp-print-target');
+    window.addEventListener('afterprint', cleanup);
+    setTimeout(() => {
+        try { window.print(); } finally { setTimeout(cleanup, 1500); }
+    }, 40);
+}
+export function focusSearchIn(rootEl) {
+    const scope = (rootEl && rootEl.closest && rootEl.closest('.erp-window-content')) || document;
+    const target = scope.querySelector('[data-search-input]') || scope.querySelector('input');
+    if (!target) return false;
+    target.focus();
+    if (target.select) target.select();
+    return true;
+}
+export function gridNav(gridEl, key) {
+    if (!gridEl) return false;
+    const cells = [...gridEl.querySelectorAll('td, th')].filter(c => c.getBoundingClientRect().width > 0);
+    if (!cells.length) return false;
+    let current = document.activeElement && document.activeElement.closest ? document.activeElement.closest('td, th') : null;
+    if (!current) { current = cells[0]; current.tabIndex = -1; current.focus(); return true; }
+    const row = current.parentElement;
+    const colIndex = [...row.children].indexOf(current);
+    const rows = [...row.parentElement.children];
+    const rowIndex = rows.indexOf(row);
+    let next = null;
+    if (key === 'ArrowLeft') next = current.previousElementSibling;
+    else if (key === 'ArrowRight') next = current.nextElementSibling;
+    else if (key === 'ArrowDown') next = rows[rowIndex + 1] ? rows[rowIndex + 1].children[colIndex] : null;
+    else if (key === 'ArrowUp') next = rows[rowIndex - 1] ? rows[rowIndex - 1].children[colIndex] : null;
+    if (!next) return false;
+    next.tabIndex = -1;
+    next.focus();
+    return true;
+}
+export function activeRowIndex(gridEl) {
+    if (!gridEl) return -1;
+    const active = document.activeElement;
+    const tr = active && active.closest ? active.closest('tbody tr') : null;
+    if (!tr) return -1;
+    return [...tr.parentElement.children].indexOf(tr);
+}
+export function focusQuantityIndex(rootEl, index) {
+    const scope = rootEl || document;
+    const inputs = [...scope.querySelectorAll('[data-quantity]')];
+    const el = inputs[index];
+    if (!el) return false;
+    el.focus();
+    if (el.select) el.select();
+    return true;
+}
+export function bindShortcuts(element, dotnetRef) {
+    if (!element) return;
+    const onKey = (e) => {
+        const ctrl = e.ctrlKey || e.metaKey;
+        if (ctrl && (e.key === 's' || e.key === 'S')) {
+            e.preventDefault();
+            dotnetRef.invokeMethodAsync('OnShortcut', 'save').catch(() => {});
+            return;
+        }
+        if (ctrl && (e.key === 'f' || e.key === 'F')) {
+            e.preventDefault();
+            focusSearchIn(element);
+            return;
+        }
+        if (e.key === 'F2') {
+            e.preventDefault();
+            const active = document.activeElement;
+            const tr = active && active.closest ? active.closest('tbody tr') : null;
+            const idx = tr && tr.parentElement ? [...tr.parentElement.children].indexOf(tr) : -1;
+            dotnetRef.invokeMethodAsync('OnShortcut', 'f2:' + idx).catch(() => {});
+            return;
+        }
+        if (e.target && e.target.matches && e.target.matches('[data-quantity]') && e.key === 'Enter') {
+            e.preventDefault();
+            const inputs = [...element.querySelectorAll('[data-quantity]')];
+            const idx = inputs.indexOf(e.target);
+            dotnetRef.invokeMethodAsync('OnShortcut', 'quantity-enter:' + idx).catch(() => {});
+        }
+    };
+    element.addEventListener('keydown', onKey);
+}
+export function contextRow(element, dotnetRef) {
+    if (!element) return;
+    element.addEventListener('contextmenu', (e) => {
+        const tr = e.target && e.target.closest ? e.target.closest('tbody tr') : null;
+        if (!tr || !tr.parentElement) return;
+        e.preventDefault();
+        const idx = [...tr.parentElement.children].indexOf(tr);
+        // A transformed ancestor (ErpWindow uses translate) becomes the containing block for
+        // position:fixed, so report coordinates relative to the nearest window.
+        const win = element.closest('.erp-window');
+        const r = win ? win.getBoundingClientRect() : null;
+        const x = r ? e.clientX - r.left : e.clientX;
+        const y = r ? e.clientY - r.top : e.clientY;
+        dotnetRef.invokeMethodAsync('OnContextRow', idx, Math.round(x), Math.round(y)).catch(() => {});
+    });
+}

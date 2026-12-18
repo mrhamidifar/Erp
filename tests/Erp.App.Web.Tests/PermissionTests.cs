@@ -1,5 +1,6 @@
 using Erp.App.Web.Security;
 using Erp.Contracts;
+using Microsoft.Extensions.Configuration;
 using Erp.UI.Shared.Registry;
 
 namespace Erp.App.Web.Tests;
@@ -13,6 +14,17 @@ public sealed class PermissionTests
         var windows = await registry.GetWindowsAsync(default);
         Assert.Equal(new[] { "allowed" }, windows.Select(w => w.Code));
     }
+    [Fact]
+    public async Task DisabledSecurityHidesEverySecurityWindowButKeepsShellApps()
+    {
+        var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Security:Enabled"] = "false" }).Build();
+        var registry = new PermissionWindowRegistry(new InMemoryWindowRegistry(), new User(), config);
+        var windows = await registry.GetWindowsAsync(default);
+        Assert.Equal(new[] { "about", "sample-form", "composition-sample", "sales-order", "sales-order-list", "sales-trash" }, windows.Select(w => w.Code));
+        Assert.DoesNotContain(windows, w => w.Code.StartsWith("security-", StringComparison.Ordinal));
+    }
+
     private sealed class Registry : IWindowRegistry
     {
         public Task<IReadOnlyList<WindowDescriptor>> GetWindowsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<WindowDescriptor>>([

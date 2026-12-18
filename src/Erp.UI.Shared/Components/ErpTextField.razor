@@ -1,0 +1,42 @@
+@* ErpTextField — uniform Outlined + Dense + Margin.Dense input (strings). *@
+<div class="erp-field" dir="rtl" title="@Tooltip">
+    <MudTextField T="string"
+                  Class="@Class"
+                  Value="@Value" ValueChanged="@ValueChanged"
+                  Label="@Label" Placeholder="@Placeholder"
+                  Disabled="@Disabled" ReadOnly="@ReadOnly"
+                  Variant="Variant.Outlined" Margin="Margin.Dense"
+                  Immediate="@Immediate" Error="@Error" ErrorText="@ErrorText"
+                  Lines="@Lines" InputType="@InputType" HelperText="@HelperText"
+                  @attributes="ExtraAttributes"
+                  Clearable="@Clearable" Adornment="@Adornment" AdornmentIcon="@AdornmentIcon" AdornmentColor="@AdornmentColor"
+                  UserAttributes="@(UserAttributes ?? new())" />
+</div>
+
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public bool Immediate { get; set; }
+    [Parameter] public bool Error { get; set; }
+    [Parameter] public string? ErrorText { get; set; }
+    [Parameter] public int? MaxLength { get; set; }
+    [Parameter] public int Lines { get; set; } = 1;
+    [Parameter] public InputType InputType { get; set; } = InputType.Text;
+    [Parameter] public string? HelperText { get; set; }
+    [Parameter] public bool Clearable { get; set; }
+    [Parameter] public Adornment Adornment { get; set; } = Adornment.None;
+    [Parameter] public string? AdornmentIcon { get; set; }
+    [Parameter] public Color AdornmentColor { get; set; } = Color.Default;
+    [Parameter] public Dictionary<string, object>? UserAttributes { get; set; }
+    [Parameter] public string Class { get; set; } = "";
+    /// <summary>ERP-074-15: متن راهنمای لحظه‌ای (tooltip) روی فیلد.</summary>
+    [Parameter] public string? Tooltip { get; set; }
+
+    // MudTextField.MaxLength is a non-nullable int: passing 0 renders maxlength="0" and blocks all typing.
+    // Forward it only when the caller actually sets a positive limit.
+    private Dictionary<string, object> ExtraAttributes => MaxLength is > 0 ? new() { ["MaxLength"] = MaxLength.Value } : new();
+}

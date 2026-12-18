@@ -25,9 +25,29 @@ public class DesktopState
     public void Close(Guid id)
     {
         var w = Find(id); if (w is null) return;
+        closeGuards.Remove(id);
         windows.Remove(w);
         if (FocusedId == id) FocusedId = windows.LastOrDefault(x => x.Mode != WindowMode.Minimized)?.Id;
         Changed?.Invoke();
+    }
+    private readonly Dictionary<Guid, Func<Task<bool>>> closeGuards = new();
+
+    /// <summary>ثبت محافظ بستن پنجره (Dirty Guard): اگر guard مقدار false برگرداند، پنجره بسته نمی‌شود.</summary>
+    public void RegisterCloseGuard(Guid id, Func<Task<bool>> guard) => closeGuards[id] = guard;
+    public void RemoveCloseGuard(Guid id) => closeGuards.Remove(id);
+
+    /// <summary>درخواست بستن پنجره از مسیرهای کاربر (دکمهٔ ×، Esc): ابتدا guard پرسیده می‌شود.</summary>
+    public async Task<bool> RequestCloseAsync(Guid id)
+    {
+        if (Find(id) is null) return true;
+        if (closeGuards.TryGetValue(id, out var guard))
+        {
+            bool allow;
+            try { allow = await guard(); } catch { allow = true; }
+            if (!allow) return false;
+        }
+        Close(id);
+        return true;
     }
     public void Minimize(Guid id)
     {
@@ -69,7 +89,7 @@ public class DesktopState
     public IReadOnlyList<WindowInstance> Windows => windows.AsReadOnly();
     public Guid? FocusedId { get; private set; }
     public event Action? Changed;
-    public WindowInstance Open(Erp.UI.Shared.Registry.WindowDescriptor descriptor)
+    public WindowInstance Open(Erp.UI.Shared.Registry.WindowDescriptor descriptor, System.Collections.Generic.IDictionary<string, object>? parameters = null)
     {
         if (windows.Count >= MaxOpenWindows) throw new InvalidOperationException("حداکثر 12 پنجره مجاز است.");
         var width = Math.Min(descriptor.DefaultSize.Width, viewportWidth * .7);
@@ -77,7 +97,7 @@ public class DesktopState
         const int inset = 24;
         var slots = Math.Max(1, (int)(Math.Max(0, Math.Min(viewportWidth - width, viewportHeight - height) - inset) / 32) + 1);
         var offset = inset + windows.Count % slots * 32;
-        var window = new WindowInstance(descriptor, new(viewportWidth - width - offset, offset, width, height));
+        var window = new WindowInstance(descriptor, new(viewportWidth - width - offset, offset, width, height)) { Parameters = parameters };
         window.Sequence = ++sequence;
         var duplicate = windows.Count(w => w.Descriptor.Code == descriptor.Code) + 1;
         if (duplicate > 1) window.Title += " (" + PersianDigits.Format(duplicate.ToString(System.Globalization.CultureInfo.InvariantCulture)) + ")";

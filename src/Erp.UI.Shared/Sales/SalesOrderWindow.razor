@@ -1,0 +1,333 @@
+@using Erp.Contracts.Sales
+@using Erp.UI.Shared.Forms
+@using System.Globalization
+@inject ISalesApi Api
+@inject IJSRuntime JS
+@inject IServiceProvider Services
+@using Microsoft.Extensions.DependencyInjection
+
+<MudRTLProvider RightToLeft="true">
+<div dir="rtl" class="sales-order erp-content-fluid" data-testid="sales-order-window">
+    <ErpCrudPage Title="ثبت سفارش مشتری"
+                 Caption="@(editMode ? "سفارش باز شده قابل ویرایش است؛ تغییرات را ذخیره کنید." : "اطلاعات سفارش و اقلام مورد نیاز را وارد کنید.")"
+                 Icon="@Icons.Material.Outlined.ReceiptLong"
+                 Reload="LoadAsync" ReloadDisabled="@(busy || readOnly)" PdfDocument="@PdfModel" Busy="@busy"
+                 IsDirty="@dirty" SaveRequested="SaveShortcut" Shortcut="HandleShortcut"
+                 NotifyMessage="@success" NotifySeverity="Severity.Success">
+        <Footer>
+            <div class="sales-total" data-total aria-live="polite"><span>جمع مقدار</span><strong>@SalesNumber.Format(rows.Where(x => x.ValidQuantity).Sum(x => x.Quantity))</strong></div>
+            <div class="sales-footer-actions">
+                <MudButton data-register Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Outlined.CheckCircle" OnClick="RegisterAsync" Disabled="@(!CanRegister)">@(editMode ? "ذخیره تغییرات" : "ثبت سفارش")</MudButton>
+                <MudButton data-cancel Variant="Variant.Outlined" OnClick="CancelAsync" Disabled="@(busy || (OrderId is not null && !editMode))">انصراف</MudButton>
+            </div>
+        </Footer>
+        <ChildContent>
+            @if (error is not null) { <MudAlert Severity="Severity.Error">@PersianDigits.Format(error)</MudAlert> }
+            @if (success is not null) { <MudAlert Severity="Severity.Success">@success</MudAlert> }
+            <section class="sales-header-panel" aria-label="اطلاعات سفارش">
+            <div class="sales-section-title"><MudText Typo="Typo.subtitle2">اطلاعات سفارش</MudText></div>
+            <div class="sales-header">
+                <ErpLookupPicker T="SalesLookup" Label="مشتری" Placeholder="انتخاب کنید…" Value="@customer" ValueChanged="@(v => { customer = v; dirty = true; })" Items="@customers" TitleFunc="static x => x.Title" CodeFunc="static x => x.Code" Disabled="@(busy || readOnly)" />
+                <div>
+                    <ErpSelect T="long?" Label="گروه کالا" Placeholder="انتخاب کنید…" Value="@groupId" ValueChanged="@GroupChanged" ToStringFunc="@GroupText" Disabled="@(busy || readOnly)" Clearable="true">
+                        @foreach (var group in groups) { <MudSelectItem T="long?" Value="@((long?)group.Id)">@LookupText(group)</MudSelectItem> }
+                    </ErpSelect>
+                    @if (productsLoading) { <small role="status">در حال دریافت کالاها…</small> }
+                    @if (productsError is not null) { <small role="alert">@PersianDigits.Format(productsError)</small> }
+                </div>
+                <ErpTextField Label="شماره سفارش" Value="@PersianDigits.Format(number)" ReadOnly="true" Placeholder="پس از ثبت تولید می‌شود" Disabled="@(busy || readOnly)" />
+                <ErpDatePicker Label="تاریخ سفارش" Value="date" ValueChanged="@(v => { date = v; dirty = true; })" Disabled="@(busy || readOnly)" />
+                <ErpSelect T="int?" Label="نوع فروش" Placeholder="انتخاب کنید…" Value="@salesTypeId" ValueChanged="@(v => { salesTypeId = v; dirty = true; })" ToStringFunc="@SalesTypeText" Disabled="@(busy || readOnly)" Clearable="true">
+                    @foreach (var type in config.SalesTypes) { <MudSelectItem T="int?" Value="@((int?)type.Id)">@LookupText(type)</MudSelectItem> }
+                </ErpSelect>
+                <div class="sales-header-notes"><ErpTextField Label="توضیحات سفارش" Value="@notes" ValueChanged="@(v => { notes = v; dirty = true; })" MaxLength="2000" Disabled="@(busy || readOnly)" /></div>
+            </div>
+        </section>
+        @if (productsCleared) { <MudAlert Severity="Severity.Warning" data-products-cleared>با تغییر گروه کالا، کالاهای انتخاب‌شده در همه ردیف‌ها پاک شدند. کالاهای گروه جدید را دوباره انتخاب کنید.</MudAlert> }
+        <div class="sales-heading sales-items-heading">
+            <div class="sales-items-title">
+                <MudText Typo="Typo.subtitle2">اقلام سفارش</MudText>
+                <span class="sales-row-count" data-row-count>@PersianDigits.Format(rows.Count.ToString(CultureInfo.InvariantCulture)) ردیف</span>
+            </div>
+            <MudButton data-add-row OnClick="AddRow" Disabled="@(busy || readOnly || rows.Count >= 99)" StartIcon="@Icons.Material.Filled.Add" Size="Size.Small" Variant="Variant.Outlined">افزودن ردیف</MudButton>
+        </div>
+        <div class="sales-table-scroll">
+            <table class="sales-items" aria-label="اقلام سفارش">
+                <thead><tr>
+                    <th scope="col" class="col-row">ردیف</th>
+                    @if (saved is not null || (OrderId is not null && !CopyAsNew)) { <th scope="col" class="col-item">شماره قلم</th> }
+                    <th scope="col" class="col-product">کالا</th>
+                    <th scope="col" class="col-qty">مقدار</th>
+                    <th scope="col" class="col-unit">واحد</th>
+                    <th scope="col" class="col-notes">یادداشت قلم</th>
+                    <th scope="col" class="col-remove">حذف</th>
+                </tr></thead>
+                <tbody>
+                @foreach (var row in rows)
+                {
+                    var renderedGroupVersion = groupVersion;
+                    <tr @key="row" data-row>
+                        <td class="sales-row-number">@PersianDigits.Format((rows.IndexOf(row) + 1).ToString(CultureInfo.InvariantCulture))</td>
+                        @if (saved is not null || (OrderId is not null && !CopyAsNew)) { <td class="sales-item-number">@PersianDigits.Format(row.ItemNumber ?? "")</td> }
+                        <td>
+                            <ErpLookupPicker @key="(row, groupVersion)" T="SalesProductLookup" Label="کالا" Placeholder="انتخاب کنید…" Value="@row.Product" ValueChanged="@(v => ProductChanged(row, v, renderedGroupVersion))" Items="@products" TitleFunc="static x => x.Title" CodeFunc="static x => x.Code" Disabled="@(busy || readOnly || groupId is null || productsLoading)">
+                                <NoItemsTemplate><MudText Class="pa-2">کالایی یافت نشد.</MudText></NoItemsTemplate>
+                            </ErpLookupPicker>
+                        </td>
+                        <td>
+                            <ErpTextField Label="مقدار" Value="@row.QuantityText" ValueChanged="@(value => SetQuantity(row, value ?? ""))" Immediate="true" Disabled="@(busy || readOnly)" Error="@(row.QuantityText.Length > 0 && !row.ValidQuantity)" ErrorText="مقدار مثبت با حداکثر چهار رقم اعشار وارد کنید." UserAttributes="@(new Dictionary<string, object> { ["data-quantity"] = "true", ["inputmode"] = "decimal" })" />
+                        </td>
+                        <td>
+                            <div class="sales-unit-display" data-unit-display aria-label="واحد">@UnitDisplay(row)</div>
+                        </td>
+                        <td><ErpTextField Label="یادداشت قلم" @bind-Value="row.Notes" MaxLength="1000" Disabled="@(busy || readOnly)" /></td>
+                        <td><MudIconButton data-remove-row Icon="@Icons.Material.Filled.DeleteOutline" aria-label="حذف ردیف" OnClick="@(() => RemoveRow(row))" Disabled="@(busy || readOnly)" Size="Size.Small" /></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        </ChildContent>
+    </ErpCrudPage>
+</div>
+</MudRTLProvider>
+
+@code {
+    [Parameter] public int? OrderId { get; set; }
+    [Parameter] public bool StartEditable { get; set; }
+    /// <summary>کپی سفارش موجود به‌صورت پیش‌نویس جدید (شماره و شناسهٔ اقلام پاک می‌شوند).</summary>
+    [Parameter] public bool CopyAsNew { get; set; }
+    private bool editMode;
+    private bool readOnly => !editMode && !CopyAsNew && (OrderId is not null || saved is not null);
+    private SalesConfiguration config = new([], [], []);
+    private IReadOnlyList<SalesLookup> customers = [], groups = [];
+    private SalesLookup? customer;
+    private long? groupId;
+    private IReadOnlyList<SalesProductLookup> products = [];
+    private int groupVersion;
+    private bool productsLoading, productsCleared;
+    private string? productsError;
+    private int? salesTypeId;
+    private string number = "";
+    private string? notes, error, success;
+    private DateTime? date = DateTime.Today;
+    private bool busy, loaded, dirty;
+    private SalesOrderResponse? saved;
+    private readonly List<OrderRow> rows = [new()];
+    private bool CanRegister => !busy && !readOnly && (saved is null || editMode) && loaded && groupId is not null && !productsLoading && customer is not null && rows.Count > 0 && rows.All(x => x.Product is not null && x.ValidQuantity) && date is not null && salesTypeId is > 0;
+
+    /// <summary>سند رسمی سفارش برای خروجی PDF (چاپ/دانلود).</summary>
+    private ErpFormPdfDocument PdfModel => new(
+        editMode ? "سفارش مشتری (ویرایش)" : "سفارش مشتری",
+        number.Length > 0 ? "شماره سفارش: " + PersianDigits.Format(number) : null,
+        Fields:
+        [
+            new("مشتری", customer is null ? "—" : LookupText(customer)),
+            new("گروه کالا", groupId is null ? "—" : GroupText(groupId)),
+            new("شماره سفارش", number.Length == 0 ? "—" : PersianDigits.Format(number)),
+            new("تاریخ سفارش", date is { } d ? PersianDigits.Format(d.ToString("yyyy/MM/dd", CultureInfo.GetCultureInfo("fa-IR"))) : "—"),
+            new("نوع فروش", salesTypeId is null ? "—" : SalesTypeText(salesTypeId)),
+            new("توضیحات سفارش", string.IsNullOrWhiteSpace(notes) ? "—" : notes)
+        ],
+        Tables:
+        [
+            new("اقلام سفارش", ["ردیف", "کالا", "مقدار", "واحد", "یادداشت قلم"],
+                rows.Select((row, index) => (IReadOnlyList<string?>)
+                [
+                    PersianDigits.Format((index + 1).ToString(CultureInfo.InvariantCulture)),
+                    row.Product is null ? "—" : LookupText(row.Product),
+                    row.QuantityText.Length > 0 ? row.QuantityText : "—",
+                    UnitDisplay(row) is { Length: > 0 } unit ? unit : "—",
+                    row.Notes ?? ""
+                ]).ToList(),
+                Summary: [new("جمع مقدار", SalesNumber.Format(rows.Where(x => x.ValidQuantity).Sum(x => x.Quantity)))])
+        ]);
+
+    private int? pendingFocusIndex;
+
+    private void NotifyChange() => Services.GetService<Erp.UI.Shared.Sales.ISalesChangeNotifier>()?.NotifyChanged();
+
+    private async Task SaveShortcut() { if (CanRegister) await RegisterAsync(); }
+
+    private void HandleShortcut(string command)
+    {
+        if (!command.StartsWith("quantity-enter", StringComparison.Ordinal)) return;
+        if (busy || readOnly) return;
+        var parts = command.Split(':');
+        if (parts.Length != 2 || !int.TryParse(parts[1], out var index)) return;
+        if (index < 0 || index >= rows.Count) return;
+        if (index == rows.Count - 1)
+        {
+            if (rows.Count >= 99) return;
+            AddRow();
+            pendingFocusIndex = rows.Count - 1;
+        }
+        else pendingFocusIndex = index + 1;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (pendingFocusIndex is not { } index) return;
+        pendingFocusIndex = null;
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "/_content/Erp.UI.Shared/js/erp-desktop.js");
+            await module.InvokeVoidAsync("focusQuantityIndex", null, index);
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException or NullReferenceException) { }
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync()
+    {
+        busy = true; loaded = false; error = null;
+        try
+        {
+            customers = await Api.GetAsync<List<SalesLookup>>("/api/sales/customers?state=2");
+            groups = await Api.GetAsync<List<SalesLookup>>("/api/sales/product-groups?groupingId=576");
+            config = await Api.GetAsync<SalesConfiguration>("/api/sales/configuration");
+            loaded = true;
+            if (OrderId is { } id)
+            {
+                await DisplayAsync(await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{id}"));
+                if (CopyAsNew) ClearForCopy();
+            }
+            if (StartEditable && !CopyAsNew) editMode = true;
+        }
+        catch (Exception e) { error = e.Message; }
+        finally { busy = false; dirty = false; }
+    }
+    private void ClearForCopy()
+    {
+        saved = null; number = ""; editMode = false;
+        foreach (var row in rows) { row.ItemId = null; row.ItemNumber = null; }
+        dirty = false;
+    }
+    private async Task DisplayAsync(SalesOrderResponse order)
+    {
+        success = null; saved = order; number = order.OrderNumber; notes = order.Notes;
+        customer = customers.FirstOrDefault(x => x.Id == order.CustomerId) ?? new(order.CustomerId, "مشتری ثبت‌شده");
+        date = order.OrderDate.ToDateTime(TimeOnly.MinValue); salesTypeId = order.SalesTypeId;
+        await GroupChanged(order.HeaderProductGroupId);
+        rows.Clear();
+        foreach (var item in order.Items)
+        {
+            var row = new OrderRow { Product = products.FirstOrDefault(x => x.Id == item.ProductId) ?? new(item.ProductId, "کالای ثبت‌شده", null, 0, ""), UnitId = item.UnitId, Notes = item.Notes, ItemNumber = item.ItemNumber, ItemId = item.Id };
+            SetQuantity(row, item.Quantity.ToString(CultureInfo.InvariantCulture)); rows.Add(row);
+        }
+        dirty = false;
+    }
+    private static string LookupText(SalesProductLookup? value) => value is null ? "" : LookupTextCore(value);
+    private static string LookupText(SalesLookup? value) => value is null ? "" : LookupTextCore(value);
+    private static string LookupTextCore(SalesLookup value) => PersianDigits.Format(string.IsNullOrWhiteSpace(value.Code) ? value.Title : $"{value.Title} — {value.Code}");
+    private static string LookupTextCore(SalesProductLookup value) => PersianDigits.Format(string.IsNullOrWhiteSpace(value.Code) ? value.Title : $"{value.Title} — {value.Code}");
+    private string GroupText(long? id) => LookupText(groups.FirstOrDefault(x => x.Id == id));
+    private string UnitText(int? id) => LookupText(config.Units.FirstOrDefault(x => x.Id == id));
+    private string SalesTypeText(int? id) => LookupText(config.SalesTypes.FirstOrDefault(x => x.Id == id));
+    private string UnitDisplay(OrderRow row) => row.Product is { UnitName.Length: > 0 } product
+        ? product.UnitName
+        : row.UnitId is { } unitId ? UnitText(unitId) : "";
+    private Task<IEnumerable<SalesLookup>> SearchCustomers(string search, CancellationToken ct) => Search(customers, search, ct, x => x.Title, x => x.Code ?? "");
+    private static Task<IEnumerable<T>> Search<T>(IReadOnlyList<T> source, string search, CancellationToken ct, Func<T, string> title, Func<T, string> code)
+    {
+        ct.ThrowIfCancellationRequested();
+        var term = SalesNumber.Normalize(search).Trim();
+        return Task.FromResult(source.Where(x => term.Length == 0 || SalesNumber.Normalize(title(x)).Contains(term, StringComparison.CurrentCultureIgnoreCase) || SalesNumber.Normalize(code(x)).Contains(term, StringComparison.OrdinalIgnoreCase)));
+    }
+    private async Task GroupChanged(long? value)
+    {
+        if (groupId == value) return;
+        dirty = true;
+        productsCleared = rows.Any(row => row.Product is not null);
+        groupId = value; products = []; productsError = null;
+        foreach (var row in rows) row.Product = null;
+        var version = ++groupVersion;
+        productsLoading = value is not null;
+        if (value is null) return;
+        try
+        {
+            var result = await Api.GetAsync<List<SalesProductLookup>>($"/api/sales/product-groups/{value.Value}/products?groupingId=576");
+            if (groupVersion == version) products = result;
+        }
+        catch (Exception e) { if (groupVersion == version) productsError = e.Message; }
+        finally { if (groupVersion == version) productsLoading = false; }
+    }
+    private void ProductChanged(OrderRow row, SalesProductLookup? value, int version)
+    {
+        if (version == groupVersion && !productsLoading && groupId is not null && rows.Contains(row) && (value is null || products.Any(p => p.Id == value.Id)))
+        {
+            dirty = true;
+            row.Product = value;
+        }
+    }
+    private void AddRow() { if (!busy && rows.Count < 99) { rows.Add(new()); dirty = true; } }
+    private void RemoveRow(OrderRow row) { rows.Remove(row); dirty = true; }
+    private void SetQuantity(OrderRow row, string? text)
+    {
+        dirty = true;
+        row.QuantityText = PersianDigits.Format(SalesNumber.Normalize(text)).Replace('.', '٫').Replace(',', '٬');
+        row.ValidQuantity = SalesNumber.TryQuantity(text, out var value);
+        row.Quantity = value;
+    }
+    private async Task CancelAsync()
+    {
+        if (editMode && OrderId is { } id)
+        {
+            busy = true; error = null;
+            try { await DisplayAsync(await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{id}")); editMode = false; }
+            catch (Exception e) { error = e.Message; }
+            finally { busy = false; }
+            return;
+        }
+        CancelReset();
+    }
+    private void CancelReset()
+    {
+        dirty = false;
+        customer = null; salesTypeId = null; number = ""; notes = null; date = DateTime.Today; error = null; success = null; saved = null; editMode = false;
+        groupId = null; products = []; productsError = null; productsLoading = false; productsCleared = false; ++groupVersion;
+        rows.Clear(); rows.Add(new());
+    }
+    private async Task RegisterAsync()
+    {
+        if (!CanRegister) return;
+        busy = true; error = null;
+        try
+        {
+            if (editMode && OrderId is { } id)
+            {
+                var updated = await Api.UpdateAsync(id, new(customer!.Id, DateOnly.FromDateTime(date!.Value), salesTypeId!.Value, notes,
+                    rows.Select(x => new SalesOrderItemRequest(x.Product!.Id, x.Quantity, (int)x.Product.UnitId, x.Notes, x.ItemId)).ToList(), groupId!.Value));
+                var readback = await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{updated.Id}");
+                await DisplayAsync(readback);
+                editMode = false;
+                success = $"سفارش {PersianDigits.Format(readback.OrderNumber)} — به‌روزرسانی شد";
+                NotifyChange();
+            }
+            else
+            {
+                var created = await Api.CreateAsync(new(number, customer!.Id, DateOnly.FromDateTime(date!.Value), salesTypeId!.Value, notes,
+                    rows.Select(x => new SalesOrderItemRequest(x.Product!.Id, x.Quantity, (int)x.Product.UnitId, x.Notes)).ToList(), groupId!.Value));
+                saved = created; // A successful POST must never become resubmittable if subsequent GET fails.
+                var readback = await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{created.Id}");
+                await DisplayAsync(readback);
+                success = $"سفارش {PersianDigits.Format(readback.OrderNumber)} — اطلاعات ثبت‌شده";
+                NotifyChange();
+            }
+        }
+        catch (Exception e) { error = e.Message; }
+        finally { busy = false; dirty = false; }
+    }
+    private sealed class OrderRow
+    {
+        public int? ItemId { get; set; }
+        public string? ItemNumber { get; set; }
+        public SalesProductLookup? Product { get; set; }
+        public int? UnitId { get; set; }
+        public string QuantityText { get; set; } = "";
+        public decimal Quantity { get; set; }
+        public bool ValidQuantity { get; set; }
+        public string? Notes { get; set; }
+    }
+}

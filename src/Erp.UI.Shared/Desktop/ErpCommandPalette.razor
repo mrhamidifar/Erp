@@ -1,16 +1,28 @@
 @implements IDisposable
 @inject IWindowRegistry Registry
 @inject DesktopState State
+@inject IServiceProvider Services
+@using Microsoft.Extensions.DependencyInjection
+@using Erp.Contracts.Sales
 @if (Visible) {
 <div class="palette-backdrop" @onclick="OnDismiss">
 <section class="erp-palette" role="dialog" aria-modal="true" aria-label="جستجوی برنامه‌ها" @onclick:stopPropagation>
 <div class="shell-search"><MudIcon Icon="@Icons.Material.Filled.Search" /><input @ref="input" aria-label="جستجوی برنامه" placeholder="جستجوی برنامه…" value="@query" @oninput="Search" @onkeydown="KeyDown" @onkeydown:stopPropagation /></div>
+@if (query.Length == 0 && RecentWindows.Count > 0) { <h3>آخرین‌ها</h3> }
+@foreach (var d in RecentWindows)
+{ <button data-recent="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)"><MudIcon Icon="@d.Icon" /> @PersianDigits.Format(d.Title)</button> }
+@if (query.Length == 0 && TopRecords.Count > 0) { <h3>رکوردهای پربازدید</h3> }
+@foreach (var r in TopRecords)
+{ <button data-top-record="@r.Id" @onclick='() => OpenRecord(new RecordHit(r.Id, r.Label, ""))'><MudIcon Icon="@Icons.Material.Outlined.ReceiptLong" /> @PersianDigits.Format(r.Label)</button> }
 @if (Apps.Count > 0) { <h3>برنامه‌ها</h3> }
 @foreach (var d in Apps)
 { <button class="@(selected == Apps.IndexOf(d) ? "selected" : "")" data-result="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)"><MudIcon Icon="@d.Icon" /> @PersianDigits.Format(d.Title)</button> }
 @if (OpenWindows.Count > 0) { <h3>پنجره‌های باز</h3> }
 @foreach (var w in OpenWindows)
 { <button class="@(selected == Apps.Count + OpenWindows.IndexOf(w) ? "selected" : "")" data-focus="@w.Id" @onclick="() => Focus(w)"><MudIcon Icon="@w.Descriptor.Icon" /> @PersianDigits.Format(w.Title)</button> }
+@if (Records.Count > 0) { <h3>رکوردها</h3> }
+@foreach (var hit in Records)
+{ <button class="@(selected == Apps.Count + OpenWindows.Count + Records.IndexOf(hit) ? "selected" : "")" data-record="@hit.OrderId" @onclick="() => OpenRecord(hit)"><MudIcon Icon="@Icons.Material.Outlined.ReceiptLong" /> @PersianDigits.Format(hit.Title) — @PersianDigits.Format(hit.Subtitle)</button> }
 <footer><kbd>↑</kbd><kbd>↓</kbd> انتخاب <kbd>Enter</kbd> باز کردن <kbd>Esc</kbd> بستن</footer>
 </section></div>
 }
@@ -26,25 +38,90 @@
     private List<WindowInstance> OpenWindows => State.Windows.Where(w => WindowSearch.Matches(w.Descriptor, query, w.Title)).ToList();
     protected override void OnParametersSet()
     {
-        if (Visible && !wasVisible) { query = ""; selected = 0; focusPending = true; }
+        if (Visible && !wasVisible) { query = ""; selected = 0; focusPending = true; Records.Clear(); }
         wasVisible = Visible;
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     { if (Visible && focusPending) { focusPending = false; await input.FocusAsync(); } }
-    private void Search(ChangeEventArgs e) { query = e.Value?.ToString() ?? ""; selected = 0; }
+    private void Search(ChangeEventArgs e) { query = e.Value?.ToString() ?? ""; selected = 0; _ = SearchRecordsAsync(); }
     private async Task KeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
     {
-        var apps = Apps; var open = OpenWindows; var count = apps.Count + open.Count;
+        var apps = Apps; var open = OpenWindows; var records = Records; var count = apps.Count + open.Count + records.Count;
         if (e.Key == "Escape") { await OnDismiss.InvokeAsync(); return; }
         if (count == 0) return;
         if (e.Key == "ArrowDown") selected = (selected + 1) % count;
         else if (e.Key == "ArrowUp") selected = (selected + count - 1) % count;
-        else if (e.Key == "Enter") { if (selected < apps.Count) await OnOpen.InvokeAsync(apps[selected]); else await Focus(open[selected - apps.Count]); }
+        else if (e.Key == "Enter")
+        {
+            if (selected < apps.Count) await OnOpen.InvokeAsync(apps[selected]);
+            else if (selected < apps.Count + open.Count) await Focus(open[selected - apps.Count]);
+            else await OpenRecord(records[selected - apps.Count - open.Count]);
+        }
     }
+    private sealed record RecordHit(int OrderId, string Title, string Subtitle);
+    private readonly List<RecordHit> Records = [];
+    private List<SalesLookup>? customerCache;
+    private Desktop.State.RecentActivityStore? recent;
+    private List<WindowDescriptor> RecentWindows => recent?.RecentWindows
+        .Select(code => windows.FirstOrDefault(w => w.Code == code))
+        .Where(d => d is not null).Select(d => d!).ToList() ?? [];
+    private IReadOnlyList<(int Id, string Label, int Count)> TopRecords => recent?.TopRecords ?? [];
+
+    private async Task SearchRecordsAsync()
+    {
+        var api = Services.GetService<ISalesApi>();
+        if (api is null) return;
+        Records.Clear();
+        var term = (query ?? "").Trim();
+        if (term.Length < 2) { StateHasChanged(); return; }
+        if (!windows.Any(d => d.Code == "sales-order")) return;
+        try
+        {
+            var latin = new string(term.Select(c => c is >= '۰' and <= '۹' ? (char)('0' + (c - '۰')) : c).ToArray());
+            if (latin.All(char.IsDigit))
+            {
+                var page = await api.GetAsync<SalesOrderPage>($"/api/sales/orders?orderNumber={Uri.EscapeDataString(latin)}&page=1&pageSize=5");
+                AddHits(page);
+            }
+            else
+            {
+                customerCache ??= await api.GetAsync<List<SalesLookup>>("/api/sales/customers?state=2");
+                var matches = customerCache.Where(c => (c.Title ?? "").Contains(term, StringComparison.CurrentCultureIgnoreCase) || (c.Code ?? "").Contains(term, StringComparison.OrdinalIgnoreCase)).Take(3).ToList();
+                foreach (var customer in matches)
+                {
+                    var page = await api.GetAsync<SalesOrderPage>($"/api/sales/orders?customerId={customer.Id}&page=1&pageSize=5");
+                    AddHits(page);
+                }
+            }
+        }
+        catch (Exception) { }
+        StateHasChanged();
+    }
+
+    private void AddHits(SalesOrderPage page)
+    {
+        foreach (var row in page.Items)
+        {
+            if (Records.Any(r => r.OrderId == row.Id)) continue;
+            Records.Add(new RecordHit(row.Id, $"سفارش {row.OrderNumber}", row.CustomerName));
+        }
+    }
+
+    private async Task OpenRecord(RecordHit hit)
+    {
+        var descriptor = windows.FirstOrDefault(d => d.Code == "sales-order");
+        if (descriptor is not null)
+            State.Open(descriptor, new Dictionary<string, object> { ["OrderId"] = hit.OrderId, ["StartEditable"] = false, ["CopyAsNew"] = false });
+        recent?.RecordOpened(hit.OrderId, hit.Title);
+        Records.Clear();
+        await OnDismiss.InvokeAsync();
+    }
+
     private readonly CancellationTokenSource lifetime = new();
     private IReadOnlyList<WindowDescriptor> windows = [];
     protected override async Task OnInitializedAsync()
     {
+        recent = Services.GetService<Desktop.State.RecentActivityStore>();
         try { var result = await Registry.GetWindowsAsync(lifetime.Token); if (!lifetime.IsCancellationRequested) windows = result; }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
     }

@@ -4,7 +4,7 @@ using Erp.UI.Shared.Security;
 
 namespace Erp.App.Web.Security;
 
-public sealed class PermissionWindowRegistry(IWindowRegistry inner, ICurrentUser currentUser) : IWindowRegistry, IPermissionRefreshNotifier
+public sealed class PermissionWindowRegistry(IWindowRegistry inner, ICurrentUser currentUser, IConfiguration? configuration = null) : IWindowRegistry, IPermissionRefreshNotifier
 {
     public event Action? Changed
     {
@@ -17,6 +17,10 @@ public sealed class PermissionWindowRegistry(IWindowRegistry inner, ICurrentUser
     public async Task<IReadOnlyList<WindowDescriptor>> GetWindowsAsync(CancellationToken cancellationToken)
     {
         var windows = await inner.GetWindowsAsync(cancellationToken);
+        if (configuration?.GetValue("Security:Enabled", true) == false)
+            return windows.Where(window => !window.Code.StartsWith("security-", StringComparison.OrdinalIgnoreCase)
+                && window.PermissionKey?.StartsWith("security", StringComparison.OrdinalIgnoreCase) != true
+                && window.ComponentType.Namespace != "Erp.UI.Shared.Security").ToList();
         return windows.AllowedFor(currentUser);
     }
 }

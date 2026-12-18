@@ -1,0 +1,37 @@
+@* ErpLookupPicker<T> — type-ahead autocomplete over Name/Code with «نام — کد» display (Rahkaran lookups). *@
+@using Erp.UI.Shared.Desktop.State
+@using Erp.UI.Shared.Forms
+@typeparam T
+
+<ErpAutocomplete T="T"
+                 Value="@Value" ValueChanged="@ValueChanged"
+                 Label="@Label" Placeholder="@Placeholder" Disabled="@Disabled" Clearable="true"
+                 ResetValueOnEmptyText="true" MaxItems="null" MinCharacters="0"
+                 SearchFunc="@SearchAsync" ToStringFunc="@Display" NoItemsTemplate="@NoItemsTemplate">
+</ErpAutocomplete>
+
+@code {
+    [Parameter] public IReadOnlyList<T>? Items { get; set; }
+    [Parameter] public Func<T, string> TitleFunc { get; set; } = static _ => "";
+    [Parameter] public Func<T, string?> CodeFunc { get; set; } = static _ => null;
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string? Placeholder { get; set; } = "انتخاب کنید…";
+    [Parameter] public T? Value { get; set; }
+    [Parameter] public EventCallback<T> ValueChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public RenderFragment? NoItemsTemplate { get; set; }
+
+    private Task<IEnumerable<T>> SearchAsync(string search, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var term = SalesNumber.Normalize(search).Trim();
+        var items = Items ?? [];
+        return Task.FromResult(items.Where(x => term.Length == 0
+            || SalesNumber.Normalize(TitleFunc(x)).Contains(term, StringComparison.CurrentCultureIgnoreCase)
+            || (CodeFunc(x) is { Length: > 0 } code && SalesNumber.Normalize(code).Contains(term, StringComparison.OrdinalIgnoreCase))));
+    }
+
+    private string Display(T value) => value is null
+        ? ""
+        : PersianDigits.Format(CodeFunc(value) is { Length: > 0 } code ? $"{TitleFunc(value)} — {code}" : TitleFunc(value));
+}

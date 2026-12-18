@@ -6,6 +6,7 @@ using Erp.Contracts.Security;
 
 namespace Erp.Api.Tests;
 
+[Collection("API configuration")]
 public class SecurityApiTests(ErpApiFactory factory) : IClassFixture<ErpApiFactory>
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
