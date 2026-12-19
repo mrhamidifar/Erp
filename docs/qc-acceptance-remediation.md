@@ -270,3 +270,13 @@ Branch: `fix/qc-acceptance` (from `main` @ `bc4fe46`). Scope: QC01..QC08 + compo
 
 ### وضعیت
 - رفع ظاهری/UX طبق تصمیم مالک انجام و روی 5088/5188 اثبات شد؛ **خطای نماها روی Erp2 تا اجرای migration با تأیید مالک/معمار باز است** (بدون migration روی Erp2). بدون merge/push؛ فقط commit محلی.
+
+## پیگیری دستور مالک: رفع ریشه‌ای خطای نماهای ذخیره‌شده روی Erp2 — preflight و درخواست مجوز migration (2026-12-19)
+- **تکرار تشخیص read-only (بدون تغییر):** schema `ui` در Erp2 نیست؛ `ui.__EFMigrationsHistory`/`ui.UserGridView`/`ui.UserPinnedRecord` وجود ندارند؛ `dbo.__EFMigrationsHistory` فقط `InitialSecurity` و `ERP052IntegerKeysAndAudit`؛ خطای زندهٔ API: `Invalid object name 'ui.UserGridView'` (و `ui.UserPinnedRecord` برای pins). این خطای واقعی سرور است و با مخفی‌کردن پیام رفع نمی‌شود؛ تنها راه ریشه‌ای، اعمال migration جامانده روی Erp2 است.
+- **preflight فقط‌خواندنی (scratch/ui-schema-probe):** هدف `192.168.11.82 / Erp2`؛ principal `security.User.Id` از نوع `int NOT NULL PK` با یک ردیف (`admin`)؛ هیچ جدول/شمای مشابه `ui` در هیچ schema وجود ندارد؛ login برنامه مجوزهای `CREATE SCHEMA=1` و `CREATE TABLE=1` (نقش `db_owner`) را دارد؛ `dotnet ef migrations has-pending-model-changes --context UiPreferencesDbContext` → «No changes have been made to the model since the last migration».
+- **اسکریپت تولیدشده (بدون اجرا):** `docs/ui-preferences-migration.sql` (۷۹ خط) — فقط DDL افزاینی: `CREATE SCHEMA [ui]`، `ui.__EFMigrationsHistory`، `ui.UserGridView` و `ui.UserPinnedRecord` با ایندکس‌های یکتا/معمولی و FK به `security.User(Id)`، سپس یک INSERT در `ui.__EFMigrationsHistory` برای `20261219065158_CreateUiPreferences`. هیچ DROP/ALTER/UPDATE/DELETE روی جداول موجود (sales/security) ندارد؛ کاربر یا نمای موجودی در Erp2 برای از دست رفتن وجود ندارد (schema اصلاً نبوده).
+- **دستور اعمال (پس از مجوز صریح):**
+  `dotnet ef database update --project src/Erp.Infrastructure --startup-project src/Erp.Infrastructure --context UiPreferencesDbContext` (یا اجرای اسکریپت `docs/ui-preferences-migration.sql` روی Erp2).
+- **وضعیت:** تا این لحظه **هیچ migration یا تغییری روی Erp2 اجرا نشده** و اجرای remote متوقف و منتظر approval است.
+- **تست‌های افزوده در همین پیگیری:** «جدول مستقل از preference» (در تست failure+retry علاوه بر ردیف/فیلتر، export هم با همان state و pageSize=100 هنگام خطای store انجام می‌شود) و `Saved_view_save_failure_stays_inside_the_tool_and_grid_stays_usable` (خطای ذخیره فقط داخل پنل، بدون بنر، گرید و فیلتر سالم). build 0/0؛ تست‌ها **270 passed + 1 skipped** (UI.Shared 136).
+- پنل فیلتر بیرونی حذف‌شده و ابزار جمع‌وجور «تنظیمات ذخیره‌شدهٔ جدول»/سازگاری legacy از commit `81b0bce` بدون تغییر و روی 5088 فعال است.

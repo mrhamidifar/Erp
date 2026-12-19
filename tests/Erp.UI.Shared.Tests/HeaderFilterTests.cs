@@ -257,6 +257,11 @@ public sealed class HeaderFilterTests
         await cut.InvokeAsync(() => cut.Find("[data-filter-apply]").Click());
         cut.WaitForState(() => api.Paths.Any(p => Decoded(p).Contains("filters=statusId:equals:1", StringComparison.Ordinal)));
 
+        // جدول/خروجی مستقل از preference: حتی هنگام خطای ذخیره‌سازی نماها، export همان state را می‌گیرد
+        await cut.InvokeAsync(() => cut.Find("[data-export-excel]").Click());
+        cut.WaitForState(() => api.Paths.Any(p => p.Contains("pageSize=100", StringComparison.Ordinal)
+            && Decoded(p).Contains("filters=statusId:equals:1", StringComparison.Ordinal)));
+
         // خطا و retry فقط در بخش تنظیمات ذخیره‌شده
         await cut.InvokeAsync(() => cut.Find("[data-grid-save-view]").Click());
         cut.WaitForState(() => cut.FindAll("[data-saved-views-panel]").Count == 1);
@@ -273,6 +278,31 @@ public sealed class HeaderFilterTests
         Assert.NotEmpty(cut.FindAll("tbody tr"));
     }
 
+
+    [Fact]
+    public async Task Saved_view_save_failure_stays_inside_the_tool_and_grid_stays_usable()
+    {
+        var api = new SalesOrderInteractionTests.FakeSalesApi();
+        var store = new FlakyGridViewStore(); // GetAsync succeeds (empty), SaveAsync throws
+        await using var ctx = Context(api, store);
+        var cut = await RenderListAsync(ctx);
+
+        await cut.InvokeAsync(() => cut.Find("[data-grid-save-view]").Click());
+        cut.WaitForState(() => cut.FindAll("[data-saved-views-panel]").Count == 1);
+        cut.Find("[data-saved-views-panel] input").Input("نمای خطادار");
+        await cut.InvokeAsync(() => cut.Find("[data-view-save-confirm]").Click());
+        cut.WaitForState(() => cut.FindAll("[data-views-error]").Count == 1);
+        Assert.Empty(cut.FindAll("[data-view-error]"));
+        Assert.NotEmpty(cut.FindAll("tbody tr"));
+        Assert.Single(cut.FindAll("[data-views-retry]"));
+
+        await cut.InvokeAsync(() => cut.Find("[data-col-filter='orderNumber']").Click());
+        cut.WaitForState(() => cut.FindAll("[data-filter-popup='orderNumber']").Count == 1);
+        cut.Find("[data-filter-value]").Input("0526");
+        await cut.InvokeAsync(() => cut.Find("[data-filter-apply]").Click());
+        cut.WaitForState(() => api.Paths.Any(p => Decoded(p).Contains("filters=orderNumber:contains:0526", StringComparison.Ordinal)));
+    }
+
     private sealed class FlakyGridViewStore : IErpGridViewStore
     {
         public int Failures;
@@ -282,7 +312,8 @@ public sealed class HeaderFilterTests
             if (Failures > 0) return Task.FromException<IReadOnlyList<Components.ErpGridView>>(new InvalidOperationException("server error"));
             return Task.FromResult<IReadOnlyList<Components.ErpGridView>>(Views.ToList());
         }
-        public Task<Components.ErpGridView> SaveAsync(string gridKey, Components.ErpGridView view, CancellationToken cancellationToken = default) => throw new InvalidOperationException("not used in this test");
+        public Task<Components.ErpGridView> SaveAsync(string gridKey, Components.ErpGridView view, CancellationToken cancellationToken = default) =>
+            Task.FromException<Components.ErpGridView>(new InvalidOperationException("server error"));
         public Task DeleteAsync(int id, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }
