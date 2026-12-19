@@ -10,8 +10,8 @@
 <div dir="rtl" class="pa-4" data-testid="sales-order-list">
 @if (selectedId is { } id)
 {
-    <MudButton OnClick="Back" StartIcon="@Icons.Material.Filled.ArrowRight">بازگشت به لیست سفارشات</MudButton>
-    <SalesOrderWindow @key="(id, edit, copy)" OrderId="id" StartEditable="edit" CopyAsNew="copy" />
+    <MudButton data-back-to-list OnClick="BackAsync" StartIcon="@Icons.Material.Filled.ArrowRight">بازگشت به لیست سفارشات</MudButton>
+    <SalesOrderWindow @key="(id, edit, copy)" @ref="orderForm" OrderId="id" StartEditable="edit" CopyAsNew="copy" />
 }
 else
 {
@@ -110,6 +110,7 @@ else
 
 @code {
     private ErpDataGrid<SalesOrderListRow>? grid;
+    private SalesOrderWindow? orderForm;
     private IReadOnlyList<ErpExportColumn<SalesOrderListRow>> ExportCols =>
     [
         new("شماره سفارش", x => PersianDigits.Format(x.OrderNumber)),
@@ -265,5 +266,18 @@ else
     }
     private void Open(DataGridRowClickEventArgs<SalesOrderListRow> args) => (selectedId, edit, copy) = (args.Item.Id, false, false);
     private void OpenEdit(int id) => (selectedId, edit, copy) = (id, true, false);
-    private void Back() => (selectedId, edit, copy) = (null, false, false);
+    private async Task BackAsync()
+    {
+        if (orderForm is null)
+        {
+            (selectedId, edit, copy) = (null, false, false);
+            return;
+        }
+        await orderForm.RequestBackAsync(() =>
+        {
+            (selectedId, edit, copy) = (null, false, false);
+            StateHasChanged();
+            return Task.CompletedTask;
+        });
+    }
 }

@@ -14,7 +14,7 @@
         <div class="erp-close-confirm" role="alertdialog" aria-label="تأیید خروج" data-close-confirm>
             <MudText Typo="Typo.body2">تغییرات ثبت‌نشده دارید. بدون ذخیره بسته شود؟</MudText>
             <div class="erp-close-confirm-actions">
-                <MudButton data-close-confirm-ok Color="Color.Error" Variant="Variant.Filled" OnClick="CloseAnyway">بستن بدون ذخیره</MudButton>
+                <MudButton data-close-confirm-ok Color="Color.Error" Variant="Variant.Filled" OnClick="ConfirmCloseAsync">بستن بدون ذخیره</MudButton>
                 <MudButton data-close-confirm-cancel Variant="Variant.Outlined" OnClick="CancelCloseConfirm">انصراف</MudButton>
             </div>
         </div>
@@ -47,6 +47,7 @@
     private string? lastNotified;
     private bool pendingCloseConfirm;
     private bool guardRegistered;
+    private Func<Task>? confirmAction;
 
     protected override void OnParametersSet()
     {
@@ -73,16 +74,38 @@
     {
         if (!IsDirty) return true;
         pendingCloseConfirm = true;
+        confirmAction = null;
         await InvokeAsync(StateHasChanged);
         return false;
     }
 
-    private void CancelCloseConfirm() => pendingCloseConfirm = false;
+    /// <summary>درخواست بستن/بازگشت از کامپوننت والد (مثلاً فرم inline داخل لیست): اگر dirty باشد تأیید می‌پرسد و بعد اکشن والد را اجرا می‌کند.</summary>
+    public async Task<bool> RequestCloseFromParentAsync(Func<Task> afterDiscard)
+    {
+        if (!IsDirty)
+        {
+            await afterDiscard();
+            return true;
+        }
+        pendingCloseConfirm = true;
+        confirmAction = afterDiscard;
+        await InvokeAsync(StateHasChanged);
+        return false;
+    }
 
-    private void CloseAnyway()
+    private void CancelCloseConfirm()
     {
         pendingCloseConfirm = false;
-        Window?.State.Close(Window.WindowId);
+        confirmAction = null;
+    }
+
+    private async Task ConfirmCloseAsync()
+    {
+        pendingCloseConfirm = false;
+        var action = confirmAction;
+        confirmAction = null;
+        if (action is not null) await action();
+        else if (Window is not null) Window.State.Close(Window.WindowId);
     }
 
     public void Dispose()

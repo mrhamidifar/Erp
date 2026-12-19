@@ -1,7 +1,9 @@
 using Bunit;
 using Erp.Contracts.Sales;
 using Erp.UI.Shared.Components;
+using Erp.UI.Shared.Desktop.State;
 using Erp.UI.Shared.Sales;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Extensions;
@@ -370,6 +372,114 @@ public sealed class SalesOrderInteractionTests
         Assert.Equal("یادداشت قلم", item.Notes);
     }
 
+    [Fact]
+    public async Task Failed_create_keeps_dirty_guard_and_shows_persian_error()
+    {
+        var api = new FakeSalesApi();
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderWindow>();
+        await FillMinimalOrderAsync(cut, api);
+        api.CreateError = new InvalidOperationException("network down");
+        cut.Find("[data-register]").Click();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find(".mud-alert")));
+        Assert.Contains("انجام درخواست ناموفق", cut.Find(".mud-alert").TextContent);
+        Assert.NotNull(cut.Find("[data-dirty-dot]"));
+        Assert.True(cut.FindComponent<ErpCrudPage>().Instance.IsDirty);
+    }
+
+    [Fact]
+    public async Task Failed_update_keeps_dirty_and_form_remains_editable()
+    {
+        var api = new FakeSalesApi();
+        await api.CreateAsync(new("", 20001, new(2026, 12, 13), 1, null, [new(410001, 2, 2, null)], 997));
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderWindow>(p => p.Add(x => x.OrderId, 67891).Add(x => x.StartEditable, true));
+        cut.WaitForAssertion(() => Assert.False(cut.Find("input[data-quantity]").HasAttribute("disabled")));
+        cut.Find("input[data-quantity]").Input("۷");
+        api.UpdateError = new InvalidOperationException("update failed");
+        cut.Find("[data-register]").Click();
+        cut.WaitForAssertion(() => Assert.Contains("انجام درخواست ناموفق", cut.Find(".mud-alert").TextContent));
+        Assert.NotNull(cut.Find("[data-dirty-dot]"));
+        Assert.True(cut.FindComponent<ErpCrudPage>().Instance.IsDirty);
+        Assert.Contains("ذخیره تغییرات", cut.Find("[data-register]").TextContent);
+        Assert.False(cut.Find("[data-register]").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public async Task Readback_failure_after_create_keeps_dirty_and_never_resubmits()
+    {
+        var api = new FakeSalesApi();
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderWindow>();
+        await FillMinimalOrderAsync(cut, api);
+        api.OrderReadError = new InvalidOperationException("readback failed");
+        cut.Find("[data-register]").Click();
+        cut.WaitForAssertion(() => Assert.Contains("انجام درخواست ناموفق", cut.Find(".mud-alert").TextContent));
+        Assert.NotNull(api.Created);
+        Assert.NotNull(cut.Find("[data-dirty-dot]"));
+        Assert.True(cut.FindComponent<ErpCrudPage>().Instance.IsDirty);
+        Assert.True(cut.Find("[data-register]").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public async Task Inline_edit_back_requires_confirmation_while_dirty()
+    {
+        var api = new FakeSalesApi();
+        await api.CreateAsync(new("", 20001, new(2026, 12, 13), 1, null, [new(410001, 2, 2, null)], 997));
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderListWindow>();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("tbody tr")));
+        cut.Find("[data-edit]").Click();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid='sales-order-window']")));
+        cut.WaitForAssertion(() => Assert.False(cut.Find("input[data-quantity]").HasAttribute("disabled")));
+        cut.Find("input[data-quantity]").Input("۷");
+        cut.Find("[data-back-to-list]").Click();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-close-confirm]")));
+        Assert.NotNull(cut.Find("[data-testid='sales-order-window']"));
+        cut.Find("[data-close-confirm-cancel]").Click();
+        Assert.NotNull(cut.Find("[data-testid='sales-order-window']"));
+        cut.Find("[data-back-to-list]").Click();
+        cut.Find("[data-close-confirm-ok]").Click();
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid='sales-order-window']")));
+        Assert.NotEmpty(cut.FindAll("[data-testid='sales-order-list']"));
+    }
+
+    [Fact]
+    public async Task Dirty_form_after_failed_save_blocks_window_close()
+    {
+        var state = new DesktopState();
+        var descriptor = (await new Erp.UI.Shared.Registry.InMemoryWindowRegistry().GetWindowsAsync(CancellationToken.None)).First();
+        var window = state.Open(descriptor);
+        var api = new FakeSalesApi();
+        await using var ctx = Context(api);
+        var cut = ctx.Render<CascadingValue<WindowContext>>(p => p
+            .Add(x => x.Value, new WindowContext(state, window.Id))
+            .Add(x => x.ChildContent, (RenderFragment)(builder =>
+            {
+                builder.OpenComponent<SalesOrderWindow>(0);
+                builder.CloseComponent();
+            })));
+        await FillMinimalOrderAsync(cut.FindComponent<SalesOrderWindow>(), api);
+        api.CreateError = new InvalidOperationException("save failed");
+        await cut.InvokeAsync(() => cut.FindComponent<SalesOrderWindow>().Find("[data-register]").Click());
+        cut.WaitForAssertion(() => Assert.True(cut.FindComponent<ErpCrudPage>().Instance.IsDirty));
+        var allowed = await cut.InvokeAsync(() => state.RequestCloseAsync(window.Id));
+        Assert.False(allowed);
+        Assert.Contains(state.Windows, w => w.Id == window.Id);
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-close-confirm]")));
+    }
+
+    private static async Task FillMinimalOrderAsync(IRenderedComponent<SalesOrderWindow> cut, FakeSalesApi api)
+    {
+        var customer = cut.FindComponents<MudAutocomplete<SalesLookup>>()[0];
+        await cut.InvokeAsync(() => customer.Instance.ValueChanged.InvokeAsync(new SalesLookup(20001, "مشتری آزمایشی", "C-01")));
+        var salesType = cut.FindComponents<MudSelect<int?>>().Single(x => x.Instance.Label == "نوع فروش");
+        await cut.InvokeAsync(() => salesType.Instance.ValueChanged.InvokeAsync((int?)1));
+        await cut.InvokeAsync(() => cut.FindComponents<MudSelect<long?>>().Single().Instance.ValueChanged.InvokeAsync((long?)997));
+        await cut.InvokeAsync(() => cut.FindComponents<MudAutocomplete<SalesProductLookup>>()[0].Instance.ValueChanged.InvokeAsync(api.Products[0]));
+        cut.Find("input[data-quantity]").Input("۱۲٫۵");
+    }
+
     internal sealed class FakeSalesApi : ISalesApi
     {
         public List<string> Paths { get; } = [];
@@ -378,6 +488,9 @@ public sealed class SalesOrderInteractionTests
         public int? DeletedId { get; private set; }
         public Func<string, Task<List<SalesProductLookup>>>? ProductLoader { get; set; }
         public SalesOrderResponse? Existing { get; set; }
+        public Exception? CreateError { get; set; }
+        public Exception? UpdateError { get; set; }
+        public Exception? OrderReadError { get; set; }
         public List<SalesProductLookup> Products { get; } = Enumerable.Range(1, 25).Select(i => new SalesProductLookup(410000 + i, $"کالای آزمایشی {i}", $"SKU-{i:000}", UnitId: 2, UnitName: "کیلوگرم")).ToList();
         public async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken = default)
         {
@@ -389,18 +502,20 @@ public sealed class SalesOrderInteractionTests
                 "/api/sales/configuration" => new SalesConfiguration([new(1, "داخلی")], [new(2, "کیلوگرم")], [new(1, "ثبت شده")]),
                 _ when path.Contains("/products", StringComparison.Ordinal) => ProductLoader is null ? Products : await ProductLoader(path),
                 _ when path.StartsWith("/api/sales/orders?", StringComparison.Ordinal) => new SalesOrderPage([new(67891, "052680001", 20001, "مشتری آزمایشی", 997, new(2026, 12, 13), 1, 2)], 1, 1, 20),
-                _ when path.StartsWith("/api/sales/orders/", StringComparison.Ordinal) => Existing is not null ? Existing : Response(Created!),
+                _ when path.StartsWith("/api/sales/orders/", StringComparison.Ordinal) => OrderReadError is not null ? throw OrderReadError : Existing is not null ? Existing : Response(Created!),
                 _ => throw new InvalidOperationException(path)
             };
             return (T)result;
         }
         public Task<SalesOrderResponse> CreateAsync(CreateSalesOrderRequest request, CancellationToken cancellationToken = default)
         {
+            if (CreateError is not null) return Task.FromException<SalesOrderResponse>(CreateError);
             Created = request;
             return Task.FromResult(Response(request));
         }
         public Task<SalesOrderResponse> UpdateAsync(int id, UpdateSalesOrderRequest request, CancellationToken cancellationToken = default)
         {
+            if (UpdateError is not null) return Task.FromException<SalesOrderResponse>(UpdateError);
             Updated = request;
             return Task.FromResult(Response(request));
         }
