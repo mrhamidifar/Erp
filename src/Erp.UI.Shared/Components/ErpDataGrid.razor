@@ -549,8 +549,7 @@
         var titles = columns.Select(c => c.Title).ToList();
         (titles[index], titles[target]) = (titles[target], titles[index]);
         SetColumnOrderState(titles);
-        ApplyColumnOrder(titles);
-        await Task.CompletedTask;
+        await ApplyColumnOrderAsync(titles);
         StateHasChanged();
     }
 
@@ -560,32 +559,32 @@
         columnOrder.AddRange(titles);
     }
 
-    private void ApplyColumnOrder(IReadOnlyList<string> titles)
+    private async Task ApplyColumnOrderAsync(IReadOnlyList<string> titles)
     {
+        // MudDataGrid 9 keeps the rendered order in its own RenderedColumns list, driven by the
+        // Column<T>.Order parameter. Setting the property directly (reflection) bypasses the
+        // parameter pipeline and never reorders the DOM, so apply Order through the column
+        // component's parameters; the grid normalizes the order on its next render.
         var rendered = RenderedColumns().ToList();
+        var assigned = new HashSet<string>(StringComparer.Ordinal);
         var order = 0;
         foreach (var title in titles)
         {
             var column = rendered.FirstOrDefault(c => string.Equals(ColumnTitle(c), title, StringComparison.Ordinal));
-            if (column is not null) SetColumnOrder(column, order++);
+            if (column is null || !assigned.Add(title)) continue;
+            await SetColumnOrderAsync(column, order++);
         }
         foreach (var column in rendered)
         {
             var title = ColumnTitle(column);
-            if (!string.IsNullOrEmpty(title) && !titles.Contains(title, StringComparer.Ordinal)) SetColumnOrder(column, order++);
+            if (!string.IsNullOrEmpty(title) && assigned.Add(title)) await SetColumnOrderAsync(column, order++);
         }
     }
 
-    private static void SetColumnOrder(Column<T> column, int order)
+    private static async Task SetColumnOrderAsync(Column<T> column, int order)
     {
-        var property = column.GetType().GetProperty("Order");
-        if (property?.CanWrite != true) return;
-        try
-        {
-            var targetType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
-            property.SetValue(column, Convert.ChangeType(order, targetType, System.Globalization.CultureInfo.InvariantCulture));
-        }
-        catch (Exception) { }
+        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { ["Order"] = order });
+        await column.SetParametersAsync(parameters);
     }
 
     private static async Task SetColumnHiddenAsync(Column<T> column, bool hide)
@@ -617,7 +616,7 @@
             if (view.ColumnOrder is { Count: > 0 })
             {
                 SetColumnOrderState(view.ColumnOrder);
-                ApplyColumnOrder(view.ColumnOrder);
+                await ApplyColumnOrderAsync(view.ColumnOrder);
             }
             if (ApplyFilters is not null && view.Filters is not null) await ApplyFilters(view.Filters);
             var sorted = false;

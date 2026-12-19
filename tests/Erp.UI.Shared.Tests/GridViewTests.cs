@@ -147,6 +147,53 @@ public sealed class GridViewTests
     }
 
     [Fact]
+    public async Task Applying_saved_view_reorders_rendered_headers_and_cells()
+    {
+        var store = new InMemoryGridViewStore();
+        await store.SaveAsync("ordered-grid", new ErpGridView("مرتب", [], null, false, null, 0, "ordered-grid", ["مقدار", "نام"]));
+        var rows = new[] { new Row(1, "الف", 7m) };
+        RenderFragment columns = builder =>
+        {
+            builder.OpenComponent<PropertyColumn<Row, string>>(0);
+            builder.AddAttribute(1, "Property", (Expression<Func<Row, string>>)(r => r.Name));
+            builder.AddAttribute(2, "Title", "نام");
+            builder.CloseComponent();
+            builder.OpenComponent<PropertyColumn<Row, decimal>>(3);
+            builder.AddAttribute(4, "Property", (Expression<Func<Row, decimal>>)(r => r.Qty));
+            builder.AddAttribute(5, "Title", "مقدار");
+            builder.CloseComponent();
+        };
+        await using var ctx = Context(store);
+        var cut = ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.GridKey, "ordered-grid")
+            .Add(x => x.Columns, columns)
+            .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
+                Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length })));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("tbody tr")));
+        static string[] Headers(BunitContext ctx, IRenderedComponent<ErpDataGrid<Row>> cut) =>
+            [.. cut.FindAll("thead th").Select(x => x.TextContent.Trim()).Where(t => t.Length > 0)];
+        static string[] Cells(IRenderedComponent<ErpDataGrid<Row>> cut) =>
+            [.. cut.FindAll("tbody tr")[0].QuerySelectorAll("td").Select(x => x.TextContent.Trim()).Where(t => t.Length > 0)];
+        Assert.Equal(["نام", "مقدار"], Headers(ctx, cut));
+        Assert.Equal(["الف", "7"], Cells(cut));
+
+        await cut.InvokeAsync(() => cut.Find("[data-grid-view='مرتب']").Click());
+        cut.WaitForAssertion(() => Assert.Equal(["مقدار", "نام"], Headers(ctx, cut)));
+        Assert.Equal(["7", "الف"], Cells(cut));
+
+        // Full refresh: a brand-new grid instance backed by the same store still renders the saved order after apply.
+        var refreshed = ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.GridKey, "ordered-grid")
+            .Add(x => x.Columns, columns)
+            .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
+                Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length })));
+        refreshed.WaitForAssertion(() => Assert.NotEmpty(refreshed.FindAll("tbody tr")));
+        await refreshed.InvokeAsync(() => refreshed.Find("[data-grid-view='مرتب']").Click());
+        refreshed.WaitForAssertion(() => Assert.Equal(["مقدار", "نام"], Headers(ctx, refreshed)));
+        Assert.Equal(["7", "الف"], Cells(refreshed));
+    }
+
+    [Fact]
     public async Task Grid_view_delete_removes_item_from_store()
     {
         var store = new InMemoryGridViewStore();
