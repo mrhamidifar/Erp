@@ -66,7 +66,7 @@ public sealed class SalesOrderInteractionTests
         Assert.Equal(410025, Assert.Single((await product.Instance.SearchFunc!("SKU-۰۲۵", default)!)!).Id);
         product.Find("input").Input("SKU-025");
         provider.WaitForAssertion(() => Assert.Single(provider.FindAll(".mud-list-item")));
-        provider.Find(".mud-list-item").Click();
+        await cut.InvokeAsync(() => provider.Find(".mud-list-item").Click());
         cut.Find("[data-add-row]").Click();
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindComponents<MudAutocomplete<SalesProductLookup>>().Count));
         Assert.Equal(api.Products[24], cut.FindComponents<MudAutocomplete<SalesProductLookup>>()[0].Instance.GetState(x => x.Value));
@@ -580,7 +580,7 @@ public sealed class SalesOrderInteractionTests
             object result = path switch
             {
                 "/api/sales/customers?state=2" => new List<SalesLookup> { new(20001, "مشتری آزمایشی", "C-01") },
-                "/api/sales/product-groups?groupingId=576" => new List<SalesLookup> { new(997, "گروه اصلی"), new(998, "گروه دوم") },
+                "/api/sales/product-groups?groupingId=576" => new List<SalesLookup> { new(997, "گروه اصلی", "G-01"), new(998, "گروه دوم", "G-02") },
                 "/api/sales/configuration" => new SalesConfiguration([new(1, "داخلی")], [new(2, "کیلوگرم")], [new(1, "ثبت شده")]),
                 _ when path.Contains("/products", StringComparison.Ordinal) => ProductLoader is null ? Products : await ProductLoader(path),
                 _ when path.StartsWith("/api/sales/orders?", StringComparison.Ordinal) => OrdersPage(path),

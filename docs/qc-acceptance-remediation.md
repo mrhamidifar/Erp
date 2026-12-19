@@ -41,3 +41,31 @@ Branch: `fix/qc-acceptance` (from `main` @ `bc4fe46`). Scope: QC01..QC08 + compo
 - **Readback SQL:** `ui_tables=3`، `ui_fks=8`، `ui_indexes=8`؛ `orders=106`؛ `views_active=1` (`نمای QC`)؛ `pins_active=1` (`sales-order/106`). داده‌های تست در همین DB disposable باقی است.
 - **محدودیت/ادعای تست‌نشده این جلسه:** QC03 با fault injection مرورگری و QC04/QC05/QC06 روی مرورگر در این جلسه دوباره اجرا نشدند؛ پوشش آن‌ها مستند به تست‌های خودکار commitهای مربوط و شواهد QC قبلی است. پوشش UI امنیت با `Security:Enabled=true`، autosave، AI و proforma همچنان خارج/معوق است. تغییر وضعیت گروهی عمداً بدون قرارداد مصوب سیم‌کشی نشد (تست `Bulk_status_is_not_wired_without_approved_transition_contract` آن را تأیید می‌کند).
 - محیط ایزوله Web/API روی پورت‌های ۵۱۸۸/۵۱۹۵ روشن است؛ پورت‌های ۵۰۸۸/۵۰۹۱ دست‌نخورده ماندند.
+
+## QC09 — فیلترهای مشتری و گروه لیست سفارشات — 2026-12-19
+
+### علت واقعی
+- در `SalesOrderListWindow.razor` فیلترهای مشتری و گروه هنوز `ErpSelect` بودند (select معمولی با input فقط‌خواندنی و بدون typeahead)، بنابراین تایپ نام/کد و جست‌وجوی واقعی وجود نداشت.
+- علاوه بر آن، در shared autocomplete (`ErpLookupPicker`) انتخاب قبلی هنگام تایپ متن آزاد پاک نمی‌شد و Reset هم متن تایپ‌شدهٔ بدون انتخاب را پاک نمی‌کرد؛ هر دو در تست regression و بازآزمون مرورگری واقعی دیده و رفع شدند.
+
+### اصلاح
+- `SalesOrderListWindow.razor`: فیلترهای مشتری و گروه به `ErpLookupPicker<SalesLookup>` مشترک تبدیل شدند؛ `customerId`/`groupId` واقعی، `Search`، `Reset`، Capture/Apply نمای ذخیره‌شده و rehydration مقدار انتخابی حفظ شد. `Reset` و اعمال نمای ذخیره‌شده با revision key، متن تایپ‌شده/بدون‌انتخاب را هم پاک می‌کنند.
+- `ErpLookupPicker.razor` و `ErpAutocomplete.razor`: کنترل متن نمایش/جست‌وجو، جست‌وجوی نام/کد با `SalesNumber.Normalize` (ارقام فارسی/لاتین)، پاک‌کردن انتخاب قبلی هنگام تایپ متن آزاد (عدم اعمال ID قدیمی)، پشتیبانی خروجی نمایش «نام — کد»، `Class` و `NoItemsTemplate`.
+- `tests/Erp.UI.Shared.Tests/Qc09SalesOrderListFilterTests.cs`: ۵ تست regression شامل autocomplete/جست‌وجوی نام و کد و ارقام فارسی، انتخاب با تایپ و ارسال customerId/groupId، clear/reset، متن آزاد بدون ID قبلی، no-match و نوشتن/rehydrate نمای ذخیره‌شده. fixture گروه‌ها در `SalesOrderInteractionTests.cs` کد گرفت و کلیک popup در تست موجود پایدارتر شد.
+
+### Regression (قبل از fix fail، بعد از fix pass)
+- ۵ تست جدید QC09 قبل از اصلاح همگی fail شدند (RED)؛ پس از اصلاح pass شدند.
+- مورد Reset متن آزاد بعداً در بازآزمون مرورگری کشف و ابتدا به‌صورت تست fail اضافه شد (`Actual: "ناموجود-xyz"` به‌جای خالی) و سپس با revision key اصلاح و pass شد.
+- `dotnet build Erp.sln`: **0 Warning / 0 Error**.
+- `dotnet test Erp.sln --no-build`: **248 Passed / 0 Failed / 1 Skipped**؛ تفکیک: Application 18، Domain 23، App.Web 22، Infrastructure 25 (+1 skip تست SQL opt-in)، UI.Shared 126 (شامل ۵ تست جدید QC09)، Api 34.
+
+### بازآزمون مرورگری واقعی (Web `https://localhost:5188`، API `http://127.0.0.1:5195`، DB disposable `ERP_QC_Fix_5371d35f26`)
+- سرویس‌های ایزوله پس از build نهایی ری‌استارت و با همان env قبلی تأیید شدند؛ پورت‌های اصلی ۵۰۸۸/۵۰۹۱ و config آن‌ها دست‌نخورده ماند. Erp2 و راهکاران هیچ mutation/schema/backend جدیدی نداشتند.
+- **DOM:** هر دو فیلتر در `.sales-list-filters` ورودی تایپ‌پذیر با `aria-autocomplete="list"` و بدون `readonly` هستند؛ `ErpSelect` حذف شد.
+- **جست‌وجو/انتخاب واقعی:** تایپ کد `41000` → نمایش «واریزی نامعلوم — ۴۱۰۰۰»، تایپ `41001` → «وکیوم قائم (امیر متوسلیان) — ۴۱۰۰۱»، تایپ `PVC` → «PVC — ۱»، تایپ `CLING` → «CLING — ۳»، و تایپ کد با ارقام فارسی `۴۱۰۰۱` همان نتیجه را داد.
+- **اثبات فیلتر customerId/groupId:** انتخاب مشتری `41001` (id=7 بدون سفارش) + جستجو ⇒ گرید خالی («یافت نشد»)؛ clear واقعی دکمهٔ clear مشتری + جستجو ⇒ بازگشت ۲۰ ردیف صفحهٔ اول با حفظ گروه PVC؛ انتخاب مشتری `41000` (id=127) + گروه `CLING` (id=999 بی سفارش) + جستجو ⇒ گرید خالی؛ Reset ⇒ هر دو ورودی خالی و بازگشت ۱۰۶ رکورد. readback مستقیم API همین ترکیب‌ها را تأیید کرد: `customerId=7: 0`، `customerId=127: 106`، `customerId=127&headerProductGroupId=999: 0`، `customerId=127&headerProductGroupId=997: 106`.
+- **کیبورد واقعی:** تایپ `41001` و سپس ArrowDown + Enter با رویداد واقعی CDP مقدار «وکیوم قائم (امیر متوسلیان) — ۴۱۰۰۱» را انتخاب کرد و جستجو گرید خالی (id=7) را نشان داد.
+- **no-match:** تایپ `ناموجود-xyz` پیام «مشتری یافت نشد.» را در popover نشان داد و هیچ آیتمی نداشت.
+- **متن آزاد:** پس از انتخاب مشتری id=7، تایپ متن آزاد `ناموجود-xyz` بدون انتخاب و جستجو ⇒ ID قبلی اعمال نشد و ۲۰ ردیف صفحهٔ اول (۱۰۶ کل) برگشت؛ سپس Reset متن آزاد را هم خالی کرد.
+- **نمای ذخیره‌شده:** با مشتری `41000` و گروه `PVC` ذخیرهٔ نمای `QC09-View-Evidence` انجام شد؛ API readback فیلترهای `{"customerId":"127","groupId":"997"}` را برگرداند؛ پس از Reset و اعمال نما، هر دو ورودی دوباره مقدار انتخابی را نشان دادند. نمای شاهد سپس حذف شد و فقط نمای قبلی `نمای QC` باقی ماند.
+- **شواهد:** اسکرین‌شات‌ها و DOM متنی/JSON در `/home/mr/.hermes/profiles/erp-developer/cache/scratch/qc09-evidence/` ذخیره شد: `01-initial-autocomplete.png`، `01-filters.json`، `02-selected-customer-group.png`، `03-customer-filter-empty.png`، `04-customer-clear.png`، `05-group-filter-empty.png`، `06-reset.png`، `07-keyboard-selected.png`، `08-nomatch.png`، `09-free-text-no-stale-id.png`، `10-view-saved.png`، `11-view-rehydrated.png`، `12-view-readback.json` و فایل‌های متنی متناظر.

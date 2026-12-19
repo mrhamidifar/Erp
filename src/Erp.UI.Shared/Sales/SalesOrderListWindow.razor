@@ -24,12 +24,12 @@ else
     </div>
     <MudStack Row="true" Wrap="Wrap.Wrap" Class="sales-list-filters my-3" Spacing="2">
         <ErpTextField Label="شماره سفارش" @bind-Value="number" Class="sales-filter-number" />
-        <ErpSelect T="long?" Label="مشتری" @bind-Value="customerId" Clearable="true" ToStringFunc="CustomerText" Class="sales-filter-customer">
-            @foreach (var value in customers) { <MudSelectItem T="long?" Value="@((long?)value.Id)">@LookupText(value)</MudSelectItem> }
-        </ErpSelect>
-        <ErpSelect T="long?" Label="گروه کالا" @bind-Value="groupId" Clearable="true" ToStringFunc="GroupText" Class="sales-filter-group">
-            @foreach (var value in groups) { <MudSelectItem T="long?" Value="@((long?)value.Id)">@LookupText(value)</MudSelectItem> }
-        </ErpSelect>
+        <ErpLookupPicker @key="CustomerFilterKey" T="SalesLookup" Label="مشتری" Placeholder="نام یا کد مشتری…" Value="@SelectedCustomer" ValueChanged="@(v => customerId = v?.Id)" Items="@customers" TitleFunc="static x => x.Title" CodeFunc="static x => x.Code" Class="sales-filter-customer">
+            <NoItemsTemplate><MudText Class="pa-2">مشتری یافت نشد.</MudText></NoItemsTemplate>
+        </ErpLookupPicker>
+        <ErpLookupPicker @key="GroupFilterKey" T="SalesLookup" Label="گروه کالا" Placeholder="نام یا کد گروه…" Value="@SelectedGroup" ValueChanged="@(v => groupId = v?.Id)" Items="@groups" TitleFunc="static x => x.Title" CodeFunc="static x => x.Code" Class="sales-filter-group">
+            <NoItemsTemplate><MudText Class="pa-2">گروهی یافت نشد.</MudText></NoItemsTemplate>
+        </ErpLookupPicker>
         <ErpDatePicker Label="از تاریخ" @bind-Value="from" />
         <ErpDatePicker Label="تا تاریخ" @bind-Value="to" />
         <MudButton data-search Variant="Variant.Filled" Color="Color.Primary" OnClick="Filter" StartIcon="@Icons.Material.Filled.Search">جستجو</MudButton>
@@ -127,6 +127,10 @@ else
     private IReadOnlyList<SalesLookup> customers = [], groups = [];
     private SalesConfiguration config = new([], [], []);
     private long? customerId, groupId;
+    private int customerFilterVersion, groupFilterVersion;
+    private string CustomerFilterKey => $"customer-{customerFilterVersion}";
+    private string GroupFilterKey => $"group-{groupFilterVersion}";
+    private void ResetFilterPickers() { customerFilterVersion++; groupFilterVersion++; }
     private string? number, error, loadError, lastLoadError;
     private DateTime? from, to;
     private int? selectedId;
@@ -327,12 +331,14 @@ else
         groupId = filters.TryGetValue("groupId", out var g) && long.TryParse(g, NumberStyles.Integer, CultureInfo.InvariantCulture, out var gv) ? gv : null;
         from = filters.TryGetValue("dateFrom", out var f) && DateTime.TryParseExact(f, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fv) ? fv : null;
         to = filters.TryGetValue("dateTo", out var t) && DateTime.TryParseExact(t, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var tv) ? tv : null;
+        ResetFilterPickers();
         // Invoked by ErpDataGrid through a plain delegate (not an EventCallback): re-render so filter inputs show applied values.
         StateHasChanged();
         return Task.CompletedTask;
     }
+    private SalesLookup? SelectedCustomer => customers.FirstOrDefault(x => x.Id == customerId);
+    private SalesLookup? SelectedGroup => groups.FirstOrDefault(x => x.Id == groupId);
     private static string LookupText(SalesLookup? value) => value is null ? "—" : PersianDigits.Format(string.IsNullOrWhiteSpace(value.Code) ? value.Title : $"{value.Title} — {value.Code}");
-    private string CustomerText(long? id) => LookupText(customers.FirstOrDefault(x => x.Id == id));
     private string GroupText(long? id) => LookupText(groups.FirstOrDefault(x => x.Id == id));
     private async Task<GridData<SalesOrderListRow>> Load(GridState<SalesOrderListRow> state, CancellationToken ct)
     {
@@ -366,7 +372,7 @@ else
         }
     }
     private async Task Filter() { if (grid?.Instance is { } g) { g.NavigateTo(Page.First); await g.ReloadServerData(); } }
-    private async Task Reset() { number = null; customerId = null; groupId = null; from = null; to = null; await Filter(); }
+    private async Task Reset() { number = null; customerId = null; groupId = null; from = null; to = null; ResetFilterPickers(); await Filter(); }
     private async Task ConfirmDeleteAsync(SalesOrderListRow row)
     {
         pendingDelete = null;

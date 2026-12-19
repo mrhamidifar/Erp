@@ -4,7 +4,9 @@
 @typeparam T
 
 <ErpAutocomplete T="T"
-                 Value="@Value" ValueChanged="@ValueChanged"
+                 Class="@Class"
+                 Text="@text" TextChanged="@OnTextChanged"
+                 Value="@Value" ValueChanged="@OnValueChanged"
                  Label="@Label" Placeholder="@Placeholder" Disabled="@Disabled" Clearable="true"
                  ResetValueOnEmptyText="true" MaxItems="null" MinCharacters="0"
                  SearchFunc="@SearchAsync" ToStringFunc="@Display" NoItemsTemplate="@NoItemsTemplate">
@@ -20,6 +22,44 @@
     [Parameter] public EventCallback<T> ValueChanged { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public RenderFragment? NoItemsTemplate { get; set; }
+    [Parameter] public string Class { get; set; } = "";
+
+    private string text = "";
+    private T? lastValue;
+    private T? committedValue;
+    private bool initialized;
+
+    protected override void OnParametersSet()
+    {
+        if (!initialized || !EqualityComparer<T?>.Default.Equals(lastValue, Value))
+        {
+            initialized = true;
+            lastValue = Value;
+            committedValue = Value;
+            text = Value is null ? "" : Display(Value);
+        }
+    }
+
+    private async Task OnValueChanged(T value)
+    {
+        committedValue = value;
+        lastValue = value;
+        text = value is null ? "" : Display(value);
+        await ValueChanged.InvokeAsync(value);
+    }
+
+    private async Task OnTextChanged(string value)
+    {
+        text = value ?? "";
+        var selected = committedValue ?? Value;
+        if (selected is not null && !string.Equals(SalesNumber.Normalize(text).Trim(), SalesNumber.Normalize(Display(selected)).Trim(), StringComparison.Ordinal))
+        {
+            // Free text is a new query, not the previously selected lookup; never keep the stale id.
+            committedValue = default;
+            lastValue = default;
+            await ValueChanged.InvokeAsync(default!);
+        }
+    }
 
     private Task<IEnumerable<T>> SearchAsync(string search, CancellationToken cancellationToken)
     {
