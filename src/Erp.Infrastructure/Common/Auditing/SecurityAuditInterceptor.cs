@@ -1,10 +1,11 @@
 using System.Security.Claims;
+using Erp.Domain.Common.Auditing;
 using Erp.Domain.Security;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
-namespace Erp.Infrastructure.Security;
+namespace Erp.Infrastructure.Common.Auditing;
 
 public sealed class SecurityAuditInterceptor(IHttpContextAccessor? http = null, TimeProvider? clock = null) : SaveChangesInterceptor
 {

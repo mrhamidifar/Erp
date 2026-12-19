@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
+using Erp.Infrastructure.Common.Auditing;
 namespace Erp.Infrastructure.Security;
 
 public static class SecurityServiceCollectionExtensions

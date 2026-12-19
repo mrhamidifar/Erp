@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
+using Erp.Infrastructure.Common.Auditing;
 namespace Erp.Infrastructure.Ui;
 
 public static class UiPreferencesRegistration

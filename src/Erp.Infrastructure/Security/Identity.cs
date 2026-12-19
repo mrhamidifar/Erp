@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Erp.Domain.Security;
 
+using Erp.Domain.Common.Auditing;
 namespace Erp.Infrastructure.Security;
 
 public sealed class ApplicationUser : IdentityUser<int>, IAuditedEntity

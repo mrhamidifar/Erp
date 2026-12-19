@@ -3,6 +3,7 @@ using Erp.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
+using Erp.Infrastructure.Common.Auditing;
 namespace Erp.Infrastructure.Sales;
 
 // Reference-only mapping: sales migrations must never create or seed security.User.

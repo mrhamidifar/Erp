@@ -1,9 +1,10 @@
 using Erp.Domain.Security;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
+using Erp.Domain.Common.Auditing;
+using Erp.Infrastructure.Common.Auditing;
 namespace Erp.Infrastructure.Security;
 
 public sealed class SecurityDbContext(DbContextOptions<SecurityDbContext> options, SecurityAuditInterceptor? audit = null)
@@ -124,122 +125,26 @@ public sealed class SecurityDbContext(DbContextOptions<SecurityDbContext> option
         b.HasDefaultSchema("security");
         SecuritySeeds.Configure(b);
 
-        b.Entity<ApplicationUser>().ToTable("User");
-        b.Entity<ApplicationUser>().Property(x => x.DisplayName).HasMaxLength(256);
-        b.Entity<ApplicationRole>().ToTable("Role");
-        b.Entity<ApplicationRole>().Property(x => x.Description).HasMaxLength(1000);
-        b.Entity<ApplicationUserRole>().ToTable("UserRole");
-        b.Entity<ApplicationUserClaim>().ToTable("UserClaim");
-        b.Entity<ApplicationUserLogin>().ToTable("UserLogin");
-        b.Entity<ApplicationUserToken>().ToTable("UserToken");
-        b.Entity<ApplicationRoleClaim>().ToTable("RoleClaim");
-
-        b.Entity<NodeKind>(e =>
-        {
-            e.ToTable("NodeKind");
-            e.Property(x => x.Id).ValueGeneratedOnAdd();
-            e.Property(x => x.Code).HasMaxLength(30);
-            e.Property(x => x.Title).HasMaxLength(100);
-            e.HasIndex(x => x.Code).IsUnique();
-        });
-        b.Entity<ActionCatalog>(e =>
-        {
-            e.ToTable("ActionCatalog");
-            e.Property(x => x.Id).ValueGeneratedOnAdd();
-            e.Property(x => x.Code).HasMaxLength(64);
-            e.Property(x => x.Title).HasMaxLength(100);
-            e.HasIndex(x => x.Code).IsUnique();
-        });
-        b.Entity<PermissionNode>(e =>
-        {
-            e.ToTable("PermissionNode", t =>
-            {
-                if (IsSqlServer)
-                {
-                    t.HasCheckConstraint("CK_PermissionNode_Code", "LEN([Code]) > 0 AND [Code] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^a-z0-9_]%'");
-                    t.HasCheckConstraint("CK_PermissionNode_Depth", "[Depth] BETWEEN 1 AND 5 AND [NodeKindId] = [Depth] AND (([Depth] = 1 AND [ParentId] IS NULL) OR ([Depth] > 1 AND [ParentId] IS NOT NULL))");
-                }
-            });
-            e.Property(x => x.Code).HasMaxLength(100);
-            e.Property(x => x.Key).HasMaxLength(400).IsRequired();
-            e.Property(x => x.Title).HasMaxLength(256);
-            e.HasIndex(x => x.Key).IsUnique();
-            e.HasIndex(x => new { x.ParentId, x.Code }).IsUnique().HasFilter("[ParentId] IS NOT NULL");
-            e.HasIndex(x => x.Code).IsUnique().HasFilter("[ParentId] IS NULL").HasDatabaseName("UX_PermissionNode_RootCode");
-            e.HasOne<PermissionNode>().WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<NodeKind>().WithMany().HasForeignKey(x => x.NodeKindId).OnDelete(DeleteBehavior.Restrict);
-        });
-        b.Entity<RolePermission>(e =>
-        {
-            e.ToTable("RolePermission");
-            e.HasKey(x => x.Id);
-            e.HasIndex(x => new { x.RoleId, x.NodeId }).IsUnique().HasFilter("[DeletedAt] IS NULL");
-            e.HasOne<ApplicationRole>().WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<PermissionNode>().WithMany().HasForeignKey(x => x.NodeId).OnDelete(DeleteBehavior.Restrict);
-        });
-        b.Entity<SecuritySetting>(e =>
-        {
-            e.ToTable("SecuritySetting");
-            e.HasKey(x => x.Id);
-            e.HasIndex(x => x.Key).IsUnique();
-            e.Property(x => x.Key).HasMaxLength(100);
-            e.Property(x => x.Value).HasMaxLength(1000);
-            e.Property(x => x.Title).HasMaxLength(256);
-        });
-        b.Entity<RefreshToken>(e =>
-        {
-            e.ToTable("RefreshToken");
-            e.Property(x => x.TokenHash).HasMaxLength(128);
-            e.HasIndex(x => x.TokenHash).IsUnique();
-            e.Property(x => x.ReplacedByTokenHash).HasMaxLength(128);
-            e.Property(x => x.DeviceName).HasMaxLength(256);
-            e.Property(x => x.UserAgent).HasMaxLength(1024);
-            e.Property(x => x.Ip).HasMaxLength(64);
-            e.HasIndex(x => new { x.UserId, x.FamilyId });
-            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<RefreshToken>().WithMany().HasForeignKey(x => x.ReplacedByTokenId).OnDelete(DeleteBehavior.Restrict);
-        });
-        b.Entity<LoginAudit>(e =>
-        {
-            e.ToTable("LoginAudit");
-            e.Property(x => x.UserName).HasMaxLength(256);
-            e.Property(x => x.Reason).HasMaxLength(256);
-            e.Property(x => x.Ip).HasMaxLength(64);
-            e.Property(x => x.UserAgent).HasMaxLength(1024);
-            e.HasIndex(x => x.At);
-            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
-        });
-
-        foreach (var entity in b.Model.GetEntityTypes().Where(x => typeof(IAuditedEntity).IsAssignableFrom(x.ClrType)))
-        {
-            var e = b.Entity(entity.ClrType);
-            foreach (var name in new[] { "CreatedBy", "ModifiedBy", "DeletedBy" })
-                e.HasOne(typeof(ApplicationUser)).WithMany().HasForeignKey(name).OnDelete(DeleteBehavior.Restrict);
-            foreach (var name in new[] { "CreatedAt", "ModifiedAt", "DeletedAt" })
-            {
-                var property = e.Property(name);
-                if (IsSqlServer)
-                {
-                    property.HasColumnType("datetime2");
-                    if (name == "CreatedAt") property.HasConversion(new ValueConverter<DateTimeOffset, DateTime>(v => v.UtcDateTime, v => new DateTimeOffset(DateTime.SpecifyKind(v, DateTimeKind.Utc))));
-                    else property.HasConversion(new ValueConverter<DateTimeOffset?, DateTime?>(v => v.HasValue ? v.Value.UtcDateTime : null, v => v.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(v.Value, DateTimeKind.Utc)) : null));
-                }
-            }
-            // Refresh history and login evidence must remain visible to replay detection / investigation.
-            if (entity.ClrType != typeof(RefreshToken) && entity.ClrType != typeof(LoginAudit))
-            {
-                var parameter = System.Linq.Expressions.Expression.Parameter(entity.ClrType, "e");
-                e.HasQueryFilter(System.Linq.Expressions.Expression.Lambda(
-                    System.Linq.Expressions.Expression.Equal(System.Linq.Expressions.Expression.Property(parameter, "DeletedAt"), System.Linq.Expressions.Expression.Constant(null, typeof(DateTimeOffset?))), parameter));
-            }
-            var key = entity.FindPrimaryKey()!;
-            if (key.Properties.Count == 1) e.Property(key.Properties[0].Name).ValueGeneratedOnAdd();
-        }
+        b.ApplyConfiguration(new Security.Configurations.ApplicationUserConfiguration(IsSqlServer));
+        b.ApplyConfiguration(new Security.Configurations.ApplicationRoleConfiguration(IsSqlServer));
+        b.ApplyConfiguration(new Security.Configurations.ApplicationUserRoleConfiguration(IsSqlServer));
+        b.ApplyConfiguration(new Security.Configurations.ApplicationUserClaimConfiguration(IsSqlServer));
+        b.ApplyConfiguration(new Security.Configurations.ApplicationUserLoginConfiguration(IsSqlServer));
+        b.ApplyConfiguration(new Security.Configurations.ApplicationUserTokenConfiguration(IsSqlServer));
+        b.ApplyConfiguration(new Security.Configurations.ApplicationRoleClaimConfiguration(IsSqlServer));
+        b.ApplyConfiguration(new Security.Configurations.NodeKindConfiguration(IsSqlServer));
+        b.ApplyConfiguration(new Security.Configurations.ActionCatalogConfiguration(IsSqlServer));
+        b.ApplyConfiguration(new Security.Configurations.PermissionNodeConfiguration(IsSqlServer));
+        b.ApplyConfiguration(new Security.Configurations.RolePermissionConfiguration(IsSqlServer));
+        b.ApplyConfiguration(new Security.Configurations.SecuritySettingConfiguration(IsSqlServer));
+        b.ApplyConfiguration(new Security.Configurations.RefreshTokenConfiguration(IsSqlServer));
+        b.ApplyConfiguration(new Security.Configurations.LoginAuditConfiguration(IsSqlServer));
 
         if (!IsSqlServer)
         {
-            // SQLite stores DateTimeOffset as TEXT and cannot order or compare it in SQL. The test provider
-            // therefore keeps UTC ticks (ordered, comparable) while SQL Server keeps native datetimeoffset.
+            // Provider-bound mapping exception: SQLite stores DateTimeOffset as TEXT and cannot order/compare it
+            // in SQL, so the test provider keeps UTC ticks (ordered, comparable) while SQL Server keeps native
+            // datetimeoffset / datetime2 mappings from the entity configurations above.
             foreach (var property in b.Model.GetEntityTypes().SelectMany(x => x.GetProperties()))
             {
                 if (property.ClrType == typeof(DateTimeOffset))

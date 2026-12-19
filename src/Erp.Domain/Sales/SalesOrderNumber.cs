@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using Erp.Domain.Common.Auditing;
 namespace Erp.Domain.Sales;
 
 public static class SalesOrderNumber
@@ -22,7 +23,7 @@ public static class SalesOrderNumber
     }
 }
 
-public sealed class SalesOrderYearCounter : Erp.Domain.Security.AuditedEntity
+public sealed class SalesOrderYearCounter : AuditedEntity
 {
     public int Id { get; set; }
     public int PersianYear { get; set; }

@@ -1,5 +1,6 @@
 using System.Reflection;
 
+using Erp.Domain.Common.Auditing;
 namespace Erp.Domain.Tests;
 
 public class SecurityEntityTests
@@ -16,7 +17,7 @@ public class SecurityEntityTests
     {
         var type = Assembly.Load("Erp.Domain").GetType("Erp.Domain.Security." + name);
         Assert.NotNull(type);
-        Assert.Equal(typeof(Erp.Domain.Security.AuditedEntity), type.BaseType);
+        Assert.Equal(typeof(AuditedEntity), type.BaseType);
         foreach (var field in fields.Split(',')) Assert.NotNull(type.GetProperty(field));
     }
 }

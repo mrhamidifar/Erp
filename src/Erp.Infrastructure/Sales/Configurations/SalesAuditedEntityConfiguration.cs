@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
+using Erp.Domain.Common.Auditing;
 namespace Erp.Infrastructure.Sales.Configurations;
 
 /// <summary>

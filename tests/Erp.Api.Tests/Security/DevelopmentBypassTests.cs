@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
+using Erp.Infrastructure.Common.Auditing;
 namespace Erp.Api.Tests;
 
 [Collection("API configuration")]

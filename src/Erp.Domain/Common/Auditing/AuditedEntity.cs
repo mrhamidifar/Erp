@@ -1,4 +1,4 @@
-namespace Erp.Domain.Security;
+namespace Erp.Domain.Common.Auditing;
 
 public interface IAuditedEntity
 {

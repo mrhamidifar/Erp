@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
+using Erp.Infrastructure.Common.Auditing;
 namespace Erp.Infrastructure.Tests;
 
 public class AuditTests

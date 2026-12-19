@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using System.Globalization;
 
+using Erp.Infrastructure.Common.Auditing;
 namespace Erp.Infrastructure.Sales;
 
 public sealed class SalesOrderStore(SalesDbContext db, IConfiguration configuration, TimeProvider? clock = null) : ISalesOrderStore
@@ -293,7 +294,7 @@ public static class SalesRegistration
     {
         services.AddMemoryCache();
         services.AddHttpContextAccessor();
-        services.AddScoped<Erp.Infrastructure.Security.SecurityAuditInterceptor>();
+        services.AddScoped<SecurityAuditInterceptor>();
         services.AddDbContext<SalesDbContext>(options =>
         {
             var connection = configuration.GetConnectionString("Erp");

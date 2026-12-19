@@ -1,5 +1,6 @@
 using Erp.Domain.Security;
 
+using Erp.Domain.Common.Auditing;
 namespace Erp.Domain.Sales;
 
 public sealed class SalesOrder : AuditedEntity

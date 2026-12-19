@@ -2,6 +2,7 @@ using Erp.Domain.Sales;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
+using Erp.Domain.Common.Auditing;
 namespace Erp.Infrastructure.Sales.Configurations;
 
 public sealed class SalesOrderItemConfiguration : IEntityTypeConfiguration<SalesOrderItem>
