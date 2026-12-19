@@ -314,8 +314,46 @@
     /// <summary>Exposed for windows that need to reload/refresh the grid (filters, deletes).</summary>
     public MudDataGrid<T>? Instance => grid;
 
-    /// <summary>ستون‌های مؤثر خروجی (صریح یا استنتاج‌شده از گرید).</summary>
-    public IReadOnlyList<ErpExportColumn<T>> EffectiveExportColumns => ErpGridExport.ResolveColumns(ExportColumns, grid);
+    /// <summary>ستون‌های مؤثر خروجی: فقط ستون‌های دادهٔ قابل‌نمایش به ترتیب جاری گرید (نمای اعمال‌شده)؛ بدون checkbox/actions و بدون ستون مخفی.</summary>
+    public IReadOnlyList<ErpExportColumn<T>> EffectiveExportColumns
+    {
+        get
+        {
+            var rendered = RenderedColumns()
+                .Select(column => (Column: column, Title: ColumnTitle(column)))
+                .Where(x => !string.IsNullOrEmpty(x.Title))
+                .Select(x => (x.Title, Hidden: IsColumnHiddenNow(x.Column, x.Title)))
+                .ToList();
+            if (ExportColumns is not { Count: > 0 } explicitColumns)
+                return ErpGridExport.ResolveColumns(null, grid, rendered.Where(x => !x.Hidden).Select(x => x.Title!).ToList());
+
+            var byTitle = new Dictionary<string, ErpExportColumn<T>>(StringComparer.Ordinal);
+            foreach (var column in explicitColumns) byTitle.TryAdd(column.Title, column);
+            var result = new List<ErpExportColumn<T>>();
+            var used = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (title, hidden) in rendered)
+            {
+                if (hidden) continue;
+                if (byTitle.TryGetValue(title!, out var column) && used.Add(title!)) result.Add(column);
+            }
+            // ستون صریحی که در گرید رندرشده نیست (مثلاً گرید بدون آن ستون) در انتها می‌ماند؛ مخفی‌شده‌ها حذف‌اند.
+            foreach (var column in explicitColumns)
+            {
+                if (rendered.Any(x => string.Equals(x.Title, column.Title, StringComparison.Ordinal))) continue;
+                if (used.Add(column.Title)) result.Add(column);
+            }
+            return result;
+        }
+    }
+
+    private bool IsColumnHiddenNow(Column<T> column, string? title)
+    {
+        if (!string.IsNullOrEmpty(title) && columnHidden.TryGetValue(title, out var tracked)) return tracked;
+        var type = column.GetType();
+        var state = type.GetProperty("HiddenState", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(column);
+        if (state is not null && state.GetType().GetProperty("Value")?.GetValue(state) is bool hiddenState) return hiddenState;
+        return (bool?)type.GetProperty("Hidden")?.GetValue(column) ?? false;
+    }
 
     /// <summary>همهٔ ردیف‌های فیلتر/سورت‌شده (نه فقط صفحهٔ جاری) با همان ServerData و فیلتر فعلی.</summary>
     public async Task<IReadOnlyList<T>> LoadAllRowsAsync(CancellationToken ct = default)

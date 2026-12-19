@@ -246,4 +246,126 @@ public sealed class DataGridExportTests
         await cut.InvokeAsync(() => cut.Instance.ExportPdfAsync());
         await cut.InvokeAsync(() => cut.Instance.PrintAsync());
     }
+
+    private static readonly IReadOnlyList<ErpExportColumn<Row>> ThreeExplicitColumns =
+    [
+        new("نام", r => PersianDigitsHelper(r.Name)),
+        new("مقدار", r => r.Qty.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+        new("شناسه", r => r.Id.ToString(System.Globalization.CultureInfo.InvariantCulture))
+    ];
+
+    private static BunitContext Context(IErpGridViewStore store)
+    {
+        var ctx = Context();
+        ctx.Services.AddSingleton(store);
+        return ctx;
+    }
+
+    private static IRenderedComponent<ErpDataGrid<Row>> RenderExportGrid(BunitContext ctx, Row[] rows, string gridKey)
+        => ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.RowsPerPage, 20)
+            .Add(x => x.GridKey, gridKey)
+            .Add(x => x.ExportTitle, "خروجی نما")
+            .Add(x => x.ExportColumns, ThreeExplicitColumns)
+            .Add(x => x.Selectable, true)
+            .Add(x => x.Columns, (RenderFragment)(builder =>
+            {
+                builder.OpenComponent<PropertyColumn<Row, string>>(0);
+                builder.AddAttribute(1, "Property", (Expression<Func<Row, string>>)(r => r.Name));
+                builder.AddAttribute(2, "Title", "نام");
+                builder.CloseComponent();
+                builder.OpenComponent<PropertyColumn<Row, decimal>>(3);
+                builder.AddAttribute(4, "Property", (Expression<Func<Row, decimal>>)(r => r.Qty));
+                builder.AddAttribute(5, "Title", "مقدار");
+                builder.CloseComponent();
+                builder.OpenComponent<PropertyColumn<Row, int>>(6);
+                builder.AddAttribute(7, "Property", (Expression<Func<Row, int>>)(r => r.Id));
+                builder.AddAttribute(8, "Title", "شناسه");
+                builder.CloseComponent();
+                builder.OpenComponent<TemplateColumn<Row>>(9);
+                builder.AddAttribute(10, "Title", "اقدامات");
+                builder.AddAttribute(11, "Sortable", false);
+                builder.AddAttribute(12, "CellTemplate", (RenderFragment<CellContext<Row>>)(_ => __builder =>
+                {
+                    __builder.AddContent(0, "حذف");
+                }));
+                builder.CloseComponent();
+            }))
+            .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
+                Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length })));
+
+    [Fact]
+    public async Task Export_xlsx_follows_applied_view_hidden_columns_and_order_without_checkbox_or_actions()
+    {
+        var store = new InMemoryGridViewStore();
+        await store.SaveAsync("export-view-grid", new ErpGridView("نمای خروجی", ["شناسه"], null, false, null, 0, "export-view-grid", ["مقدار", "نام", "شناسه", "اقدامات"]));
+        var rows = new[] { new Row(11, "الف", 7m), new Row(12, "ب", 3m) };
+        await using var ctx = Context(store);
+        var cut = RenderExportGrid(ctx, rows, "export-view-grid");
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("tbody tr")));
+        Assert.Equal(["نام", "مقدار", "شناسه"], cut.Instance.EffectiveExportColumns.Select(c => c.Title));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-grid-view='نمای خروجی']")));
+
+        await cut.InvokeAsync(() => cut.Find("[data-grid-view='نمای خروجی']").Click());
+        cut.WaitForAssertion(() => Assert.Equal(["مقدار", "نام", "اقدامات"], cut.FindAll("thead th").Select(t => t.TextContent.Trim()).Where(t => t.Length > 0).ToArray()));
+        cut.WaitForAssertion(() => Assert.Equal(["مقدار", "نام"], cut.Instance.EffectiveExportColumns.Select(c => c.Title)));
+
+        var file = await cut.InvokeAsync(() => cut.Instance.BuildExcelAsync());
+        using var book = new XLWorkbook(new MemoryStream(file.Bytes));
+        var sheet = book.Worksheets.First();
+        Assert.Equal("مقدار", sheet.Cell(1, 1).GetString());
+        Assert.Equal("نام", sheet.Cell(1, 2).GetString());
+        Assert.Equal("7", sheet.Cell(2, 1).GetString());
+        Assert.Equal("الف", sheet.Cell(2, 2).GetString());
+        Assert.Equal(2, sheet.RangeUsed()!.ColumnCount());
+
+        var headers = Enumerable.Range(1, sheet.RangeUsed()!.ColumnCount()).Select(c => sheet.Cell(1, c).GetString()).ToList();
+        Assert.DoesNotContain("شناسه", headers);
+        Assert.DoesNotContain("اقدامات", headers);
+    }
+
+    [Fact]
+    public async Task Export_pdf_follows_applied_view_hidden_columns_and_order()
+    {
+        var store = new InMemoryGridViewStore();
+        await store.SaveAsync("export-pdf-grid", new ErpGridView("نمای PDF", ["شناسه"], null, false, null, 0, "export-pdf-grid", ["مقدار", "نام", "شناسه", "اقدامات"]));
+        var rows = new[] { new Row(11, "الف", 7m) };
+        await using var ctx = Context(store);
+        var cut = RenderExportGrid(ctx, rows, "export-pdf-grid");
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("tbody tr")));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-grid-view='نمای PDF']")));
+        await cut.InvokeAsync(() => cut.Find("[data-grid-view='نمای PDF']").Click());
+        cut.WaitForAssertion(() => Assert.Equal(["مقدار", "نام"], cut.Instance.EffectiveExportColumns.Select(c => c.Title)));
+
+        var file = await cut.InvokeAsync(() => cut.Instance.BuildPdfAsync());
+        Assert.Equal("%PDF-", System.Text.Encoding.ASCII.GetString(file.Bytes, 0, 5));
+
+        var pdftotext = new[] { "/usr/bin/pdftotext", "/usr/local/bin/pdftotext" }.FirstOrDefault(File.Exists);
+        if (pdftotext is null) return; // ابزار استخراج متن در این محیط نیست؛ ادعای تست PDF واقعی نمی‌شود.
+
+        var path = Path.Combine(Path.GetTempPath(), $"erp-export-{Guid.NewGuid():N}.pdf");
+        await File.WriteAllBytesAsync(path, file.Bytes);
+        try
+        {
+            using var probe = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(pdftotext, $"-layout \"{path}\" -")
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false
+            })!;
+            var text = await probe.StandardOutput.ReadToEndAsync();
+            await probe.WaitForExitAsync();
+            Assert.Equal(0, probe.ExitCode);
+            var clean = System.Text.RegularExpressions.Regex.Replace(text, "[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\u0640]", "");
+            Assert.Contains("مقدار", clean);
+            Assert.Contains("نام", clean);
+            Assert.Contains("الف", clean);
+            Assert.DoesNotContain("شناسه", clean);
+            Assert.DoesNotContain("اقدامات", clean);
+            Assert.DoesNotContain("حذف", clean);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }
