@@ -35,4 +35,14 @@ public class WindowLifecycleTests
         Assert.Equal(0, w.Geometry.X);
         state.Close(Guid.NewGuid()); state.Focus(Guid.NewGuid());
     }
+
+    [Fact] public async Task West_edge_resize_at_right_boundary_commits_new_x_with_new_width()
+    {
+        var state = new DesktopState(); var w = state.Open((await new InMemoryWindowRegistry().GetWindowsAsync(CancellationToken.None)).First());
+        state.SetViewport(1440, 840);
+        state.Move(w.Id, 940, 100); state.Resize(w.Id, 500, 520); // right edge reaches viewport width
+        // CommitGeometry must apply position+size atomically; sequential Move(old width) clamps X first.
+        state.CommitGeometry(w.Id, 980, 100, 460, 520);
+        Assert.Equal(new WindowGeometry(980, 100, 460, 520), w.Geometry);
+    }
 }
