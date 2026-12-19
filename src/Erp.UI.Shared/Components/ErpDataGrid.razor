@@ -442,7 +442,9 @@
     {
         var type = column.GetType();
         var title = type.GetProperty("Title")?.GetValue(column) as string;
-        return string.IsNullOrWhiteSpace(title) ? type.GetProperty("PropertyName")?.GetValue(column) as string : title;
+        if (!string.IsNullOrWhiteSpace(title)) return title;
+        var propertyName = type.GetProperty("PropertyName")?.GetValue(column) as string;
+        return string.IsNullOrWhiteSpace(propertyName) || Guid.TryParse(propertyName, out _) ? null : propertyName;
     }
 
     private List<GridColumnInfo> ColumnInfos()

@@ -121,6 +121,32 @@ public sealed class GridViewTests
     }
 
     [Fact]
+    public async Task Grid_columns_panel_omits_untitled_selection_column()
+    {
+        var store = new InMemoryGridViewStore();
+        var rows = new[] { new Row(1, "الف", 1m) };
+        await using var ctx = Context(store);
+        var cut = ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.GridKey, "selectable-grid")
+            .Add(x => x.Selectable, true)
+            .Add(x => x.Columns, (RenderFragment)(builder =>
+            {
+                builder.OpenComponent<PropertyColumn<Row, string>>(0);
+                builder.AddAttribute(1, "Property", (Expression<Func<Row, string>>)(r => r.Name));
+                builder.AddAttribute(2, "Title", "نام");
+                builder.CloseComponent();
+            }))
+            .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
+                Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length })));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("tbody tr")));
+        cut.Find("[data-grid-columns]").Click();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-columns-panel]")));
+        var titles = cut.FindAll("[data-column-item]").Select(x => x.GetAttribute("data-column-item")).ToList();
+        Assert.Equal(["نام"], titles);
+        Assert.DoesNotContain(titles, t => Guid.TryParse(t, out _));
+    }
+
+    [Fact]
     public async Task Grid_view_delete_removes_item_from_store()
     {
         var store = new InMemoryGridViewStore();
