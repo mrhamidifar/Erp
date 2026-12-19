@@ -201,3 +201,45 @@ Branch: `fix/qc-acceptance` (from `main` @ `bc4fe46`). Scope: QC01..QC08 + compo
 - پیاده‌سازی بدون SQL خام: switch روی allowlist در `SalesOrderStore.ApplyFilters`؛ `ISalesOrderStore.FacetsAsync` + endpoint `GET /api/sales/orders/facets?field=customer|group|status&search=&page=&pageSize=&filters=`؛ distinct سمت سرور از جدول سفارش‌های مجاز (soft-deleted حذف)، فیلتر خود ستون کنار گذاشته و سایر فیلترها اعمال، paging تا 50 و search؛ یکتایی برچسب مشتری از snapshot سفارش، وضعیت از OrderStatus؛ گروه با ID و برچسب از lookup سمت کلاینت.
 - تست‌ها: `SalesOrderFilterContractTests` (۱۰) و `SalesOrderFilterStoreTests` با ۱۰۵ سفارش disposable روی SQLite (فیلتر همه ستون‌ها/ترکیب/صفر اول/بین/راستی‌آزمایی facet شامل paging/search/حذف soft-deleted/حذف فیلتر خود ستون) — سبز. build 0/0؛ full tests 264 passed + 1 skipped.
 - **باقی‌مانده (هنوز پیاده نشده):** UI فیلتر داخل ردیف هدر ErpDataGrid (آیکن/popup به‌ازای هر نوع)، اتصال state واحد با فیلترهای بیرونی، saved-view capture/apply/version compatibility، export هم‌state، نشانگر فعال/clear، reset صفحه 1، تست‌های browser در light/dark/MDI و اسکرین‌شات‌ها. تا آن زمان و تایید روی نسخهٔ قابل‌مشاهدهٔ مالک، این مورد resolved اعلام نمی‌شود.
+
+## فیلتر نوع‌دار ستون‌ها در ردیف هدر ErpDataGrid — تکمیل‌شده (2026-12-19)
+
+### قرارداد و سرور (commit `c4bdfad` + اصلاح binding در `37d4cbe`)
+- پارامتر `filters` در `GET /api/sales/orders` (پس از اصلاح به پارامتر موقعیتی رکورد تا `[AsParameters]` آن را bind کند): `field:op:value[|value2]` با `;` (AND، سقف ۲۰ فیلتر/۲۰۰۰ کاراکتر).
+- allowlist: `orderNumber` (contains/equals؛ رشته با حفظ صفر اول، ارقام فارسی نرمال)، `customerId`/`groupId`/`statusId` (equals)، `orderDate` (equals/greaterOrEqual/lessOrEqual/between با date-only `yyyy-MM-dd`)، `totalQuantity` (equals/lessThan/lessOrEqual/greaterThan/greaterOrEqual/between).
+- فیلد/عملگر/مقدار غیرمجاز → 400 با پیام فارسی؛ تأیید زنده: `GET /api/sales/orders?filters=rawSql:equals:1` → `400 {"code":"sales_validation","message":"فیلتر نامعتبر است: فیلد «rawSql» مجاز نیست."}` (5091 و 5195).
+- `GET /api/sales/orders/facets?field=customer|group|status&search=&page=&pageSize=&filters=`: distinct سمت سرور از سفارش‌های مجاز (soft-deleted حذف)، فیلتر خود ستون حذف و سایر فیلترها اعمال، paging (UI تا ۳۰ در صفحه؛ سقف سرور ۵۰) و search. تست SQLite با ۱۰۵ سفارش disposable (`SalesOrderFilterStoreTests`).
+
+### UI (commit `37d4cbe`)
+- `ErpDataGrid<T>`: پارامترهای `ColumnFilters`، `FilterValues` (canonical)، `FilterApplied`، `ClearAllFiltersRequested`، `FacetLoader`؛ آیکن فیلتر داخل همان سلول هدر کنار عنوان/sort با `HeaderTemplate` (کلیک آیکن/popup با `stopPropagation` هرگز sort را عوض نمی‌کند)؛ ستون‌های checkbox/اقدامات فیلتر ندارند.
+- انواع فیلتر: متن (contains/equals)، عدد اعشاری (۶ عملگر + between با دو ورودی)، تاریخ شمسی (ErpDatePicker، تبدیل به date-only؛ بین دو تاریخ/از تاریخ/تا تاریخ/برابر)، انتخاب facet (جستجو + بارگذاری صفحهٔ بعد + انتخاب ID پایدار). اعتبارسنجی سمت کلاینت با پیام فارسی و سپس اعتبارسنجی سمت سرور.
+- popup با `position:fixed` نسبت به `.erp-window` (ریشهٔ transform) لنگر می‌شود؛ `filterAnchor` در `erp-desktop.js` مختصات را نسبت به پنجره می‌دهد، در صورت کمبود فضا ارتفاع را محدود و در صورت لازم بالا/پایین می‌چیند (clip نمی‌شود). z-index پاپ‌آپ ۱۲۰۰ و تقویم Mud ۱۳۰۰.
+- state واحد در `SalesOrderListWindow`: `FilterValues` canonical از همان فیلدهای فیلتر بیرونی (شماره/مشتری/گروه/از-تا تاریخ) + فیلترهای ستونی (وضعیت/جمع مقدار)؛ اعمال از هدر، فیلتر بیرونی را هم به‌روز می‌کند و برعکس. تغییر فیلتر → `Page.First` + reload؛ sort مستقل؛ نشانگر فعال روی آیکن + چیپ «N فیلتر فعال» + «پاک‌کردن فیلترها»؛ پاک‌کردن تکی از داخل popup.
+- facetها: مشتری/وضعیت با برچسب snapshot/عنوان از سرور (fallback: «مشتری <id>»/«وضعیت <id>»)؛ گروه: ID از facet سرور و برچسب از lookup گروه‌ها؛ در نبود نام در lookup → «گروه <id> — نام گروه در فهرست در دسترس نیست» (تست واحد `Group_facet_label_falls_back_honestly...`). جستجوی گروه: تطبیق نام/کد در lookup به ID و سپس facet سرور برای همان IDها (هرگز کل master به‌عنوان گزینه).
+- saved view: `CaptureFilters` کلید جدید `filters` (سیم کامل canonical) را علاوه بر کلیدهای قدیمی ذخیره می‌کند؛ `ApplyListViewFilters` ابتدا `filters` و در نبود آن کلیدهای legacy را می‌خواند (سازگاری نسخه؛ تست واحد + اعمال زندهٔ نمای قدیمی «نمای QC» با ۹ ردیف).
+- export: `Load` همان `filters` canonical را برای هر صفحه می‌فرستد؛ تست واحد `Export_loads_all_pages_with_the_same_canonical_filter_state` (pageSize=100 با همان فیلتر)؛ خروجی از همان ServerData/sort/view استفاده می‌کند.
+- بومی‌سازی: فرهنگ درخواست App.Web به `fa-IR` pin شد تا MudBlazor v9 مسیر `MudLocalizer` را واقعاً به‌کار گیرد (قبلاً به‌خاطر UICulture انگلیسی، ترجمه‌ها نادیده گرفته می‌شد). حالا `MudInput_Clear=پاک‌کردن`، `MudBaseDatePicker_Open=باز کردن تقویم`، `MudDataGrid_ShowColumnOptions=گزینه‌های ستون`، `MudDataGrid_Sort=مرتب‌سازی`، `MudDataGridPager_*=صفحهٔ اول/قبل/بعد/آخر`؛ `ErpDatePicker` نیز `AdornmentAriaLabel="باز کردن تقویم"` دارد.
+
+### تست‌ها (نهایی)
+- `dotnet build Erp.sln`: 0 warning / 0 error.
+- `dotnet test Erp.sln --no-build`: 272 passed, 1 skipped (Infrastructure SQL numbering وابسته به env) — شامل `SalesOrderFilterContractTests` (۱۰)، `SalesOrderFilterStoreTests` (۲ روی ۱۰۵ سفارش disposable)، `HeaderFilterTests` (۸؛ رندر آیکن‌ها، اعمال/پاک‌کردن/ترکیب با state بیرونی، اعتبارسنجی between، facet و برچسب گروه/fallback، saved view + legacy، export هم‌state) و ۱۳۰ تست قبلی UI.Shared.
+- شمارش نهایی تست‌ها پس از افزودن بومی‌سازی صفحه‌بند: UI.Shared 138 (شامل ۸ تست جدید HeaderFilterTests)، کل **272 passed + 1 skipped**.
+
+### شواهد مرورگر (نسخهٔ قابل‌مشاهدهٔ مالک https://localhost:5088، API 127.0.0.1:5091، build commit `37d4cbe`+localizer)
+- runtime نهایی از کد `49ab97d`: API pid **171323** روی 127.0.0.1:5091 و Web pid **171432** روی https://localhost:5088 (فرایندهای wrapper: 171275/171383)؛ ایزوله: API pid 171166 (5195) و Web pid 171196 (5188). `/api/sales/configuration`=200 و `/`=200. تأیید نهایی روی 5088 پس از restart: ۶ آیکن فیلتر، facet وضعیت «ثبت شده ۶»، اعمال → chip «۱ فیلتر فعال»، clear-all → ۶ ردیف؛ همهٔ aria-labelها فارسی (از جمله «صفحهٔ اول/قبل/بعد/آخر» و «گزینه‌های ستون»؛ هیچ «Open/Clear/Column options/First page» انگلیسی نماند).
+- light/نرمال (پنجره 1008×630): آیکن‌های ۶ ستون داده، بدون آیکن برای اقدامات؛ popup شماره سفارش: `gapTop=6px`، hit-test داخل popup true؛ اعمال `orderNumber:contains:05274` → ۱ ردیف، chip «۱ فیلتر فعال»، مقدار فیلتر بیرونی همگام؛ sort با کلیک عنوان (aria-sort=ascending) بدون حذف فیلتر.
+- ترکیب: شماره ۰۵۲۷۴ + facet وضعیت «ثبت شده» → chip «۲ فیلتر فعال»، active روی هر دو آیکن؛ facet مشتری با فیلتر شماره فعال فقط «آقای منطقی ۱» را نشان داد (اعمال سایر فیلترها، حذف فیلتر خود ستون).
+- facet مشتری جستجوی «توچال» → «فنی و مهندسی توچال تهویه ایرانیان ۳» → اعمال → ۳ ردیف، مقدار کمبوی بیرونی «فنی و مهندسی توچال تهویه ایرانیان — ۴۱۴۹۲».
+- جمع مقدار: between با ۲۰ و ۵ → خطای «ابتدای بازه نباید بعد از انتهای آن باشد.»؛ با ۵ و ۲۰ → ۴ ردیف (۸،۲۰،۵،۸٫۵).
+- تاریخ: تقویم شمسی (z-index=1300 بالای popup با z=1200)، انتخاب ۲۸ آذر ۱۴۰۵ → مقدار «۱۴۰۵/۰۹/۲۸»؛ greaterOrEqual → ۱ ردیف (۰۵۲۷۴۰۰۱۳، ۱۴۰۵/۰۹/۲۸). بدون تاریخ → «تاریخ را انتخاب کنید.».
+- clear تکی (chip از ۲ به ۱) و clear-all (chip حذف، ۶ ردیف).
+- MDI: پنجرهٔ دوم «ثبت سفارش مشتری» باز؛ پس از drag پنجرهٔ لیست به `translate(228px,84px)` popup با gap=6 نسبت به همان پنجره و hit-test true؛ maximized (۰,۰ ۱۴۴۰×۸۳۶) gap=6، facetها با برچسب/تعداد.
+- dark: کلاس `.erp-shell.dark`، popup با `bg=rgb(39,52,73)`/`color=rgb(232,237,246)`/`border=rgb(53,68,92)`، اعمال facet مشتری «آقای منطقی» → ۱ ردیف؛ بازگشت به light.
+- aria فارسی روی 5088: «پاک‌کردن»، «باز کردن تقویم»، «مرتب‌سازی»، «گزینه‌های ستون»، «صفحهٔ اول/قبل/بعد/آخر» (به‌جز «Column options» که ترجمه شد؛ تأیید نهایی پس از restart نهایی در همین گزارش).
+- ماندگاری: refresh صفحه → فیلترها ریست (state در حافظه)؛ saved view باقی می‌ماند.
+- ایزولهٔ 5188 (DB `ERP_QC_Fix_5371d35f26`): facet گروه «PVC — ۱ (۱۰۶)»؛ facet وضعیت «ثبت شده ۱۰۶»؛ ذخیرهٔ نمای «Header QC View» → پاک‌کردن همه → اعمال نما → chip=۱ و active وضعیت؛ refresh → فیلتر ریست و نما باقی؛ اعمال نمای قدیمی «نمای QC» → orderNumber active و ۹ ردیف؛ حذف نمای تست → فقط «نمای QC» ماند (cleanup).
+- اسکرین‌شات‌ها در `scratch/header-filter-evidence/`: `light-normal-header-row.png`، `light-normal-facet-popup.png`، `light-normal-orderNumber.png`، `light-normal-combined.png`، `light-normal-datefilter.png`، `light-mdi-normal-popup.png`، `light-maximized-popup.png`، `light-moved-window-popup.png`، `dark-popup.png`، `dark-filtered.png`، `isolated-saved-view-applied.png`، `final-light-owner-url.png`.
+
+### وضعیت
+- این بسته (backend facets + UI هدر + state واحد + saved view/version + export + بومی‌سازی + ماتریس مرورگر) **انجام و روی نسخهٔ قابل‌مشاهدهٔ مالک (5088) مستقر و اثبات شد**؛ بدون merge/push و بدون هیچ mutation روی Erp2/راهکاران (فقط خواندن؛ ذخیره/حذف نما فقط روی DB ایزوله انجام شد).
+- موارد خارج از این بسته همچنان باز است: UI امنیت (نیاز ورود تعاملی/vault مالک)، push (credential مالک)، تصمیم‌های باز bulk-status و autosave (معوق).
