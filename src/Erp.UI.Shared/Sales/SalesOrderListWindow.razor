@@ -34,7 +34,9 @@ else
         <MudButton data-search Variant="Variant.Filled" Color="Color.Primary" OnClick="Filter" StartIcon="@Icons.Material.Filled.Search">جستجو</MudButton>
         <MudButton Variant="Variant.Outlined" OnClick="Reset" StartIcon="@Icons.Material.Filled.RestartAlt">پاک‌کردن</MudButton>
     </MudStack>
-    @if (error is not null) { <MudAlert Severity="Severity.Error">@PersianDigits.Format(error)</MudAlert> }
+    @if (error is not null) { <MudAlert Severity="Severity.Error" data-list-error>@PersianDigits.Format(error)</MudAlert> }
+    @if (loadError is not null) { <MudAlert Severity="Severity.Error" data-load-error>@PersianDigits.Format(loadError)</MudAlert> }
+    @if (bulkNotice is not null) { <MudAlert Severity="Severity.Success" Dense="true" data-bulk-result>@PersianDigits.Format(bulkNotice)</MudAlert> }
     @if (pendingDelete is { } target)
     {
         <div class="sales-confirm" data-confirm-delete>
@@ -123,7 +125,7 @@ else
     private IReadOnlyList<SalesLookup> customers = [], groups = [];
     private SalesConfiguration config = new([], [], []);
     private long? customerId, groupId;
-    private string? number, error, lastLoadError;
+    private string? number, error, loadError, lastLoadError;
     private DateTime? from, to;
     private int? selectedId;
     private bool edit, copy;
@@ -159,9 +161,33 @@ else
     {
         _ = InvokeAsync(async () =>
         {
-            if (selectedId is null && grid?.Instance is { } panel) await panel.ReloadServerData();
+            if (selectedId is null) await ReloadGridAsync();
             StateHasChanged();
         });
+    }
+
+    private bool reloading, reloadAgain;
+
+    private async Task ReloadGridAsync()
+    {
+        if (grid?.Instance is not { } panel) return;
+        if (reloading) { reloadAgain = true; return; }
+        reloading = true;
+        try
+        {
+            do
+            {
+                reloadAgain = false;
+                await panel.ReloadServerData();
+            } while (reloadAgain);
+        }
+        finally { reloading = false; }
+    }
+
+    private async Task NotifyOrReloadAsync()
+    {
+        if (notifier is not null) notifier.NotifyChanged();
+        else await ReloadGridAsync();
     }
 
     private void OpenCopyRow(SalesOrderListRow row) => (selectedId, edit, copy) = (row.Id, false, true);
@@ -175,16 +201,18 @@ else
         history.Clear();
         historyLoading = true;
         try { history.AddRange(await Api.GetHistoryAsync(row.Id)); }
-        catch (Exception ex) { error = ex.Message; }
+        catch (Exception ex) { var message = ErpErrorText.UserMessage(ex); if (message is not null) error = message; }
         finally { historyLoading = false; }
     }
 
     private void CloseHistory() { historyFor = null; history.Clear(); }
     private List<SalesOrderListRow>? pendingBulkDelete;
+    private string? bulkNotice;
 
     private Task RequestBulkDelete(IReadOnlyList<SalesOrderListRow> rows)
     {
         pendingBulkDelete = rows.ToList();
+        StateHasChanged();
         return Task.CompletedTask;
     }
 
@@ -193,16 +221,41 @@ else
         if (pendingBulkDelete is not { Count: > 0 } targets) return;
         pendingBulkDelete = null;
         error = null;
-        try
+        bulkNotice = null;
+        var succeeded = 0;
+        var failures = new List<string>();
+        foreach (var row in targets)
         {
-            foreach (var row in targets) await Api.DeleteAsync(row.Id);
-            notifier?.NotifyChanged();
+            try
+            {
+                await Api.DeleteAsync(row.Id);
+                succeeded++;
+            }
+            catch (Exception ex)
+            {
+                // شکست میانی نباید حذف‌های موفق را پنهان کند؛ نتیجهٔ واقعی هر ردیف گزارش می‌شود.
+                var message = ErpErrorText.UserMessage(ex) ?? "عملیات لغو شد.";
+                failures.Add($"{PersianDigits.Format(row.OrderNumber)}: {message}");
+            }
         }
-        catch (Exception ex) { error = ex.Message; }
-        if (grid?.Instance is { } g) await g.ReloadServerData();
+        if (succeeded > 0)
+        {
+            grid?.ClearSelection();
+            bulkNotice = $"حذف گروهی انجام شد: {PersianDigits.Format(succeeded.ToString(CultureInfo.InvariantCulture))} از {PersianDigits.Format(targets.Count.ToString(CultureInfo.InvariantCulture))} سفارش حذف شد.";
+        }
+        if (failures.Count == 0)
+        {
+            if (succeeded > 0) await NotifyOrReloadAsync();
+            StateHasChanged();
+            return;
+        }
+        error = $"حذف گروهی ناقص بود: {PersianDigits.Format(succeeded.ToString(CultureInfo.InvariantCulture))} از {PersianDigits.Format(targets.Count.ToString(CultureInfo.InvariantCulture))} سفارش حذف شد؛ خطا برای {string.Join("؛ ", failures)}";
+        if (succeeded > 0) await NotifyOrReloadAsync();
+        else if (grid?.Instance is { } g) await g.ReloadServerData();
+        StateHasChanged();
     }
     private Task RequestCopyRow(SalesOrderListRow row) { OpenCopyRow(row); StateHasChanged(); return Task.CompletedTask; }
-    private Task RequestDeleteRow(SalesOrderListRow row) { RequestDelete(row); return Task.CompletedTask; }
+    private Task RequestDeleteRow(SalesOrderListRow row) { RequestDelete(row); StateHasChanged(); return Task.CompletedTask; }
 
     public void Dispose() { if (notifier is not null) notifier.Changed -= OnSalesChanged; }
     private void RequestDelete(SalesOrderListRow row) => pendingDelete = row;
@@ -215,7 +268,7 @@ else
             groups = await Api.GetAsync<List<SalesLookup>>("/api/sales/product-groups?groupingId=576");
             config = await Api.GetAsync<SalesConfiguration>("/api/sales/configuration");
         }
-        catch (Exception e) { error = e.Message; }
+        catch (Exception e) { var message = ErpErrorText.UserMessage(e); if (message is not null) error = message; }
         SubscribeNotifier();
     }
     private static string LookupText(SalesLookup? value) => value is null ? "—" : PersianDigits.Format(string.IsNullOrWhiteSpace(value.Code) ? value.Title : $"{value.Title} — {value.Code}");
@@ -226,7 +279,7 @@ else
         lastLoadError = null;
         try
         {
-            error = null;
+            loadError = null;
             var sort = state.SortDefinitions.FirstOrDefault();
             var key = sort?.SortBy switch { nameof(SalesOrderListRow.OrderNumber) => "orderNumber", nameof(SalesOrderListRow.OrderDate) => "orderDate", nameof(SalesOrderListRow.CustomerName) => "customerName", _ => "id" };
             var path = $"/api/sales/orders?page={state.Page + 1}&pageSize={state.PageSize}&sortBy={key}&descending={(sort?.Descending ?? true).ToString().ToLowerInvariant()}";
@@ -246,8 +299,9 @@ else
         catch (Exception e)
         {
             var message = ErpErrorText.UserMessageOrTimeout(e);
-            error = message;
+            loadError = message;
             lastLoadError = message;
+            await InvokeAsync(StateHasChanged);
             return new() { Items = [], TotalItems = 0 };
         }
     }
@@ -256,13 +310,24 @@ else
     private async Task ConfirmDeleteAsync(SalesOrderListRow row)
     {
         pendingDelete = null;
+        error = null;
+        var deleted = false;
         try
         {
             await Api.DeleteAsync(row.Id);
-            notifier?.NotifyChanged();
-            if (grid?.Instance is { } g) await g.ReloadServerData();
+            deleted = true;
         }
-        catch (Exception e) { error = e.Message; }
+        catch (OperationCanceledException) { }
+        catch (Exception e)
+        {
+            var message = ErpErrorText.UserMessageOrTimeout(e);
+            error = message;
+        }
+        if (deleted)
+        {
+            grid?.ClearSelection();
+            await NotifyOrReloadAsync();
+        }
     }
     private void Open(DataGridRowClickEventArgs<SalesOrderListRow> args) => (selectedId, edit, copy) = (args.Item.Id, false, false);
     private void OpenEdit(int id) => (selectedId, edit, copy) = (id, true, false);

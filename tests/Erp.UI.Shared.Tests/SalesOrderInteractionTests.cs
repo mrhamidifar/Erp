@@ -469,6 +469,81 @@ public sealed class SalesOrderInteractionTests
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-close-confirm]")));
     }
 
+    [Fact]
+    public async Task Cancelled_or_english_errors_never_reach_the_user_as_english_messages()
+    {
+        var api = new FakeSalesApi { OrdersError = new OperationCanceledException("The operation was canceled.") };
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderListWindow>();
+        cut.WaitForAssertion(() => Assert.Contains("داده‌ای یافت نشد", cut.Markup));
+        Assert.DoesNotContain("canceled", cut.Markup, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("The operation", cut.Markup, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(ErpErrorText.UserMessage(new OperationCanceledException("The operation was canceled.")));
+        Assert.Equal("انجام درخواست ناموفق بود. لطفاً دوباره تلاش کنید.", ErpErrorText.UserMessage(new InvalidOperationException("network down")));
+
+        var failing = new FakeSalesApi { OrdersError = new InvalidOperationException("network down") };
+        await using var ctx2 = Context(failing);
+        var cut2 = ctx2.Render<SalesOrderListWindow>();
+        cut2.WaitForAssertion(() => Assert.NotEmpty(cut2.FindAll("[data-load-error]")));
+        var text = cut2.Find("[data-load-error]").TextContent;
+        Assert.Contains("انجام درخواست ناموفق", text);
+        Assert.DoesNotContain("network down", text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Bulk_delete_confirm_renders_immediately_and_clears_selection_and_counter()
+    {
+        var api = new FakeSalesApi();
+        api.OrderRows.Add(new(67892, "052680002", 20001, "مشتری آزمایشی", 997, new(2026, 12, 13), 1, 3));
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderListWindow>();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-select]").Count));
+        await cut.InvokeAsync(() => cut.Find("[data-select-all]").Change(true));
+        cut.WaitForAssertion(() => Assert.Equal("۲ انتخاب‌شده", cut.Find("[data-selection-count]").TextContent.Trim()));
+        await cut.InvokeAsync(() => cut.Find("[data-bulk-delete]").Click());
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-confirm-bulk-delete]")));
+        Assert.Contains("۲", cut.Find("[data-confirm-bulk-delete]").TextContent);
+        await cut.InvokeAsync(() => cut.Find("[data-bulk-confirm-ok]").Click());
+        cut.WaitForAssertion(() => Assert.Equal(new[] { 67891, 67892 }, api.DeleteCalls.OrderBy(x => x).ToArray()));
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-bulk-result]")));
+        Assert.Empty(cut.FindAll("[data-selection-count]"));
+        Assert.Empty(cut.FindAll("[data-confirm-bulk-delete]"));
+    }
+
+    [Fact]
+    public async Task Bulk_delete_partial_failure_reports_real_result_and_continues()
+    {
+        var api = new FakeSalesApi();
+        api.OrderRows.Add(new(67892, "052680002", 20001, "مشتری آزمایشی", 997, new(2026, 12, 13), 1, 3));
+        api.DeleteError = id => id == 67892 ? new InvalidOperationException("delete failed") : null;
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderListWindow>();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-select]").Count));
+        await cut.InvokeAsync(() => cut.Find("[data-select-all]").Change(true));
+        await cut.InvokeAsync(() => cut.Find("[data-bulk-delete]").Click());
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-confirm-bulk-delete]")));
+        await cut.InvokeAsync(() => cut.Find("[data-bulk-confirm-ok]").Click());
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-list-error]")));
+        var error = cut.Find("[data-list-error]").TextContent;
+        Assert.Contains("حذف گروهی ناقص بود", error);
+        Assert.Contains("۱ از ۲", error);
+        Assert.Contains("۰۵۲۶۸۰۰۰۲", error);
+        Assert.Equal(new[] { 67891, 67892 }, api.DeleteCalls.OrderBy(x => x).ToArray());
+        Assert.Empty(cut.FindAll("[data-selection-count]"));
+    }
+
+    [Fact]
+    public async Task Bulk_status_is_not_wired_without_approved_transition_contract()
+    {
+        var api = new FakeSalesApi();
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderListWindow>();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-select]")));
+        await cut.InvokeAsync(() => cut.Find("[data-select]").Change(true));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-bulk-delete]")));
+        Assert.Empty(cut.FindAll("[data-bulk-status]"));
+    }
+
     private static async Task FillMinimalOrderAsync(IRenderedComponent<SalesOrderWindow> cut, FakeSalesApi api)
     {
         var customer = cut.FindComponents<MudAutocomplete<SalesLookup>>()[0];
@@ -491,6 +566,13 @@ public sealed class SalesOrderInteractionTests
         public Exception? CreateError { get; set; }
         public Exception? UpdateError { get; set; }
         public Exception? OrderReadError { get; set; }
+        public Exception? OrdersError { get; set; }
+        public Func<int, Exception?>? DeleteError { get; set; }
+        public List<int> DeleteCalls { get; } = [];
+        public List<SalesOrderListRow> OrderRows { get; } =
+        [
+            new(67891, "052680001", 20001, "مشتری آزمایشی", 997, new(2026, 12, 13), 1, 2)
+        ];
         public List<SalesProductLookup> Products { get; } = Enumerable.Range(1, 25).Select(i => new SalesProductLookup(410000 + i, $"کالای آزمایشی {i}", $"SKU-{i:000}", UnitId: 2, UnitName: "کیلوگرم")).ToList();
         public async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken = default)
         {
@@ -501,11 +583,25 @@ public sealed class SalesOrderInteractionTests
                 "/api/sales/product-groups?groupingId=576" => new List<SalesLookup> { new(997, "گروه اصلی"), new(998, "گروه دوم") },
                 "/api/sales/configuration" => new SalesConfiguration([new(1, "داخلی")], [new(2, "کیلوگرم")], [new(1, "ثبت شده")]),
                 _ when path.Contains("/products", StringComparison.Ordinal) => ProductLoader is null ? Products : await ProductLoader(path),
-                _ when path.StartsWith("/api/sales/orders?", StringComparison.Ordinal) => new SalesOrderPage([new(67891, "052680001", 20001, "مشتری آزمایشی", 997, new(2026, 12, 13), 1, 2)], 1, 1, 20),
+                _ when path.StartsWith("/api/sales/orders?", StringComparison.Ordinal) => OrdersPage(path),
                 _ when path.StartsWith("/api/sales/orders/", StringComparison.Ordinal) => OrderReadError is not null ? throw OrderReadError : Existing is not null ? Existing : Response(Created!),
                 _ => throw new InvalidOperationException(path)
             };
             return (T)result;
+        }
+        private SalesOrderPage OrdersPage(string path)
+        {
+            if (OrdersError is not null) throw OrdersError;
+            var values = path.Contains('?')
+                ? path[(path.IndexOf('?') + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(pair => pair.Split('=', 2))
+                    .Where(pair => pair.Length == 2)
+                    .ToDictionary(pair => pair[0], pair => Uri.UnescapeDataString(pair[1]), StringComparer.Ordinal)
+                : [];
+            var page = values.TryGetValue("page", out var p) && int.TryParse(p, out var pv) && pv > 0 ? pv : 1;
+            var size = values.TryGetValue("pageSize", out var s) && int.TryParse(s, out var sv) && sv > 0 ? sv : 20;
+            var items = OrderRows.Skip((page - 1) * size).Take(size).ToList();
+            return new SalesOrderPage(items, OrderRows.Count, page, size);
         }
         public Task<SalesOrderResponse> CreateAsync(CreateSalesOrderRequest request, CancellationToken cancellationToken = default)
         {
@@ -521,7 +617,10 @@ public sealed class SalesOrderInteractionTests
         }
         public Task DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
+            DeleteCalls.Add(id);
+            if (DeleteError?.Invoke(id) is { } error) return Task.FromException(error);
             DeletedId = id;
+            OrderRows.RemoveAll(x => x.Id == id);
             return Task.CompletedTask;
         }
         public List<SalesTrashRow> Trash { get; } = [new(555, "052680009", "مشتری حذف‌شده", new DateTimeOffset(2026, 12, 14, 9, 30, 0, TimeSpan.Zero))];

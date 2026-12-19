@@ -136,6 +136,7 @@
         lastState = state;
         lastTotal = data.TotalItems;
         lastItems = data.Items?.ToList() ?? [];
+        selectedItems.RemoveAll(item => !lastItems.Contains(item));
         return data;
     }
 
@@ -202,6 +203,14 @@
     private Task BulkStatusAsync() => BulkStatusRequested is null ? Task.CompletedTask : BulkStatusRequested(selectedItems.ToList());
 
     private Task BulkDeleteAsync() => BulkDeleteRequested is null ? Task.CompletedTask : BulkDeleteRequested(selectedItems.ToList());
+
+    /// <summary>پاک‌کردن انتخاب‌ها بعد از mutation موفق (حذف/تغییر وضعیت گروهی) تا شمارنده با گرید هم‌خوان بماند.</summary>
+    public void ClearSelection()
+    {
+        if (selectedItems.Count == 0) return;
+        selectedItems.Clear();
+        StateHasChanged();
+    }
 
     private Task HandleRowClick(DataGridRowClickEventArgs<T> args) => RowClicked is null ? Task.CompletedTask : RowClicked(args.Item);
 

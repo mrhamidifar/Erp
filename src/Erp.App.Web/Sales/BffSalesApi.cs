@@ -7,26 +7,26 @@ public sealed class BffSalesApi(BffApiClient api) : ISalesApi
     public async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken = default)
     {
         var result = await api.GetAsync<T>(path, cancellationToken);
-        if (!result.Success || result.Value is null) throw new InvalidOperationException($"دریافت اطلاعات انجام نشد ({result.StatusCode} / {result.ErrorCode}). {result.ErrorMessage}");
+        if (!result.Success || result.Value is null) throw Failure("دریافت اطلاعات", result.StatusCode, result.ErrorCode);
         return result.Value;
     }
     public async Task<SalesOrderResponse> CreateAsync(CreateSalesOrderRequest request, CancellationToken cancellationToken = default)
     {
         var result = await api.SendAsync<SalesOrderResponse>(HttpMethod.Post, "/api/sales/orders", request, cancellationToken);
-        if (!result.Success || result.Value is null) throw new InvalidOperationException($"ثبت سفارش انجام نشد ({result.StatusCode} / {result.ErrorCode}). {result.ErrorMessage}");
+        if (!result.Success || result.Value is null) throw Failure("ثبت سفارش", result.StatusCode, result.ErrorCode);
         return result.Value;
     }
     public async Task<SalesOrderResponse> UpdateAsync(int id, UpdateSalesOrderRequest request, CancellationToken cancellationToken = default)
     {
         var result = await api.SendAsync<SalesOrderResponse>(HttpMethod.Put, $"/api/sales/orders/{id}", request, cancellationToken);
-        if (!result.Success || result.Value is null) throw new InvalidOperationException($"به‌روزرسانی سفارش انجام نشد ({result.StatusCode} / {result.ErrorCode}). {result.ErrorMessage}");
+        if (!result.Success || result.Value is null) throw Failure("به‌روزرسانی سفارش", result.StatusCode, result.ErrorCode);
         return result.Value;
     }
     public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
         if (id <= 0) throw new ArgumentOutOfRangeException(nameof(id));
         var result = await api.SendAsync(HttpMethod.Delete, $"/api/sales/orders/{id}", null, cancellationToken);
-        if (!result.Success) throw new InvalidOperationException($"حذف سفارش انجام نشد ({result.StatusCode} / {result.ErrorCode}). {result.ErrorMessage}");
+        if (!result.Success) throw Failure("حذف سفارش", result.StatusCode, result.ErrorCode);
     }
     public async Task<IReadOnlyList<SalesTrashRow>> GetTrashAsync(CancellationToken cancellationToken = default) =>
         await GetAsync<IReadOnlyList<SalesTrashRow>>("/api/sales/orders/trash", cancellationToken);
@@ -34,8 +34,31 @@ public sealed class BffSalesApi(BffApiClient api) : ISalesApi
     {
         if (id <= 0) throw new ArgumentOutOfRangeException(nameof(id));
         var result = await api.SendAsync(HttpMethod.Post, $"/api/sales/orders/{id}/restore", null, cancellationToken);
-        if (!result.Success) throw new InvalidOperationException($"بازیابی سفارش انجام نشد ({result.StatusCode} / {result.ErrorCode}). {result.ErrorMessage}");
+        if (!result.Success) throw Failure("بازیابی سفارش", result.StatusCode, result.ErrorCode);
     }
     public async Task<IReadOnlyList<SalesHistoryRow>> GetHistoryAsync(int id, CancellationToken cancellationToken = default) =>
         await GetAsync<IReadOnlyList<SalesHistoryRow>>($"/api/sales/orders/{id}/history", cancellationToken);
+
+    /// <summary>پیام خطای کاربر همیشه فارسی است؛ کد فنی/متن انگلیسی سرور به کاربر نمایش داده نمی‌شود.</summary>
+    private static InvalidOperationException Failure(string action, int statusCode, string? errorCode)
+    {
+        var reason = errorCode switch
+        {
+            "sales_validation" => "اطلاعات ارسال‌شده معتبر نیست.",
+            "sales_conflict" => "تداخل در ذخیره‌سازی رخ داد؛ لطفاً دوباره تلاش کنید.",
+            "sales_unavailable" => "سرویس فروش یا راهکاران در دسترس نیست.",
+            "unauthorized" => "احراز هویت لازم است.",
+            "forbidden" => "دسترسی لازم وجود ندارد.",
+            _ => statusCode switch
+            {
+                400 => "اطلاعات درخواست معتبر نیست.",
+                401 => "احراز هویت لازم است.",
+                403 => "دسترسی لازم وجود ندارد.",
+                404 => "مورد درخواستی یافت نشد.",
+                >= 500 => "خطای سرور؛ لطفاً دوباره تلاش کنید.",
+                _ => "انجام درخواست ناموفق بود."
+            }
+        };
+        return new InvalidOperationException($"{action} انجام نشد: {reason}");
+    }
 }
