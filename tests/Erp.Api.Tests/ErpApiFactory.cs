@@ -1,5 +1,6 @@
 using Erp.Domain.Security;
 using Erp.Infrastructure.Security;
+using Erp.Infrastructure.Ui;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -94,6 +95,10 @@ public sealed class ErpApiFactory : WebApplicationFactory<Program>
                 options.UseSqlite(connection);
                 options.ReplaceService<IModelCacheKeyFactory, SecurityModelCacheKeyFactory>();
             });
+            services.RemoveAll<UiPreferencesDbContext>();
+            services.RemoveAll<DbContextOptions<UiPreferencesDbContext>>();
+            services.RemoveAll<IDbContextOptionsConfiguration<UiPreferencesDbContext>>();
+            services.AddDbContext<UiPreferencesDbContext>(options => options.UseSqlite(connection));
         });
     }
 
@@ -132,6 +137,8 @@ public sealed class ErpApiFactory : WebApplicationFactory<Program>
             using var scope = Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<SecurityDbContext>();
             await db.Database.EnsureCreatedAsync();
+            var uiDb = scope.ServiceProvider.GetRequiredService<UiPreferencesDbContext>();
+            await uiDb.Database.GetService<Microsoft.EntityFrameworkCore.Storage.IRelationalDatabaseCreator>().CreateTablesAsync();
             var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             var roles = scope.ServiceProvider.GetRequiredService<RoleManager<ApplicationRole>>();
             var administrator = await roles.FindByNameAsync("administrator")
