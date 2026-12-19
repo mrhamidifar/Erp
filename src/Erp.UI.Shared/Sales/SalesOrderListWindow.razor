@@ -327,6 +327,8 @@ else
         groupId = filters.TryGetValue("groupId", out var g) && long.TryParse(g, NumberStyles.Integer, CultureInfo.InvariantCulture, out var gv) ? gv : null;
         from = filters.TryGetValue("dateFrom", out var f) && DateTime.TryParseExact(f, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fv) ? fv : null;
         to = filters.TryGetValue("dateTo", out var t) && DateTime.TryParseExact(t, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var tv) ? tv : null;
+        // Invoked by ErpDataGrid through a plain delegate (not an EventCallback): re-render so filter inputs show applied values.
+        StateHasChanged();
         return Task.CompletedTask;
     }
     private static string LookupText(SalesLookup? value) => value is null ? "—" : PersianDigits.Format(string.IsNullOrWhiteSpace(value.Code) ? value.Title : $"{value.Title} — {value.Code}");

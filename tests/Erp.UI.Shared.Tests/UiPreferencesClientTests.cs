@@ -104,6 +104,22 @@ public sealed class UiPreferencesClientTests
     }
 
     [Fact]
+    public async Task Sales_list_applying_saved_view_shows_filter_value_in_input()
+    {
+        var prefs = new FakeUiPreferencesApi();
+        prefs.Views.Add(new UiGridViewDto(1, "sales-order-list", "نمای فیلتر", [], [], null, false,
+            new Dictionary<string, string> { ["orderNumber"] = "052680001" }));
+        var api = new SalesOrderInteractionTests.FakeSalesApi();
+        await using var ctx = Context(prefs, api);
+        ctx.Services.AddSingleton<Components.IErpGridViewStore, Components.RemoteGridViewStore>();
+        var cut = ctx.Render<SalesOrderListWindow>();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-grid-view='نمای فیلتر']")));
+        await cut.InvokeAsync(() => cut.Find("[data-grid-view='نمای فیلتر']").Click());
+        cut.WaitForAssertion(() => Assert.Equal("052680001", cut.Find(".sales-filter-number input").GetAttribute("value")));
+        Assert.Contains(api.Paths, p => p.Contains("orderNumber=052680001"));
+    }
+
+    [Fact]
     public async Task Sales_list_pins_and_unpins_record_through_persistent_preferences()
     {
         var api = new SalesOrderInteractionTests.FakeSalesApi();
