@@ -195,16 +195,21 @@ export function gridNav(gridEl, key) {
     const cells = [...gridEl.querySelectorAll('td, th')].filter(c => c.getBoundingClientRect().width > 0);
     if (!cells.length) return false;
     let current = document.activeElement && document.activeElement.closest ? document.activeElement.closest('td, th') : null;
+    if (current && !gridEl.contains(current)) current = null;
     if (!current) { current = cells[0]; current.tabIndex = -1; current.focus(); return true; }
     const row = current.parentElement;
     const colIndex = [...row.children].indexOf(current);
-    const rows = [...row.parentElement.children];
+    // Walk rows across thead + tbody; per-section children never cross from header into data rows.
+    const table = current.closest('table');
+    const rows = table ? [...table.querySelectorAll('thead > tr, tbody > tr')] : [...row.parentElement.children];
     const rowIndex = rows.indexOf(row);
     let next = null;
     if (key === 'ArrowLeft') next = current.previousElementSibling;
     else if (key === 'ArrowRight') next = current.nextElementSibling;
-    else if (key === 'ArrowDown') next = rows[rowIndex + 1] ? rows[rowIndex + 1].children[colIndex] : null;
-    else if (key === 'ArrowUp') next = rows[rowIndex - 1] ? rows[rowIndex - 1].children[colIndex] : null;
+    else if (key === 'ArrowDown' || key === 'ArrowUp') {
+        const target = rows[rowIndex + (key === 'ArrowDown' ? 1 : -1)];
+        if (target && target.children.length > 0) next = target.children[Math.min(colIndex, target.children.length - 1)];
+    }
     if (!next) return false;
     next.tabIndex = -1;
     next.focus();
