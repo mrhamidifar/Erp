@@ -14,6 +14,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddMudServices();
+builder.Services.AddTransient<MudBlazor.MudLocalizer, Erp.UI.Shared.ErpMudLocalizer>();
 builder.Services.AddScoped<DesktopState>();
 builder.Services.AddScoped<InMemoryWindowRegistry>();
 builder.Services.AddScoped<IWindowRegistry>(provider => new PermissionWindowRegistry(provider.GetRequiredService<InMemoryWindowRegistry>(), provider.GetRequiredService<ICurrentUser>(), provider.GetRequiredService<IConfiguration>()));

@@ -1,6 +1,54 @@
 import { startIdle } from "./erp-idle.js";
 const bindings = new WeakMap();
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+const persianDigits = text => text.replace(/[0-9]/g, d => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+const pickerSelector = '.mud-picker-calendar, .mud-picker-content, .mud-picker-container, .mud-datepicker, .mud-picker-header';
+function localizePickerRegion(root) {
+    if (!root || root.nodeType !== 1) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+            const parent = node.parentElement;
+            if (!parent || parent.closest('script,style,textarea,option')) return NodeFilter.FILTER_REJECT;
+            return /[0-9]/.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+        }
+    });
+    const texts = [];
+    let textNode;
+    while ((textNode = walker.nextNode())) texts.push(textNode);
+    for (const node of texts) node.nodeValue = persianDigits(node.nodeValue);
+    for (const el of root.querySelectorAll('[aria-label],[title]')) {
+        for (const attr of ['aria-label', 'title']) {
+            let value = el.getAttribute(attr);
+            if (!value) continue;
+            value = value
+                .replace(/^Previous month\b/i, 'ماه قبل')
+                .replace(/^Next month\b/i, 'ماه بعد')
+                .replace(/^Previous year\b/i, 'سال قبل')
+                .replace(/^Next year\b/i, 'سال بعد')
+                .replace(/^Open$/i, 'باز کردن تقویم');
+            value = persianDigits(value);
+            if (value !== el.getAttribute(attr)) el.setAttribute(attr, value);
+        }
+    }
+}
+function startPickerLocalization(signal) {
+    const localizeForNode = node => {
+        const el = node.nodeType === 1 ? node : node.parentElement;
+        if (!el) return;
+        const host = el.closest(pickerSelector) || el.closest('.mud-popover-open')?.querySelector(pickerSelector);
+        if (host) localizePickerRegion(host);
+        else if (el.matches?.('.mud-popover-open')) for (const region of el.querySelectorAll(pickerSelector)) localizePickerRegion(region);
+    };
+    for (const region of document.querySelectorAll(pickerSelector)) localizePickerRegion(region);
+    const observer = new MutationObserver(mutations => {
+        for (const mutation of mutations) {
+            if (mutation.type === 'characterData') localizeForNode(mutation.target);
+            else for (const node of mutation.addedNodes) localizeForNode(node);
+        }
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    signal?.addEventListener('abort', () => observer.disconnect(), { once: true });
+}
 export function init(element, dotnet, options = {}) {
     dispose(element);
     const abort = new AbortController();
@@ -13,6 +61,7 @@ export function init(element, dotnet, options = {}) {
     if (options.shell) {
         const stopIdle = startIdle(options.idleTimeoutMinutes, () => dotnet.invokeMethodAsync("Activity").catch(() => {}));
         signal.addEventListener("abort", stopIdle, { once: true });
+        startPickerLocalization(signal);
         const report = () => { const v = viewport(); dotnet.invokeMethodAsync('Viewport', v.width, v.height).catch(() => {}); };
         document.addEventListener('keydown', e => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); dotnet.invokeMethodAsync('Shortcut', 'palette').catch(() => {}); }
