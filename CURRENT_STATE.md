@@ -1,17 +1,18 @@
 # CURRENT STATE — ERP
 
-آخرین به‌روزرسانی: 2026-12-19
+آخرین به‌روزرسانی: 2026-12-19 (چک‌پوینت ۲ QC)
 
 ## Git
 - Branch: fix/qc-acceptance (base: main@bc4fe46)
-- HEAD: شامل رفع QC01..QC07 و بازآزمون روی شاخه fix/qc-acceptance (جزئیات و هش‌ها در docs/qc-acceptance-remediation.md)
+- HEAD: کامیت مستندات چک‌پوینت QC (والد: `bee7615` fix(export)؛ قبل‌تر `0126d36` fix(grid) QC02، `ebb48bd` QC09، `36e55bd` QC08) — جزئیات در docs/qc-acceptance-remediation.md
 - Worktree: پاک (بدون تغییر commit‌نشده)
 - Merge: انجام نشده | Push: انجام نشده (نیاز credential مالک)
 
-## Build / Test (آخرین تأیید)
+## Build / Test (آخرین تأیید — چک‌پوینت ۲)
 - Build: 0 خطا / 0 هشدار
-- Test: 243 پاس / 0 شکست / 1 skip (تست SQL ایزوله)
-  - Application 18, Domain 23, App.Web 22, Infrastructure 25 (+1 skip), UI.Shared 121, Api 34
+- Test: 251 پاس / 0 شکست / 1 skip (تست SQL opt-in)
+  - Application 18, Domain 23, App.Web 22, Infrastructure 25 (+1 skip), UI.Shared 129, Api 34
+- SQL numbering واقعی (ERP_NUMBERING_TEST_CONNECTION روی SQL محلی disposable): 1 پاس / 0 skip
 
 ## وضعیت تأییدشده ماژول‌ها
 - Security: کامل (ERP-042..052)، merge‌شده روی main (70272bd)، فعلاً با flag غیرفعال (Security:Enabled=false). کد حذف نشده.
@@ -23,7 +24,8 @@
 - ERP-071 (Orchestrator v2.0 / AGENTS.md / CURRENT_STATE) — 8446c27
 - ERP-073 (کامپوننت‌های مشترک)
 - ERP-074 (استاندارد Design System/UX؛ زیرکارها: ERP-074-6..15 از جمله ERP-074-12 fix context menu — 6947ec4، ERP-074-13 selection/bulk، ERP-074-14 recycle bin، ERP-074-15 palette/snackbar/tooltips)
-- رفع QC تحویل‌گیری ERP-074 (QC01..QC08) روی fix/qc-acceptance — گزارش: docs/qc-acceptance-remediation.md
+- رفع QC تحویل‌گیری ERP-074 (QC01..QC09) روی fix/qc-acceptance — گزارش: docs/qc-acceptance-remediation.md
+- چک‌پوینت ۲: QC02 ترتیب ستون ذخیره‌شده (`0126d36`) + خروجی Excel/PDF مطابق نمای اعمال‌شده/ستون مخفی/بدون checkbox-actions (`bee7615`) با regression واقعی XLSX و PDF؛ بازآزمون مرورگری QC01/03/04/05/06/07 و فیلتر نمونه؛ ماتریس ۱۳ پنجره ثبت شد. UI امنیت (۷ پنجره + login/cookie/session) blocked: نیاز به ورود واقعی مالک/vault با Security:Enabled=true (vault ورودی localhost:5188/5195/5088/5091 ندارد؛ admin ایزوله MustChangePassword=1).
 
 ## Taskهای منسوخ / معوق
 - ERP-072: منسوخ — فقط روی شاخهٔ bench-kimi است و به این شاخه/main منتقل نمی‌شود.
@@ -55,4 +57,6 @@
 - Migrationها روی Erp2 اعمال‌شده (Security: InitialSecurity+ERP052؛ Sales: InitialSales+Snapshots+HeaderGroupAndYearNumbering)
 
 ## قدم بعدی (پیشنهادی)
-- Push main به GitHub (نیاز credential مالک)؛ سپس ERP-075 (Autosave) و بازگرداندن انحرافات موقت قبل از فعال‌سازی امنیت.
+- بازبینی مستقل معمار روی چک‌پوینت ۲ و تصمیم دربارهٔ bulk status transition و خروجی رسمی ثابت (در صورت نیاز، گزینهٔ جدا).
+- فراهم‌کردن ورود امن مالک/vault برای تست UI امنیت با Security:Enabled=true روی DB ایزوله، و ماتریس کامل پوسته (resize/snap/کیبورد/light-dark/mobile).
+- Merge/push به main پس از تأیید معمار و credential مالک؛ سپس ERP-075 (Autosave).

@@ -69,3 +69,64 @@ Branch: `fix/qc-acceptance` (from `main` @ `bc4fe46`). Scope: QC01..QC08 + compo
 - **متن آزاد:** پس از انتخاب مشتری id=7، تایپ متن آزاد `ناموجود-xyz` بدون انتخاب و جستجو ⇒ ID قبلی اعمال نشد و ۲۰ ردیف صفحهٔ اول (۱۰۶ کل) برگشت؛ سپس Reset متن آزاد را هم خالی کرد.
 - **نمای ذخیره‌شده:** با مشتری `41000` و گروه `PVC` ذخیرهٔ نمای `QC09-View-Evidence` انجام شد؛ API readback فیلترهای `{"customerId":"127","groupId":"997"}` را برگرداند؛ پس از Reset و اعمال نما، هر دو ورودی دوباره مقدار انتخابی را نشان دادند. نمای شاهد سپس حذف شد و فقط نمای قبلی `نمای QC` باقی ماند.
 - **شواهد:** اسکرین‌شات‌ها و DOM متنی/JSON در `/home/mr/.hermes/profiles/erp-developer/cache/scratch/qc09-evidence/` ذخیره شد: `01-initial-autocomplete.png`، `01-filters.json`، `02-selected-customer-group.png`، `03-customer-filter-empty.png`، `04-customer-clear.png`، `05-group-filter-empty.png`، `06-reset.png`، `07-keyboard-selected.png`، `08-nomatch.png`، `09-free-text-no-stale-id.png`، `10-view-saved.png`، `11-view-rehydrated.png`، `12-view-readback.json` و فایل‌های متنی متناظر.
+
+## چک‌پوینت ۲ — بازآزمون پس از تصمیم معمار (2026-12-19)
+
+### کامیت‌های افزوده
+- `0126d36` — **QC02 (ترتیب ستون):** `ErpDataGrid` دیگر `Column.Order` را با reflection نمی‌نویسد (در MudDataGrid 9.15.0 بی‌اثر روی DOM بود)؛ ترتیب از مسیر پشتیبانی‌شدهٔ خود گرید (`Column<T>.Order` به‌صورت parameter با `SetParametersAsync` → `OnColumnOrderParameterChangedAsync` → نرمال‌سازی `RenderedColumns`) اعمال می‌شود. تست `Applying_saved_view_reorders_rendered_headers_and_cells` ترتیب واقعی `th` و `td` را بعد از apply و روی نمونهٔ تازهٔ گرید (refresh) بررسی می‌کند (قبل از اصلاح RED، بعد GREEN).
+- `bee7615` — **خروجی مطابق نمای اعمال‌شده (تصمیم معمار):** خروجی عادی Excel/PDF فقط ستون‌های دادهٔ قابل‌نمایش را به ترتیب جاری گرید صادر می‌کند؛ ستون مخفی حذف می‌شود و checkbox/ستون اقدامات در خروجی نمی‌آید؛ فیلتر/سورت و خروجی همهٔ صفحات (chunk حداکثر ۱۰۰) حفظ شد. اگر خروجی ثابت رسمی لازم شد، گزینهٔ جدا و صریح است نه جایگزین خروجی مطابق نما (در این چک‌پوینت اضافه نشد). تست‌های regression واقعی: `Export_xlsx_follows_applied_view_hidden_columns_and_order_without_checkbox_or_actions` (خواندن واقعی XLSX با ClosedXML) و `Export_pdf_follows_applied_view_hidden_columns_and_order` (تولید PDF واقعی + استخراج متن با pdftotext)؛ هر دو قبل از اصلاح fail و بعد pass شدند.
+- کامیت مستندات همین چک‌پوینت.
+
+### Build/Test واقعی (این چک‌پوینت)
+- `dotnet build Erp.sln`: **0 Warning / 0 Error**.
+- `dotnet test Erp.sln --no-build`: **251 Passed / 0 Failed / 1 Skipped** (Application 18، Domain 23، App.Web 22، Infrastructure 25+1skip، UI.Shared 129، Api 34).
+- `ERP_NUMBERING_TEST_CONNECTION` روی SQL محلی disposable: `SalesNumberingSqlTests` → **1 Passed / 0 Skipped** (DB موقت `ERP_Numbering_Test_*`؛ Erp2 لمس نشد).
+
+### بازآزمون مرورگری (Web `https://localhost:5188`، API `http://127.0.0.1:5195`، DB `ERP_QC_Fix_5371d35f26`؛ برای تزریق خطا Web موقتاً به پروکسی disposable 5197 وصل شد)
+- **QC02 export — نمای `نمای QC` (پنهان: وضعیت، ترتیب: مشتری اول، فیلتر 05274000، سورت صعودی):** DOM: `مشتری | شماره سفارش | گروه کالا | تاریخ سفارش | جمع مقدار | اقدامات` (بدون وضعیت). Excel واقعی = ۵ ستون `مشتری، شماره سفارش، گروه کالا، تاریخ سفارش، جمع مقدار`، ۱۰ ردیف (header + ۹ ردیف فیلترشده 001..009 صعودی)، بدون وضعیت/اقدامات. PDF واقعی = ۱ صفحه، همان ۵ ستون به همان ترتیب، بدون وضعیت/اقدامات.
+- **خروجی پیش‌فرض (بدون نما):** Excel واقعی = ۱۰۷ ردیف (header + ۱۰۶ فعال)، ۶ ستون داده با وضعیت، بدون اقدامات/checkbox (`default-full.xlsx`).
+- **پنهان‌کردن ستون «وضعیت» از پنل ستون‌ها (بدون نما):** Excel = ۱۰۷ ردیف و ۵ ستون (بدون وضعیت)؛ PDF = ۶ صفحه، بدون وضعیت/اقدامات (`hidetoggle.xlsx`، `hidetoggle.pdf`).
+- **QC01 (تکمیل شواهد):** ۲۰۱ فعال → Excel ۲۰۲ ردیف/۲۰۱ یکتا، PDF ۱۱ صفحه/۲۰۱ یکتا؛ ۱۰۱ فعال → Excel ۱۰۲/۱۰۱، PDF ۶ صفحه/۱۰۱؛ خطای تزریقی صفحهٔ میانی (`page=2&pageSize=100` → 500): پیام فارسی «دریافت اطلاعات انجام نشد: خطای سرور؛ …» و **هیچ دانلودی ثبت نشد**؛ خروجی فیلتر+سورت نمای ذخیره‌شده مطابق API.
+- **QC03 (fault injection واقعی روی BFF→API):** create 500 → پیام فارسی، dirty حفظ، بستن تأیید خواست؛ **POST 201 + GET readback 500** → سفارش `052740108` فقط یک‌بار ساخته شد (total 106→107)، پیام فارسی، dirty ماند، دکمهٔ ثبت disabled شد و کلیک مجدد/Ctrl+S هیچ POST دومی نکرد؛ update PUT 500 → پیام فارسی، dirty حفظ، DB تغییر نکرد؛ قطع اتصال (DROP) روی PUT → «زمان انتظار درخواست به پایان رسید.» + dirty حفظ؛ پس از رفع خطا ذخیرهٔ موفق و dirty پاک + snackbar؛ کپی inline: تغییر مقدار → dirty، بازگشت → تأیید، انصراف → داده حفظ، تأیید → خروج بدون ساخت سفارش.
+- **QC04:** حذف موفق بدون خطای انگلیسی؛ حذف موفق + reload 500 → `[data-load-error]` فارسی و نبود متن English/cancel؛ حذف ناموفق (DELETE 500) → پیام فارسی و باقی‌ماندن رکورد.
+- **QC05:** ظاهر شدن فوری تأیید حذف گروهی بدون رویداد اضافه؛ انصراف بدون mutation (۱۰۶ فعال)؛ تأیید → «۲ از ۲ حذف شد» و پاک‌شدن شمارنده/انتخاب؛ شکست میانی تزریقی (DELETE `101` → 500) → «حذف گروهی ناقص بود: ۱ از ۲ سفارش حذف شد؛ خطا برای ۰۵۲۷۴۰۱۰۱: …» (شناسه در پیام مشخص است) و شمارنده پاک.
+- **QC06 (تکمیل):** تقویم: ارقام/عنوان «۱۴۰۵ آذر»/روزها ۱..۳۰ فارسی و ariaهای فارسی «ماه قبل/ماه بعد» و «۱۴۰۵ آذر …». انتخاب واقعی سال (۱۴۰۵ از year picker) → ماه (آذر) → روز (۲۸) ⇒ ورودی «۱۴۰۵/۰۹/۲۸»؛ «تا تاریخ» هم از طریق تقویم همان روز. جستجو ⇒ درخواست واقعی `…&dateFrom=2026-12-19&dateTo=2026-12-19` (میلادی ISO) و ۱۰۶ ردیف؛ بازهٔ ۱۴۰۵/۰۹/۲۷ تا ۲۷ ⇒ `dateFrom=2026-12-18&dateTo=2026-12-18`، empty state «یافت نشد»؛ readback مستقیم API: `2026-12-18` → 0، `2026-12-19` → 106. تبدیل DateOnly/PersianCalendar بدون تغییر معنایی.
+- **QC07 (تکمیل):** پین/آن‌پین از منوی زمینه و از دکمهٔ اقدام ردیف؛ readback `/api/ui/pins` و persist پس از reload (هر دو جهت)؛ پالت (Ctrl+K) با رکورد پین‌شده «علاقه‌مندی‌ها: سفارش ۰۵۲۷۴۰۱۰۶ — واریزی نامعلوم» را نشان داد؛ منوی زمینه شامل «جزئیات/ویرایش/کپی/حذف/پین/خروجی ردیف»؛ **خروجی تک‌ردیف** = XLSX ۲ ردیف (header + ردیف 052740106، ۶ ستون داده بدون اقدامات)؛ سازگاری با انتخاب گروهی: پس از انتخاب ۲ ردیف، پین از منوی زمینه شمارنده را دست‌نخورده نگه داشت («۲ انتخاب‌شده») و Excel انتخاب‌شده ۳ ردیف (header+۲) داد.
+- **فیلتر فرم نمونه:** تایپ واقعی «لوله» در «فیلتر نام» ⇒ گرید بدون دکمهٔ جستجو به ۱ ردیف («لوله پلیکا ۱۱۰ / ۶۰۸۰۱۳۰ / غیرفعال») reload شد؛ پاک‌کردن ورودی ⇒ ۵ ردیف؛ ارقام نمایشی فارسی ماندند.
+- **پاک‌سازی fixture:** سفارش `052740108` (id=205، Notes=`QC03-FAULT-TEST EDIT`) فقط در DB ایزوله `ERP_QC_Fix_5371d35f26` با شرط‌های scoped (Id+OrderNumber+Notes) همراه آیتم‌هایش حذف فیزیکی شد؛ readback: `order_rows=0`، `item_rows=0`، `active_orders=106`؛ تنها رکورد trash باقی‌مانده `052740107` (`QC03-FAILED-CREATE`) از قبل موجود بود و دست‌نخورده ماند. fixtureهای ۱۰۰ ردیفی QC01 هم پس از تست حذف/بازگردانی شده بودند.
+
+### ماتریس ۱۳ پنجرهٔ registry (این چک‌پوینت)
+| # | پنجره (code) | اجرا/نتیجه این چک‌پوینت | شاهد |
+|---|---|---|---|
+| 1 | درباره سامانه (`about`) | باز شد؛ عنوان و متن، بدون خطا | اسموک مرورگری همین چک‌پوینت |
+| 2 | فرم نمونه (`sample-form`) | باز شد؛ فیلدها و متن، بدون خطا | اسموک مرورگری همین چک‌پوینت |
+| 3 | ترکیب کامپوننت‌ها (`composition-sample`) | باز شد؛ فیلتر تایپی و reload واقعی (QC07/composition) | اسموک + `08-composition-filter-typing.png` |
+| 4 | ثبت سفارش مشتری (`sales-order`) | باز شد؛ create/update/readback/قطع اتصال/copy inline با fault injection (QC03) | شواهد بخش QC03 |
+| 5 | لیست سفارشات (`sales-order-list`) | باز شد؛ QC01/02/04/05/06/07 روی همین پنجره اجرا و تأیید شد | شواهد بخش‌های مرتبط |
+| 6 | سطل زباله (`sales-trash`) | باز شد؛ رکورد حذف‌شدهٔ از قبل موجود نمایش داده شد (اسموک)؛ بازیابی در این چک‌پوینت بازآزمون نشد | اسموک مرورگری |
+| 7 | کاربران (`security-users`) | **BLOCKED** — نیاز به ورود واقعی با Security:Enabled=true (پایین) | علت: بخش «پیش‌نیازهای UI امنیت» |
+| 8 | نقش‌ها (`security-roles`) | **BLOCKED** — همان علت | — |
+| 9 | مجوزهای نقش (`security-role-permissions`) | **BLOCKED** — همان علت | — |
+| 10 | درخت مجوزها (`security-nodes`) | **BLOCKED** — همان علت | — |
+| 11 | نشست‌های من (`security-sessions`) | **BLOCKED** — همان علت | — |
+| 12 | گزارش ورود (`security-audit`) | **BLOCKED** — همان علت | — |
+| 13 | تنظیمات امنیت (`security-settings`) | **BLOCKED** — همان علت | — |
+
+### پیش‌نیازهای UI امنیت (بررسی واقعی، نه حدس)
+- DB ایزوله `ERP_QC_Fix_5371d35f26`: schema امنیت موجود است؛ `security.User` = ۱ رکورد (`admin`، فعال، **`MustChangePassword=1`**)، `security.Role` = ۱، `security.PermissionNode` = ۴۳، `security.LoginAudit` = ۰.
+- سرویس‌های ایزوله با `Security__Enabled=false` اجرا می‌شوند؛ برای تست واقعی UI امنیت باید با `Security:Enabled=true` و یک DB ایزولهٔ امنیتی اجرا شوند و ورود/admin انجام شود.
+- `browser_vault` (action=list) بررسی شد: ۷۹۵ آیتم ذخیره‌شده دارد ولی **هیچ ورودی برای `https://localhost:5188`، `http://127.0.0.1:5195`، `https://localhost:5088`، `http://127.0.0.1:5091` وجود ندارد**. ورود تعاملی مالک هم در این محیط فراهم نیست.
+- طبق قید، رمز در ابزار تایپ نشد و auth جعل نشد؛ حتی با رمز اولیه، `MustChangePassword=1` نیازمند تعیین رمز جدید توسط مالک است. بنابراین ۷ پنجرهٔ امنیتی و جریان‌های login/change-password/cookie/session/permission/idle در مرورگر **blocked** هستند؛ پوشش قبلی این بخش‌ها فقط API+SQL ایزوله بوده و جای UI را نمی‌گیرد.
+
+### شواهد این چک‌پوینت
+ریشه: `/home/mr/.hermes/profiles/erp-developer/cache/scratch/qc-pkg3-evidence/` — `export-201.xlsx/.pdf`، `export-101.xlsx/.pdf`، `export-filtered-view.xlsx`، `view-filtered.xlsx/.pdf`، `default-full.xlsx`، `hidetoggle.xlsx/.pdf`، `row-export.xlsx`، `bulk-selected.xlsx`، `01-export-middle-page-failure.png`، `02-create-readback-failed.png`، `03-delete-success-no-english-error.png`، `04-delete-success-reload-failure-persian.png`، `05-bulk-partial-failure.png`، `06-calendar-range-filter.png`، `07-palette-favorites.png`، `08-composition-filter-typing.png`؛ ترتیب ستون: `../qc-order-evidence/01-view-applied-order.png`؛ QC09: `../qc09-evidence/`.
+ابزار موقت: `scratch/qc-fault-proxy.py` (پروکسی fault-injection فقط در scratch؛ Web ایزوله موقتاً با `Api__BaseUrl=http://127.0.0.1:5197` اجرا شد). Erp2، راهکاران، 5088/5091 و config زنده لمس نشدند.
+
+### موارد مانده / اعلام‌نشده به‌عنوان PASS
+- UI امنیت (۷ پنجره + login/cookie/session/permission/idle) — blocked طبق پیش‌نیاز بالا.
+- ماتریس کامل پوسته (light/dark، RTL، موبایل، ۸ جهت resize/snap، Ctrl+S/F/F2/Tab/arrow در همه پنجره‌ها، dialog/focus) — این چک‌پوینت اجرا نکرد؛ فقط شواهد قبلی QC موجود است و PASS کامل ادعا نمی‌شود.
+- سطل زباله (restore) در این چک‌پوینت بازآزمون نشد.
+- bulk status فاقد transition مصوب است و عمداً سیم‌کشی نشده؛ نیازمند تصمیم معمار.
+- history از audit metadata فعلی است؛ event-log/diff بدون تأیید ساخته نشد.
+- Autosave، AI، Excel import و proforma معوق‌اند.
+- تأیید نهایی فقط پس از بازبینی مستقل معمار؛ این گزارش checkpoint شواهد است نه تأیید نهایی.
