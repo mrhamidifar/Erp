@@ -1,0 +1,55 @@
+@* ErpGridToolbar — shared grid toolbar: export actions, column/view settings, bulk selection and active filter chip. *@
+<div class="erp-grid-toolbar" data-grid-toolbar>
+    <MudButton data-export-excel Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success"
+               StartIcon="@Icons.Material.Outlined.FileDownload" OnClick="ExportExcel"
+               Disabled="@(Exporting || !CanExport)">Excel</MudButton>
+    <MudButton data-export-pdf Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
+               StartIcon="@Icons.Material.Outlined.PictureAsPdf" OnClick="ExportPdf"
+               Disabled="@(Exporting || !CanExport)">PDF</MudButton>
+    <MudButton data-export-print Size="Size.Small" Variant="Variant.Outlined"
+               StartIcon="@Icons.Material.Outlined.Print" OnClick="Print">چاپ</MudButton>
+    <MudButton data-grid-columns Size="Size.Small" Variant="Variant.Text"
+               StartIcon="@Icons.Material.Outlined.ViewColumn" OnClick="ToggleColumns">ستون‌ها</MudButton>
+    <MudButton data-grid-save-view Size="Size.Small" Variant="Variant.Text"
+               StartIcon="@Icons.Material.Outlined.Bookmarks" OnClick="ToggleViews">تنظیمات ذخیره‌شدهٔ جدول</MudButton>
+    @if (Selectable && SelectedCount > 0)
+    {
+        <span class="erp-grid-selection-count" data-selection-count>@PersianDigits.Format(SelectedCount.ToString(System.Globalization.CultureInfo.InvariantCulture)) انتخاب‌شده</span>
+        <MudButton data-bulk-excel Size="Size.Small" Variant="Variant.Text" OnClick="BulkExcel">Excel انتخاب‌شده</MudButton>
+        @if (HasBulkStatus)
+        {
+            <MudButton data-bulk-status Size="Size.Small" Variant="Variant.Text" OnClick="BulkStatus">تغییر وضعیت گروهی</MudButton>
+        }
+        @if (HasBulkDelete)
+        {
+            <MudButton data-bulk-delete Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="BulkDelete">حذف گروهی</MudButton>
+        }
+    }
+    @if (ActiveFilterCount > 0)
+    {
+        <span class="erp-grid-filter-chip" data-filter-active-count>@PersianDigits.Format(ActiveFilterCount.ToString(System.Globalization.CultureInfo.InvariantCulture)) فیلتر فعال</span>
+        <MudButton data-filter-clear-all Size="Size.Small" Variant="Variant.Text" Color="Color.Warning"
+                   StartIcon="@Icons.Material.Outlined.FilterAltOff" OnClick="ClearAllFilters">پاک‌کردن فیلترها</MudButton>
+    }
+    @Toolbar
+</div>
+
+@code {
+    [Parameter] public bool Exporting { get; set; }
+    [Parameter] public bool CanExport { get; set; }
+    [Parameter] public bool Selectable { get; set; }
+    [Parameter] public int SelectedCount { get; set; }
+    [Parameter] public bool HasBulkStatus { get; set; }
+    [Parameter] public bool HasBulkDelete { get; set; }
+    [Parameter] public int ActiveFilterCount { get; set; }
+    [Parameter] public RenderFragment? Toolbar { get; set; }
+    [Parameter] public EventCallback ExportExcel { get; set; }
+    [Parameter] public EventCallback ExportPdf { get; set; }
+    [Parameter] public EventCallback Print { get; set; }
+    [Parameter] public EventCallback ToggleColumns { get; set; }
+    [Parameter] public EventCallback ToggleViews { get; set; }
+    [Parameter] public EventCallback BulkExcel { get; set; }
+    [Parameter] public EventCallback BulkStatus { get; set; }
+    [Parameter] public EventCallback BulkDelete { get; set; }
+    [Parameter] public EventCallback ClearAllFilters { get; set; }
+}

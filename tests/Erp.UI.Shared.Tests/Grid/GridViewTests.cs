@@ -1,3 +1,4 @@
+using Erp.UI.Shared.Components.Grid;
 using System.Linq.Expressions;
 using Bunit;
 using Erp.UI.Shared.Components;
@@ -105,12 +106,12 @@ public sealed class GridViewTests
         await cut.InvokeAsync(() => cut.Find("[data-view-save-confirm]").Click());
         var saved = (await store.GetAsync("config-grid")).Single();
         Assert.Equal("ستون‌های من", saved.Name);
-        Assert.Contains("مقدار", saved.HiddenColumns);
+        Assert.Contains("prop:Qty", saved.HiddenColumns);
         Assert.Contains("name", saved.Filters!.Keys);
         Assert.Equal("الف", saved.Filters["name"]);
         Assert.NotNull(saved.ColumnOrder);
         var order = saved.ColumnOrder!.ToList();
-        Assert.True(order.IndexOf("مقدار") < order.IndexOf("نام"));
+        Assert.True(order.IndexOf("prop:Qty") < order.IndexOf("prop:Name"));
 
         var before = reloads;
         await cut.InvokeAsync(() => cut.Find("[data-grid-view='ستون‌های من']").Click());
@@ -118,6 +119,53 @@ public sealed class GridViewTests
         Assert.NotNull(appliedFilters);
         Assert.Equal("الف", appliedFilters!["name"]);
         Assert.Null(cut.Find("[data-column-visible='مقدار']").GetAttribute("checked"));
+    }
+
+    [Fact]
+    public void Legacy_saved_column_entries_map_by_unique_title_and_ignore_unknown_or_ambiguous_titles()
+    {
+        var columns = new (string Key, string Title)[] { ("prop:Name", "نام"), ("prop:Qty", "مقدار"), ("tpl:dup1", "تکراری"), ("tpl:dup2", "تکراری") };
+        Assert.Equal(["prop:Qty", "prop:Name"], ErpGridColumnKeys.MapSavedEntries(["مقدار", "prop:Name", "ناموجود"], columns));
+        Assert.Empty(ErpGridColumnKeys.MapSavedEntries(["تکراری"], columns));
+        Assert.Equal(["prop:Qty"], ErpGridColumnKeys.MapSavedEntries(["prop:Qty", "prop:Qty"], columns));
+        Assert.Equal("prop:OrderNumber", ErpGridColumnKeys.Resolve("شماره سفارش", "OrderNumber", null));
+        Assert.Equal("stable-actions", ErpGridColumnKeys.Resolve("عملیات", Guid.NewGuid().ToString(), null,
+            new Dictionary<string, string> { ["عملیات"] = "stable-actions" }));
+    }
+
+    [Fact]
+    public async Task Saved_view_with_stable_keys_survives_persian_title_rename_and_keeps_hidden_and_order()
+    {
+        var store = new InMemoryGridViewStore();
+        await store.SaveAsync("rename-grid", new ErpGridView("کلیدها", ["prop:Qty"], null, false, null, 0, "rename-grid", ["prop:Qty", "prop:Name"]));
+        var rows = new[] { new Row(1, "الف", 7m) };
+        RenderFragment columns = builder =>
+        {
+            builder.OpenComponent<PropertyColumn<Row, string>>(0);
+            builder.AddAttribute(1, "Property", (Expression<Func<Row, string>>)(r => r.Name));
+            builder.AddAttribute(2, "Title", "عنوان فارسی تازه");
+            builder.CloseComponent();
+            builder.OpenComponent<PropertyColumn<Row, decimal>>(3);
+            builder.AddAttribute(4, "Property", (Expression<Func<Row, decimal>>)(r => r.Qty));
+            builder.AddAttribute(5, "Title", "کمیت");
+            builder.CloseComponent();
+        };
+        await using var ctx = Context(store);
+        var cut = ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.GridKey, "rename-grid")
+            .Add(x => x.Columns, columns)
+            .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
+                Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length })));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("tbody tr")));
+        cut.Find("[data-grid-save-view]").Click();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-grid-view='کلیدها']")));
+        await cut.InvokeAsync(() => cut.Find("[data-grid-view='کلیدها']").Click());
+        cut.WaitForAssertion(() => Assert.True(cut.FindAll("[data-grid-columns]").Count == 1));
+        cut.Find("[data-grid-columns]").Click();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-columns-panel]")));
+        Assert.Equal(["کمیت", "عنوان فارسی تازه"], cut.FindAll("[data-column-item]").Select(x => x.GetAttribute("data-column-item") ?? "").ToArray());
+        Assert.Null(cut.Find("[data-column-visible='کمیت']").GetAttribute("checked"));
+        Assert.Equal(["عنوان فارسی تازه"], cut.FindAll("thead th").Select(x => x.TextContent.Trim()).Where(t => t.Length > 0).ToArray());
     }
 
     [Fact]

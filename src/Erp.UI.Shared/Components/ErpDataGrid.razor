@@ -2,6 +2,7 @@
    server data/sort, row click + standard actions column (ErpRowActionButtons) + standard export toolbar (ERP-074). *@
 @typeparam T
 @using Erp.UI.Shared.Export
+@using Erp.UI.Shared.Components.Grid
 @using Erp.UI.Shared.Forms
 @using System.Globalization
 @using Erp.Contracts.Formatting
@@ -10,91 +11,19 @@
 @using Microsoft.Extensions.DependencyInjection
 
 <div class="erp-grid-shell @Class @(FillHeight ? "erp-fill-height" : "")" @ref="shell" @onkeydown="ContainerKeyDown">
-    <div class="erp-grid-toolbar" data-grid-toolbar>
-        <MudButton data-export-excel Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success"
-                   StartIcon="@Icons.Material.Outlined.FileDownload" OnClick="ExportExcelAsync"
-                   Disabled="@(exporting || ServerData is null)">Excel</MudButton>
-        <MudButton data-export-pdf Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
-                   StartIcon="@Icons.Material.Outlined.PictureAsPdf" OnClick="ExportPdfAsync"
-                   Disabled="@(exporting || ServerData is null)">PDF</MudButton>
-        <MudButton data-export-print Size="Size.Small" Variant="Variant.Outlined"
-                   StartIcon="@Icons.Material.Outlined.Print" OnClick="PrintAsync">چاپ</MudButton>
-        <MudButton data-grid-columns Size="Size.Small" Variant="Variant.Text"
-                   StartIcon="@Icons.Material.Outlined.ViewColumn" OnClick="@(() => showColumnsPanel = !showColumnsPanel)">ستون‌ها</MudButton>
-        <MudButton data-grid-save-view Size="Size.Small" Variant="Variant.Text"
-                   StartIcon="@Icons.Material.Outlined.Bookmarks" OnClick="ToggleViewsPanel">تنظیمات ذخیره‌شدهٔ جدول</MudButton>
-        @if (Selectable && selectedItems.Count > 0)
-        {
-            <span class="erp-grid-selection-count" data-selection-count>@PersianDigits.Format(selectedItems.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)) انتخاب‌شده</span>
-            <MudButton data-bulk-excel Size="Size.Small" Variant="Variant.Text" OnClick="BulkExportExcelAsync">Excel انتخاب‌شده</MudButton>
-            @if (BulkStatusRequested is not null)
-            {
-                <MudButton data-bulk-status Size="Size.Small" Variant="Variant.Text" OnClick="BulkStatusAsync">تغییر وضعیت گروهی</MudButton>
-            }
-            @if (BulkDeleteRequested is not null)
-            {
-                <MudButton data-bulk-delete Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="BulkDeleteAsync">حذف گروهی</MudButton>
-            }
-        }
-        @if (FilterValues is { Count: > 0 })
-        {
-            <span class="erp-grid-filter-chip" data-filter-active-count>@PersianDigits.Format(FilterValues.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)) فیلتر فعال</span>
-            <MudButton data-filter-clear-all Size="Size.Small" Variant="Variant.Text" Color="Color.Warning"
-                       StartIcon="@Icons.Material.Outlined.FilterAltOff" OnClick="ClearAllFiltersAsync">پاک‌کردن فیلترها</MudButton>
-        }
-        @if (Toolbar is not null) { @Toolbar }
-    </div>
-    @if (showViewsPanel)
-    {
-        <div class="erp-view-panel erp-views-panel" data-saved-views-panel data-save-view-panel>
-            <div class="erp-views-head">
-                <strong>تنظیمات ذخیره‌شدهٔ جدول</strong>
-                <span class="erp-views-hint">ذخیرهٔ ترکیب فیلتر، مرتب‌سازی و چیدمان ستون‌ها برای استفادهٔ بعدی</span>
-                <button type="button" class="erp-views-close" data-views-close @onclick="@(() => showViewsPanel = false)" aria-label="بستن تنظیمات ذخیره‌شده">×</button>
-            </div>
-            @if (viewError is not null)
-            {
-                <div class="erp-views-error" data-views-error role="alert">
-                    <span>@PersianDigits.Format(viewError)</span>
-                    <button type="button" class="erp-filter-btn" data-views-retry @onclick="RetryLoadViewsAsync">تلاش دوباره</button>
-                </div>
-            }
-            <div class="erp-views-list" data-views-list>
-                @if (savedViews.Count == 0 && viewError is null)
-                {
-                    <span class="erp-views-empty" data-views-empty>هنوز نمای ذخیره‌شده‌ای برای این جدول ندارید.</span>
-                }
-                @foreach (var view in savedViews)
-                {
-                    <span class="erp-grid-view-item" data-grid-view-item="@view.Name">
-                        <MudButton data-grid-view="@view.Name" Size="Size.Small" Variant="Variant.Text"
-                                   StartIcon="@Icons.Material.Outlined.Bookmark" OnClick="() => ApplyViewAsync(view)">@view.Name</MudButton>
-                        <MudButton data-grid-view-delete="@view.Name" Size="Size.Small" Variant="Variant.Text" Color="Color.Error"
-                                   OnClick="() => DeleteViewAsync(view)" aria-label="@("حذف نمای " + view.Name)">×</MudButton>
-                    </span>
-                }
-            </div>
-            <div class="erp-views-save">
-                <MudTextField T="string" Label="نام نما" Value="@newViewName" ValueChanged="@(v => newViewName = v ?? "")" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                <MudButton data-view-save-confirm Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveCurrentViewAsync">ذخیره</MudButton>
-                <MudButton data-view-save-cancel Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => showViewsPanel = false)">انصراف</MudButton>
-            </div>
-        </div>
-    }
-    @if (showColumnsPanel)
-    {
-        <div class="erp-view-panel" data-columns-panel>
-            @foreach (var column in ColumnInfos())
-            {
-                <div class="erp-column-row" data-column-item="@column.Title">
-                    <input type="checkbox" data-column-visible="@column.Title" checked="@(!column.Hidden)" @onchange="e => ToggleColumnVisibilityAsync(column.Title, e.Value is true)" />
-                    <span>@column.Title</span>
-                    <button type="button" data-column-up="@column.Title" @onclick="() => MoveColumnAsync(column.Title, -1)" aria-label="@("انتقال به چپ " + column.Title)">↑</button>
-                    <button type="button" data-column-down="@column.Title" @onclick="() => MoveColumnAsync(column.Title, 1)" aria-label="@("انتقال به راست " + column.Title)">↓</button>
-                </div>
-            }
-        </div>
-    }
+    <ErpGridToolbar Exporting="@exporting" CanExport="@(ServerData is not null)" Selectable="@Selectable"
+                    SelectedCount="@selectedItems.Count" HasBulkStatus="@(BulkStatusRequested is not null)" HasBulkDelete="@(BulkDeleteRequested is not null)"
+                    ActiveFilterCount="@(FilterValues?.Count ?? 0)" Toolbar="@Toolbar"
+                    ExportExcel="ExportExcelAsync" ExportPdf="ExportPdfAsync" Print="PrintAsync"
+                    ToggleColumns="@(() => showColumnsPanel = !showColumnsPanel)" ToggleViews="ToggleViewsPanel"
+                    BulkExcel="BulkExportExcelAsync" BulkStatus="BulkStatusAsync" BulkDelete="BulkDeleteAsync"
+                    ClearAllFilters="ClearAllFiltersAsync" />
+    <ErpGridSettingsPanels ShowViewsPanel="@showViewsPanel" ViewError="@viewError" SavedViews="@savedViews"
+                           NewViewName="@newViewName" NewViewNameChanged="@(v => newViewName = v)"
+                           ShowColumnsPanel="@showColumnsPanel" Columns="@ColumnInfos()"
+                           RetryViews="RetryLoadViewsAsync" CloseViews="@(() => showViewsPanel = false)"
+                           ApplyView="ApplyViewAsync" DeleteView="DeleteViewAsync" SaveView="SaveCurrentViewAsync"
+                           ToggleColumnChanged="HandleToggleColumnAsync" MoveColumn="HandleMoveColumnAsync" />
     @if (exportError is not null)
     {
         <MudAlert Severity="Severity.Error" Dense="true" data-export-error>@PersianDigits.Format(exportError)</MudAlert>
@@ -347,7 +276,7 @@
     private void SetGridPage(int pageIndex)
     {
         if (grid is null) return;
-        typeof(MudDataGrid<T>).GetProperty(nameof(MudDataGrid<T>.CurrentPage))?.SetValue(grid, pageIndex);
+        MudDataGridAdapter.SetCurrentPage(grid, pageIndex);
     }
 
     public Task SetPageSizeAsync(int size) => grid is null ? Task.CompletedTask : grid.SetRowsPerPageAsync(size);
@@ -397,10 +326,7 @@
         exportError = null;
         try
         {
-            var headers = columns.Select(c => c.Title).ToList();
-            var values = columns.Select(c => c.Value(item)).ToList();
-            var bytes = ErpGridExport.WriteXlsx(ExportTitle ?? "خروجی", headers, [(IReadOnlyList<string?>)values]);
-            await ErpBrowserIo.DownloadAsync(JS, new ErpBrowserFile(ErpGridExport.FileName(ExportTitle ?? "خروجی", "xlsx"), ErpGridExport.ExcelMime, bytes));
+            await ErpBrowserIo.DownloadAsync(JS, ErpGridExportRunner.BuildRowExcel(ExportTitle, item, columns));
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { exportError = ErpErrorText.UserMessageOrTimeout(ex); }
@@ -431,10 +357,7 @@
     {
         if (selectedItems.Count == 0) return;
         var columns = EffectiveExportColumns;
-        var headers = columns.Select(c => c.Title).ToList();
-        var values = selectedItems.Select(row => (IReadOnlyList<string?>)columns.Select(c => c.Value(row)).ToList()).ToList();
-        var bytes = ErpGridExport.WriteXlsx(ExportTitle ?? "خروجی", headers, values);
-        await ErpBrowserIo.DownloadAsync(JS, new ErpBrowserFile(ErpGridExport.FileName(ExportTitle, "xlsx"), ErpGridExport.ExcelMime, bytes));
+        await ErpBrowserIo.DownloadAsync(JS, ErpGridExportRunner.BuildBulkExcel(ExportTitle, selectedItems.ToList(), columns));
     }
 
     private Task BulkStatusAsync() => BulkStatusRequested is null ? Task.CompletedTask : BulkStatusRequested(selectedItems.ToList());
@@ -482,7 +405,7 @@
     {
         get
         {
-            var rendered = RenderedColumns()
+            var rendered = MudDataGridAdapter.RenderedColumns(grid)
                 .Select(column => (Column: column, Title: ColumnTitle(column)))
                 .Where(x => !string.IsNullOrEmpty(x.Title))
                 .Select(x => (x.Title, Hidden: IsColumnHiddenNow(x.Column, x.Title)))
@@ -511,11 +434,9 @@
 
     private bool IsColumnHiddenNow(Column<T> column, string? title)
     {
-        if (!string.IsNullOrEmpty(title) && columnHidden.TryGetValue(title, out var tracked)) return tracked;
-        var type = column.GetType();
-        var state = type.GetProperty("HiddenState", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(column);
-        if (state is not null && state.GetType().GetProperty("Value")?.GetValue(state) is bool hiddenState) return hiddenState;
-        return (bool?)type.GetProperty("Hidden")?.GetValue(column) ?? false;
+        var key = ColumnKey(column);
+        if (columnHidden.TryGetValue(key, out var tracked)) return tracked;
+        return MudDataGridAdapter.IsHidden(column);
     }
 
     /// <summary>همهٔ ردیف‌های فیلتر/سورت‌شده (نه فقط صفحهٔ جاری) با همان ServerData و فیلتر فعلی.</summary>
@@ -568,10 +489,7 @@
     {
         var columns = EffectiveExportColumns;
         var rows = await LoadAllRowsAsync(ct);
-        var headers = columns.Select(c => c.Title).ToList();
-        var values = rows.Select(row => (IReadOnlyList<string?>)columns.Select(c => c.Value(row)).ToList()).ToList();
-        var bytes = ErpGridExport.WriteXlsx(ExportTitle ?? "خروجی", headers, values);
-        return new ErpBrowserFile(ErpGridExport.FileName(ExportTitle, "xlsx"), ErpGridExport.ExcelMime, bytes);
+        return ErpGridExportRunner.BuildExcel(ExportTitle, columns, rows);
     }
 
     /// <summary>دکمهٔ «Excel»: ساخت فایل و ارسال به دانلود مرورگر.</summary>
@@ -595,11 +513,7 @@
     {
         var columns = EffectiveExportColumns;
         var rows = await LoadAllRowsAsync(ct);
-        var headers = columns.Select(c => c.Title).ToList();
-        var values = rows.Select(row => (IReadOnlyList<string?>)columns.Select(c => c.Value(row)).ToList()).ToList();
-        var caption = "تاریخ گزارش: " + PersianDigits.Format(DateTime.Now.ToString("yyyy/MM/dd HH:mm", System.Globalization.CultureInfo.GetCultureInfo("fa-IR")));
-        var bytes = ErpGridPdf.Write(ExportTitle ?? "خروجی", headers, values, caption);
-        return new ErpBrowserFile(ErpGridExport.FileName(ExportTitle, "pdf"), ErpGridPdf.PdfMime, bytes);
+        return ErpGridExportRunner.BuildPdf(ExportTitle, columns, rows);
     }
 
     /// <summary>دکمهٔ «PDF»: ساخت فایل و ارسال به دانلود مرورگر.</summary>
@@ -628,39 +542,29 @@
 
     /// <summary>Saved-view key (defaults to ExportTitle or type name).</summary>
     [Parameter] public string? GridKey { get; set; }
+    /// <summary>نگاشت پایدار عنوان ستون ← ColumnKey (برای ستون‌های template؛ ستون‌های PropertyColumn از نام property کلید می‌سازند).</summary>
+    [Parameter] public IReadOnlyDictionary<string, string>? ColumnKeys { get; set; }
 
     private string EffectiveGridKey => GridKey ?? ExportTitle ?? typeof(T).Name;
 
-    private IEnumerable<Column<T>> RenderedColumns()
-    {
-        var field = typeof(MudDataGrid<T>).GetField("RenderedColumns", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
-        return field?.GetValue(grid!) is System.Collections.IEnumerable columns ? columns.Cast<Column<T>>() : [];
-    }
 
-    private sealed record GridColumnInfo(string Title, string? PropertyName, bool Hidden, int Order);
+    private static string? ColumnTitle(Column<T> column) => MudDataGridAdapter.ColumnTitle(column);
 
-    private static string? ColumnTitle(Column<T> column)
-    {
-        var type = column.GetType();
-        var title = type.GetProperty("Title")?.GetValue(column) as string;
-        if (!string.IsNullOrWhiteSpace(title)) return title;
-        var propertyName = type.GetProperty("PropertyName")?.GetValue(column) as string;
-        return string.IsNullOrWhiteSpace(propertyName) || Guid.TryParse(propertyName, out _) ? null : propertyName;
-    }
+    private string ResolveColumnKey(Column<T> column, string title) =>
+        ErpGridColumnKeys.Resolve(title, MudDataGridAdapter.PropertyName(column), (column as Column<T>) is null ? null : null, ColumnKeys);
 
-    private List<GridColumnInfo> ColumnInfos()
+    private List<ErpGridColumnInfo> ColumnInfos()
     {
-        var columns = RenderedColumns()
+        var columns = MudDataGridAdapter.RenderedColumns(grid)
             .Select((column, index) =>
             {
-                var type = column.GetType();
                 var title = ColumnTitle(column) ?? "";
-                var reflectedHidden = (bool?)type.GetProperty("Hidden")?.GetValue(column) ?? false;
-                var hidden = columnHidden.TryGetValue(title, out var state) ? state : reflectedHidden;
-                var reflectedOrder = type.GetProperty("Order")?.GetValue(column) is int value ? value : index;
-                var explicitIndex = columnOrder.IndexOf(title);
+                var key = ErpGridColumnKeys.Resolve(title, MudDataGridAdapter.PropertyName(column), null, ColumnKeys);
+                var hidden = columnHidden.TryGetValue(key, out var state) ? state : MudDataGridAdapter.IsHidden(column);
+                var reflectedOrder = MudDataGridAdapter.ColumnOrder(column) ?? index;
+                var explicitIndex = columnOrder.IndexOf(key);
                 var order = explicitIndex >= 0 ? explicitIndex : reflectedOrder;
-                return new GridColumnInfo(title, type.GetProperty("PropertyName")?.GetValue(column) as string, hidden, order);
+                return new ErpGridColumnInfo(key, title, MudDataGridAdapter.PropertyName(column), hidden, order);
             })
             .Where(x => x.Title.Length > 0)
             .OrderBy(x => x.Order)
@@ -702,8 +606,8 @@
         {
             viewError = null;
             var columns = ColumnInfos();
-            var hidden = columns.Where(c => c.Hidden).Select(c => c.Title).ToList();
-            var order = columns.Select(c => c.Title).ToList();
+            var hidden = columns.Where(c => c.Hidden).Select(c => c.Key).ToList();
+            var order = columns.Select(c => c.Key).ToList();
             var sort = lastState?.SortDefinitions?.FirstOrDefault();
             var name = string.IsNullOrWhiteSpace(newViewName) ? "نمای من" : newViewName.Trim();
             var filters = CaptureFilters?.Invoke();
@@ -739,70 +643,66 @@
         StateHasChanged();
     }
 
-    private async Task ToggleColumnVisibilityAsync(string title, bool visible)
+    private Task HandleToggleColumnAsync(ErpGridColumnToggle change) => ToggleColumnVisibilityAsync(change.Key, change.Visible);
+
+    private Task HandleMoveColumnAsync(ErpGridColumnMove move) => MoveColumnAsync(move.Key, move.Delta);
+
+    private async Task ToggleColumnVisibilityAsync(string key, bool visible)
     {
-        columnHidden[title] = !visible;
-        var column = RenderedColumns().FirstOrDefault(c => string.Equals(ColumnTitle(c), title, StringComparison.Ordinal));
-        if (column is not null) await SetColumnHiddenAsync(column, !visible);
+        columnHidden[key] = !visible;
+        var column = ColumnInfos().FirstOrDefault(c => string.Equals(c.Key, key, StringComparison.Ordinal));
+        if (column is not null)
+        {
+            var mudColumn = MudDataGridAdapter.RenderedColumns(grid).FirstOrDefault(c => string.Equals(ColumnKey(c), key, StringComparison.Ordinal));
+            if (mudColumn is not null) await MudDataGridAdapter.SetColumnHiddenAsync(mudColumn, !visible);
+        }
         StateHasChanged();
     }
 
-    private async Task MoveColumnAsync(string title, int delta)
+    private string ColumnKey(Column<T> column)
+    {
+        var title = ColumnTitle(column) ?? "";
+        return ErpGridColumnKeys.Resolve(title, MudDataGridAdapter.PropertyName(column), null, ColumnKeys);
+    }
+
+    private async Task MoveColumnAsync(string key, int delta)
     {
         var columns = ColumnInfos();
-        var index = columns.FindIndex(c => string.Equals(c.Title, title, StringComparison.Ordinal));
+        var index = columns.FindIndex(c => string.Equals(c.Key, key, StringComparison.Ordinal));
         var target = index + delta;
         if (index < 0 || target < 0 || target >= columns.Count) return;
-        var titles = columns.Select(c => c.Title).ToList();
-        (titles[index], titles[target]) = (titles[target], titles[index]);
-        SetColumnOrderState(titles);
-        await ApplyColumnOrderAsync(titles);
+        var keys = columns.Select(c => c.Key).ToList();
+        (keys[index], keys[target]) = (keys[target], keys[index]);
+        SetColumnOrderState(keys);
+        await ApplyColumnOrderAsync(keys);
         StateHasChanged();
     }
 
-    private void SetColumnOrderState(IReadOnlyList<string> titles)
+    private void SetColumnOrderState(IReadOnlyList<string> keys)
     {
         columnOrder.Clear();
-        columnOrder.AddRange(titles);
+        columnOrder.AddRange(keys);
     }
 
-    private async Task ApplyColumnOrderAsync(IReadOnlyList<string> titles)
+    private async Task ApplyColumnOrderAsync(IReadOnlyList<string> keys)
     {
         // MudDataGrid 9 keeps the rendered order in its own RenderedColumns list, driven by the
-        // Column<T>.Order parameter. Setting the property directly (reflection) bypasses the
-        // parameter pipeline and never reorders the DOM, so apply Order through the column
-        // component's parameters; the grid normalizes the order on its next render.
-        var rendered = RenderedColumns().ToList();
+        // Column<T>.Order parameter. Setting the property directly bypasses the parameter pipeline
+        // and never reorders the DOM, so apply Order through the column component parameters.
+        var rendered = MudDataGridAdapter.RenderedColumns(grid).ToList();
         var assigned = new HashSet<string>(StringComparer.Ordinal);
         var order = 0;
-        foreach (var title in titles)
+        foreach (var key in keys)
         {
-            var column = rendered.FirstOrDefault(c => string.Equals(ColumnTitle(c), title, StringComparison.Ordinal));
-            if (column is null || !assigned.Add(title)) continue;
-            await SetColumnOrderAsync(column, order++);
+            var column = rendered.FirstOrDefault(c => string.Equals(ColumnKey(c), key, StringComparison.Ordinal));
+            if (column is null || !assigned.Add(key)) continue;
+            await MudDataGridAdapter.SetColumnOrderAsync(column, order++);
         }
         foreach (var column in rendered)
         {
-            var title = ColumnTitle(column);
-            if (!string.IsNullOrEmpty(title) && assigned.Add(title)) await SetColumnOrderAsync(column, order++);
+            var key = ColumnKey(column);
+            if (assigned.Add(key)) await MudDataGridAdapter.SetColumnOrderAsync(column, order++);
         }
-    }
-
-    private static async Task SetColumnOrderAsync(Column<T> column, int order)
-    {
-        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { ["Order"] = order });
-        await column.SetParametersAsync(parameters);
-    }
-
-    private static async Task SetColumnHiddenAsync(Column<T> column, bool hide)
-    {
-        try
-        {
-            var method = column.GetType().GetMethod(hide ? "HideAsync" : "ShowAsync", Type.EmptyTypes);
-            if (method?.Invoke(column, null) is Task task) await task;
-            else column.GetType().GetProperty("Hidden")?.SetValue(column, hide);
-        }
-        catch (Exception) { }
     }
 
     private async Task ApplyViewAsync(ErpGridView view)
@@ -811,19 +711,22 @@
         try
         {
             viewError = null;
-            var hiddenTitles = view.HiddenColumns;
-            foreach (var column in RenderedColumns())
+            var columns = ColumnInfos();
+            var current = columns.Select(c => (c.Key, c.Title)).ToList();
+            var hiddenKeys = ErpGridColumnKeys.MapSavedEntries(view.HiddenColumns, current);
+            var orderKeys = ErpGridColumnKeys.MapSavedEntries(view.ColumnOrder, current);
+            var rendered = MudDataGridAdapter.RenderedColumns(grid).ToList();
+            foreach (var column in rendered)
             {
-                var title = ColumnTitle(column);
-                if (string.IsNullOrEmpty(title)) continue;
-                var hide = hiddenTitles.Contains(title);
-                columnHidden[title] = hide;
-                await SetColumnHiddenAsync(column, hide);
+                var key = ColumnKey(column);
+                var hide = hiddenKeys.Contains(key, StringComparer.Ordinal);
+                columnHidden[key] = hide;
+                await MudDataGridAdapter.SetColumnHiddenAsync(column, hide);
             }
-            if (view.ColumnOrder is { Count: > 0 })
+            if (orderKeys.Count > 0)
             {
-                SetColumnOrderState(view.ColumnOrder);
-                await ApplyColumnOrderAsync(view.ColumnOrder);
+                SetColumnOrderState(orderKeys);
+                await ApplyColumnOrderAsync(orderKeys);
             }
             if (ApplyFilters is not null && view.Filters is not null) await ApplyFilters(view.Filters);
             var sorted = false;
@@ -846,11 +749,11 @@
     private async Task<bool> ApplySortAsync(string property, bool descending)
     {
         if (grid is null) return false;
-        var column = RenderedColumns().FirstOrDefault(c =>
-            string.Equals(c.GetType().GetProperty("PropertyName")?.GetValue(c) as string, property, StringComparison.Ordinal));
+        var column = MudDataGridAdapter.RenderedColumns(grid).FirstOrDefault(c =>
+            string.Equals(MudDataGridAdapter.PropertyName(c), property, StringComparison.Ordinal));
         if (column is null) return false;
-        var sortBy = column.GetType().GetProperty("SortBy")?.GetValue(column);
-        if (sortBy is not Func<T, object> sortFunc) return false;
+        var sortFunc = MudDataGridAdapter.SortBy(column);
+        if (sortFunc is null) return false;
         grid.NavigateTo(Page.First);
         await grid.SetSortAsync(property, descending ? SortDirection.Descending : SortDirection.Ascending, sortFunc);
         return true;
@@ -924,10 +827,10 @@
         {
             foreach (var def in defs)
             {
-                var column = RenderedColumns().FirstOrDefault(c => string.Equals(ColumnTitle(c), def.Title, StringComparison.Ordinal));
+                var column = MudDataGridAdapter.RenderedColumns(grid).FirstOrDefault(c => string.Equals(ColumnTitle(c), def.Title, StringComparison.Ordinal));
                 if (column is null) continue;
-                var propertyName = column.GetType().GetProperty("PropertyName")?.GetValue(column) as string;
-                var hasSort = propertyName is { Length: > 0 } && column.GetType().GetProperty("SortBy")?.GetValue(column) is Func<T, object>;
+                var propertyName = MudDataGridAdapter.PropertyName(column);
+                var hasSort = propertyName is { Length: > 0 } && MudDataGridAdapter.SortBy(column) is not null;
                 var fragment = BuildHeaderTemplate(def, hasSort ? propertyName : null);
                 await column.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?> { ["HeaderTemplate"] = fragment }));
             }
@@ -939,56 +842,25 @@
     {
         var active = FilterValues?.Any(v => string.Equals(v.Field, def.Field, StringComparison.Ordinal)) == true;
         var sorted = sortProperty is { Length: > 0 } && string.Equals(lastSortBy, sortProperty, StringComparison.Ordinal);
-        var seq = 0;
-        builder.OpenElement(seq++, "span");
-        builder.AddAttribute(seq++, "class", "erp-col-head");
-        builder.OpenElement(seq++, "span");
-        builder.AddAttribute(seq++, "class", "erp-col-head-title");
-        builder.AddContent(seq++, def.Title);
-        builder.CloseElement();
-        builder.OpenElement(seq++, "button");
-        builder.AddAttribute(seq++, "type", "button");
-        builder.AddAttribute(seq++, "class", active ? "erp-col-filter-btn active" : "erp-col-filter-btn");
-        builder.AddAttribute(seq++, "data-col-filter", def.Field);
-        builder.AddAttribute(seq++, "data-filter-active", active ? "true" : "false");
-        builder.AddAttribute(seq++, "aria-label", "فیلتر " + def.Title);
-        builder.AddAttribute(seq++, "title", "فیلتر " + def.Title);
-        builder.AddAttribute(seq++, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, () => OpenFilterPopupAsync(def)));
-        builder.AddEventStopPropagationAttribute(seq++, "onclick", true);
-        builder.OpenElement(seq++, "svg");
-        builder.AddAttribute(seq++, "viewBox", "0 0 24 24");
-        builder.AddAttribute(seq++, "width", "12");
-        builder.AddAttribute(seq++, "height", "12");
-        builder.AddAttribute(seq++, "aria-hidden", "true");
-        builder.OpenElement(seq++, "path");
-        builder.AddAttribute(seq++, "d", "M3 5h18l-7 8v6l-4-2v-4z");
-        builder.AddAttribute(seq++, "fill", "currentColor");
-        builder.CloseElement();
-        builder.CloseElement();
-        builder.CloseElement();
+        builder.OpenComponent<ErpColumnHeader>(0);
+        builder.AddAttribute(1, nameof(ErpColumnHeader.Field), def.Field);
+        builder.AddAttribute(2, nameof(ErpColumnHeader.Title), def.Title);
+        builder.AddAttribute(3, nameof(ErpColumnHeader.Active), active);
+        builder.AddAttribute(4, nameof(ErpColumnHeader.HasSort), sortProperty is { Length: > 0 });
+        builder.AddAttribute(5, nameof(ErpColumnHeader.Sorted), sorted);
+        builder.AddAttribute(6, nameof(ErpColumnHeader.Descending), lastSortDescending);
+        builder.AddAttribute(7, nameof(ErpColumnHeader.OnOpenFilter), EventCallback.Factory.Create(this, () => OpenFilterPopupAsync(def)));
         if (sortProperty is { Length: > 0 })
-        {
-            builder.OpenElement(seq++, "button");
-            builder.AddAttribute(seq++, "type", "button");
-            builder.AddAttribute(seq++, "class", sorted ? "erp-col-sort-btn active" : "erp-col-sort-btn");
-            builder.AddAttribute(seq++, "data-col-sort", def.Field);
-            builder.AddAttribute(seq++, "data-sort-active", sorted ? "true" : "false");
-            builder.AddAttribute(seq++, "aria-label", "مرتب‌سازی " + def.Title);
-            builder.AddAttribute(seq++, "title", "مرتب‌سازی " + def.Title);
-            builder.AddAttribute(seq++, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, () => ToggleSortAsync(def.Title, sortProperty)));
-            builder.AddEventStopPropagationAttribute(seq++, "onclick", true);
-            builder.AddContent(seq++, sorted ? (lastSortDescending ? "▼" : "▲") : "↕");
-            builder.CloseElement();
-        }
-        builder.CloseElement();
+            builder.AddAttribute(8, nameof(ErpColumnHeader.OnToggleSort), EventCallback.Factory.Create(this, () => ToggleSortAsync(def.Title, sortProperty)));
+        builder.CloseComponent();
     };
 
     private async Task ToggleSortAsync(string title, string propertyName)
     {
         if (grid is null || string.IsNullOrEmpty(propertyName)) return;
-        var column = RenderedColumns().FirstOrDefault(c => string.Equals(ColumnTitle(c), title, StringComparison.Ordinal));
-        var sortBy = column?.GetType().GetProperty("SortBy")?.GetValue(column);
-        if (sortBy is not Func<T, object> sortFunc) return;
+        var column = MudDataGridAdapter.RenderedColumns(grid).FirstOrDefault(c => string.Equals(ColumnTitle(c), title, StringComparison.Ordinal));
+        var sortFunc = column is null ? null : MudDataGridAdapter.SortBy(column);
+        if (sortFunc is null) return;
         var descending = string.Equals(lastSortBy, propertyName, StringComparison.Ordinal) && !lastSortDescending;
         grid.NavigateTo(Page.First);
         await grid.SetSortAsync(propertyName, descending ? SortDirection.Descending : SortDirection.Ascending, sortFunc);

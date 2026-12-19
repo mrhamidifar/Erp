@@ -1,0 +1,69 @@
+@* ErpGridSettingsPanels — saved view settings and column visibility/order settings panels (markup extracted from ErpDataGrid). *@
+@if (ShowViewsPanel)
+{
+    <div class="erp-view-panel erp-views-panel" data-saved-views-panel data-save-view-panel>
+        <div class="erp-views-head">
+            <strong>تنظیمات ذخیره‌شدهٔ جدول</strong>
+            <span class="erp-views-hint">ذخیرهٔ ترکیب فیلتر، مرتب‌سازی و چیدمان ستون‌ها برای استفادهٔ بعدی</span>
+            <button type="button" class="erp-views-close" data-views-close @onclick="CloseViews" aria-label="بستن تنظیمات ذخیره‌شده">×</button>
+        </div>
+        @if (ViewError is not null)
+        {
+            <div class="erp-views-error" data-views-error role="alert">
+                <span>@PersianDigits.Format(ViewError)</span>
+                <button type="button" class="erp-filter-btn" data-views-retry @onclick="RetryViews">تلاش دوباره</button>
+            </div>
+        }
+        <div class="erp-views-list" data-views-list>
+            @if (SavedViews.Count == 0 && ViewError is null)
+            {
+                <span class="erp-views-empty" data-views-empty>هنوز نمای ذخیره‌شده‌ای برای این جدول ندارید.</span>
+            }
+            @foreach (var view in SavedViews)
+            {
+                <span class="erp-grid-view-item" data-grid-view-item="@view.Name">
+                    <MudButton data-grid-view="@view.Name" Size="Size.Small" Variant="Variant.Text"
+                               StartIcon="@Icons.Material.Outlined.Bookmark" OnClick="() => ApplyView.InvokeAsync(view)">@view.Name</MudButton>
+                    <MudButton data-grid-view-delete="@view.Name" Size="Size.Small" Variant="Variant.Text" Color="Color.Error"
+                               OnClick="() => DeleteView.InvokeAsync(view)" aria-label="@("حذف نمای " + view.Name)">×</MudButton>
+                </span>
+            }
+        </div>
+        <div class="erp-views-save">
+            <MudTextField T="string" Label="نام نما" Value="@NewViewName" ValueChanged="@(v => NewViewNameChanged.InvokeAsync(v ?? ""))" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudButton data-view-save-confirm Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveView">ذخیره</MudButton>
+            <MudButton data-view-save-cancel Size="Size.Small" Variant="Variant.Outlined" OnClick="CloseViews">انصراف</MudButton>
+        </div>
+    </div>
+}
+@if (ShowColumnsPanel)
+{
+    <div class="erp-view-panel" data-columns-panel>
+        @foreach (var column in Columns)
+        {
+            <div class="erp-column-row" data-column-item="@column.Title">
+                <input type="checkbox" data-column-visible="@column.Title" data-column-key="@column.Key" checked="@(!column.Hidden)" @onchange="e => ToggleColumnChanged.InvokeAsync(new ErpGridColumnToggle(column.Key, e.Value is true))" />
+                <span>@column.Title</span>
+                <button type="button" data-column-up="@column.Title" @onclick="() => MoveColumn.InvokeAsync(new ErpGridColumnMove(column.Key, -1))" aria-label="@("انتقال به چپ " + column.Title)">↑</button>
+                <button type="button" data-column-down="@column.Title" @onclick="() => MoveColumn.InvokeAsync(new ErpGridColumnMove(column.Key, 1))" aria-label="@("انتقال به راست " + column.Title)">↓</button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public bool ShowViewsPanel { get; set; }
+    [Parameter] public string? ViewError { get; set; }
+    [Parameter] public IReadOnlyList<ErpGridView> SavedViews { get; set; } = [];
+    [Parameter] public string NewViewName { get; set; } = "";
+    [Parameter] public EventCallback<string> NewViewNameChanged { get; set; }
+    [Parameter] public bool ShowColumnsPanel { get; set; }
+    [Parameter] public IReadOnlyList<ErpGridColumnInfo> Columns { get; set; } = [];
+    [Parameter] public EventCallback RetryViews { get; set; }
+    [Parameter] public EventCallback CloseViews { get; set; }
+    [Parameter] public EventCallback<ErpGridView> ApplyView { get; set; }
+    [Parameter] public EventCallback<ErpGridView> DeleteView { get; set; }
+    [Parameter] public EventCallback SaveView { get; set; }
+    [Parameter] public EventCallback<ErpGridColumnToggle> ToggleColumnChanged { get; set; }
+    [Parameter] public EventCallback<ErpGridColumnMove> MoveColumn { get; set; }
+}

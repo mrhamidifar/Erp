@@ -89,7 +89,7 @@ else
         </div>
     }
     <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" FillHeight="true" ServerData="Load" LoadErrorProvider="() => lastLoadError" RowClicked="row => OpenRow(row)" EditRequested="OpenEditRow" CopyRequested="RequestCopyRow" DeleteRequested="RequestDeleteRow" Selectable="true" BulkDeleteRequested="RequestBulkDelete" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols"
-                 GridKey="sales-order-list" CaptureFilters="CaptureListViewFilters" ApplyFilters="ApplyListViewFilters" IsPinned="@IsPinned" TogglePinRequested="TogglePinRowAsync"
+                 GridKey="sales-order-list" ColumnKeys="SalesColumnKeys" CaptureFilters="CaptureListViewFilters" ApplyFilters="ApplyListViewFilters" IsPinned="@IsPinned" TogglePinRequested="TogglePinRowAsync"
                  ColumnFilters="ColumnFilterDefs" FilterValues="FilterValues" FilterApplied="HandleFilterApplied" ClearAllFiltersRequested="HandleClearAllFilters" FacetLoader="LoadFacetAsync">        <Columns>
             <PropertyColumn T="SalesOrderListRow" TProperty="string" Property="x => x.OrderNumber" Title="شماره سفارش" SortBy="x => x.OrderNumber">
                 <CellTemplate><bdi class="sales-order-number">@PersianDigits.Format(context.Item.OrderNumber)</bdi></CellTemplate>
@@ -122,6 +122,16 @@ else
 
 @code {
     private ErpDataGrid<SalesOrderListRow>? grid;
+    private static readonly IReadOnlyDictionary<string, string> SalesColumnKeys = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["شماره سفارش"] = "orderNumber",
+        ["مشتری"] = "customerName",
+        ["گروه کالا"] = "group",
+        ["تاریخ سفارش"] = "orderDate",
+        ["جمع مقدار"] = "totalQuantity",
+        ["وضعیت"] = "status",
+        ["اقدامات"] = "actions"
+    };
     private SalesOrderWindow? orderForm;
     private IReadOnlyList<ErpExportColumn<SalesOrderListRow>> ExportCols =>
     [
