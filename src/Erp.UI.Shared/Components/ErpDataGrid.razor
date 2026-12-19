@@ -21,16 +21,7 @@
         <MudButton data-grid-columns Size="Size.Small" Variant="Variant.Text"
                    StartIcon="@Icons.Material.Outlined.ViewColumn" OnClick="@(() => showColumnsPanel = !showColumnsPanel)">ستون‌ها</MudButton>
         <MudButton data-grid-save-view Size="Size.Small" Variant="Variant.Text"
-                   StartIcon="@Icons.Material.Outlined.BookmarkAdd" OnClick="OpenSaveViewPanel">ذخیرهٔ نما</MudButton>
-        @foreach (var view in savedViews)
-        {
-            <span class="erp-grid-view-item" data-grid-view-item="@view.Name">
-                <MudButton data-grid-view="@view.Name" Size="Size.Small" Variant="Variant.Text"
-                           StartIcon="@Icons.Material.Outlined.Bookmark" OnClick="() => ApplyViewAsync(view)">@view.Name</MudButton>
-                <MudButton data-grid-view-delete="@view.Name" Size="Size.Small" Variant="Variant.Text" Color="Color.Error"
-                           OnClick="() => DeleteViewAsync(view)" aria-label="@("حذف نمای " + view.Name)">×</MudButton>
-            </span>
-        }
+                   StartIcon="@Icons.Material.Outlined.Bookmarks" OnClick="ToggleViewsPanel">تنظیمات ذخیره‌شدهٔ جدول</MudButton>
         @if (Selectable && selectedItems.Count > 0)
         {
             <span class="erp-grid-selection-count" data-selection-count>@PersianDigits.Format(selectedItems.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)) انتخاب‌شده</span>
@@ -52,12 +43,41 @@
         }
         @if (Toolbar is not null) { @Toolbar }
     </div>
-    @if (showSaveViewPanel)
+    @if (showViewsPanel)
     {
-        <div class="erp-view-panel" data-save-view-panel>
-            <MudTextField T="string" Label="نام نما" Value="@newViewName" ValueChanged="@(v => newViewName = v ?? "")" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
-            <MudButton data-view-save-confirm Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveCurrentViewAsync">ذخیره</MudButton>
-            <MudButton data-view-save-cancel Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => showSaveViewPanel = false)">انصراف</MudButton>
+        <div class="erp-view-panel erp-views-panel" data-saved-views-panel data-save-view-panel>
+            <div class="erp-views-head">
+                <strong>تنظیمات ذخیره‌شدهٔ جدول</strong>
+                <span class="erp-views-hint">ذخیرهٔ ترکیب فیلتر، مرتب‌سازی و چیدمان ستون‌ها برای استفادهٔ بعدی</span>
+                <button type="button" class="erp-views-close" data-views-close @onclick="@(() => showViewsPanel = false)" aria-label="بستن تنظیمات ذخیره‌شده">×</button>
+            </div>
+            @if (viewError is not null)
+            {
+                <div class="erp-views-error" data-views-error role="alert">
+                    <span>@PersianDigits.Format(viewError)</span>
+                    <button type="button" class="erp-filter-btn" data-views-retry @onclick="RetryLoadViewsAsync">تلاش دوباره</button>
+                </div>
+            }
+            <div class="erp-views-list" data-views-list>
+                @if (savedViews.Count == 0 && viewError is null)
+                {
+                    <span class="erp-views-empty" data-views-empty>هنوز نمای ذخیره‌شده‌ای برای این جدول ندارید.</span>
+                }
+                @foreach (var view in savedViews)
+                {
+                    <span class="erp-grid-view-item" data-grid-view-item="@view.Name">
+                        <MudButton data-grid-view="@view.Name" Size="Size.Small" Variant="Variant.Text"
+                                   StartIcon="@Icons.Material.Outlined.Bookmark" OnClick="() => ApplyViewAsync(view)">@view.Name</MudButton>
+                        <MudButton data-grid-view-delete="@view.Name" Size="Size.Small" Variant="Variant.Text" Color="Color.Error"
+                                   OnClick="() => DeleteViewAsync(view)" aria-label="@("حذف نمای " + view.Name)">×</MudButton>
+                    </span>
+                }
+            </div>
+            <div class="erp-views-save">
+                <MudTextField T="string" Label="نام نما" Value="@newViewName" ValueChanged="@(v => newViewName = v ?? "")" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                <MudButton data-view-save-confirm Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveCurrentViewAsync">ذخیره</MudButton>
+                <MudButton data-view-save-cancel Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => showViewsPanel = false)">انصراف</MudButton>
+            </div>
         </div>
     }
     @if (showColumnsPanel)
@@ -73,10 +93,6 @@
                 </div>
             }
         </div>
-    }
-    @if (viewError is not null)
-    {
-        <MudAlert Severity="Severity.Error" Dense="true" data-view-error>@PersianDigits.Format(viewError)</MudAlert>
     }
     @if (exportError is not null)
     {
@@ -266,7 +282,7 @@
     private bool exporting;
     private string? exportError;
     private string? viewError;
-    private bool showSaveViewPanel, showColumnsPanel;
+    private bool showViewsPanel, showColumnsPanel;
     private string newViewName = "نمای من";
     private readonly Dictionary<string, bool> columnHidden = new(StringComparer.Ordinal);
     private readonly List<string> columnOrder = [];
@@ -609,10 +625,17 @@
         }
     }
 
-    private void OpenSaveViewPanel()
+    private void ToggleViewsPanel()
     {
-        newViewName = "نمای من";
-        showSaveViewPanel = true;
+        showViewsPanel = !showViewsPanel;
+        if (showViewsPanel) newViewName = "نمای من";
+    }
+
+    private async Task RetryLoadViewsAsync()
+    {
+        viewError = null;
+        await LoadViewsAsync();
+        StateHasChanged();
     }
 
     private async Task SaveCurrentViewAsync()
@@ -631,7 +654,6 @@
             var view = new ErpGridView(name, hidden, sort?.SortBy, sort?.Descending ?? false, filters, 0, EffectiveGridKey, order);
             await store.SaveAsync(EffectiveGridKey, view);
             await LoadViewsAsync();
-            showSaveViewPanel = false;
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)

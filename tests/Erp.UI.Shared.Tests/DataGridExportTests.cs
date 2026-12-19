@@ -304,6 +304,7 @@ public sealed class DataGridExportTests
         var cut = RenderExportGrid(ctx, rows, "export-view-grid");
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("tbody tr")));
         Assert.Equal(["نام", "مقدار", "شناسه"], cut.Instance.EffectiveExportColumns.Select(c => c.Title));
+        cut.Find("[data-grid-save-view]").Click();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-grid-view='نمای خروجی']")));
 
         await cut.InvokeAsync(() => cut.Find("[data-grid-view='نمای خروجی']").Click());
@@ -333,6 +334,7 @@ public sealed class DataGridExportTests
         await using var ctx = Context(store);
         var cut = RenderExportGrid(ctx, rows, "export-pdf-grid");
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("tbody tr")));
+        cut.Find("[data-grid-save-view]").Click();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-grid-view='نمای PDF']")));
         await cut.InvokeAsync(() => cut.Find("[data-grid-view='نمای PDF']").Click());
         cut.WaitForAssertion(() => Assert.Equal(["مقدار", "نام"], cut.Instance.EffectiveExportColumns.Select(c => c.Title)));

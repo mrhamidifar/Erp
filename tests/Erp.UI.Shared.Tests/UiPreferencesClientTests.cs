@@ -113,10 +113,13 @@ public sealed class UiPreferencesClientTests
         await using var ctx = Context(prefs, api);
         ctx.Services.AddSingleton<Components.IErpGridViewStore, Components.RemoteGridViewStore>();
         var cut = ctx.Render<SalesOrderListWindow>();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("tbody tr")));
+        cut.Find("[data-grid-save-view]").Click();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-grid-view='نمای فیلتر']")));
         await cut.InvokeAsync(() => cut.Find("[data-grid-view='نمای فیلتر']").Click());
-        cut.WaitForAssertion(() => Assert.Equal("052680001", cut.Find(".sales-filter-number input").GetAttribute("value")));
-        Assert.Contains(api.Paths, p => p.Contains("orderNumber=052680001"));
+        cut.WaitForAssertion(() => Assert.Contains(api.Paths, p => p.Contains("orderNumber=052680001")));
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-col-filter='orderNumber']").GetAttribute("data-filter-active")));
+        Assert.Contains(api.Paths, p => Uri.UnescapeDataString(p).Contains("filters=orderNumber:contains:052680001", StringComparison.Ordinal));
     }
 
     [Fact]

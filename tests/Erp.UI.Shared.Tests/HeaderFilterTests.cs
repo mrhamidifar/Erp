@@ -60,7 +60,6 @@ public sealed class HeaderFilterTests
         await cut.InvokeAsync(() => cut.Find("[data-filter-apply]").Click());
 
         cut.WaitForState(() => api.Paths.Any(p => Decoded(p).Contains("filters=orderNumber:contains:05268", StringComparison.Ordinal) && p.Contains("page=1", StringComparison.Ordinal)));
-        cut.WaitForState(() => cut.FindAll(".sales-filter-number input").Count == 1 && cut.FindAll(".sales-filter-number input")[0].GetAttribute("value")?.Trim() == "05268");
         cut.WaitForState(() => cut.FindAll("[data-col-filter='orderNumber']").Count == 1 && cut.FindAll("[data-col-filter='orderNumber']")[0].GetAttribute("data-filter-active") == "true");
         cut.WaitForState(() => cut.FindAll("[data-filter-active-count]").Count == 1);
         Assert.Empty(cut.FindAll("[data-filter-popup='orderNumber']"));
@@ -112,7 +111,7 @@ public sealed class HeaderFilterTests
         await cut.InvokeAsync(() => option.Click());
         await cut.InvokeAsync(() => cut.Find("[data-filter-apply]").Click());
         cut.WaitForState(() => api.Paths.Any(p => Decoded(p).Contains("filters=customerId:equals:20001", StringComparison.Ordinal)));
-        cut.WaitForState(() => cut.FindAll(".sales-filter-customer input").Count == 1 && cut.FindAll(".sales-filter-customer input")[0].GetAttribute("value") == "مشتری آزمایشی — C-۰۱");
+        cut.WaitForState(() => cut.FindAll("[data-col-filter='customerId']").Count == 1 && cut.FindAll("[data-col-filter='customerId']")[0].GetAttribute("data-filter-active") == "true");
 
         // گروه: شناسهٔ خام نمایش داده نشود؛ برچسب از lookup گروه‌ها می‌آید
         api.OrderRows.Add(new SalesOrderListRow(67892, "052680002", 20001, "مشتری آزمایشی", 997, new DateOnly(2026, 12, 14), 1, 4));
@@ -189,6 +188,8 @@ public sealed class HeaderFilterTests
             }, 0, "sales-order-list", []));
         await using var ctx = Context(api, store);
         var cut = await RenderListAsync(ctx);
+        await cut.InvokeAsync(() => cut.Find("[data-grid-save-view]").Click());
+        cut.WaitForState(() => cut.FindAll("[data-grid-view='نمای قدیمی']").Count == 1);
 
         await cut.InvokeAsync(() => cut.Find("[data-grid-view='نمای قدیمی']").Click());
         cut.WaitForState(() => api.Paths.Any(p => Decoded(p).Contains("filters=orderNumber:contains:0526;customerId:equals:20001;orderDate:between:2026-12-01|2026-12-13", StringComparison.Ordinal)));
@@ -210,5 +211,78 @@ public sealed class HeaderFilterTests
         var text = cut.Find("[data-facet-item='555']").TextContent;
         Assert.Contains("گروه 555", text);
         Assert.Contains("نام گروه در فهرست در دسترس نیست", text);
+    }
+
+    [Fact]
+    public async Task Outer_duplicate_filter_panel_is_removed_and_clear_all_lives_in_toolbar_only()
+    {
+        await using var ctx = Context(new SalesOrderInteractionTests.FakeSalesApi());
+        var cut = await RenderListAsync(ctx);
+
+        Assert.Empty(cut.FindAll(".sales-list-filters"));
+        Assert.Empty(cut.FindAll(".sales-filter-number, .sales-filter-customer, .sales-filter-group"));
+        Assert.Empty(cut.FindAll("[data-search], [data-clear]"));
+        Assert.Equal(6, cut.FindAll("[data-col-filter]").Count);
+        // پاک‌کردن همه فقط وقتی فیلتری فعال است و داخل toolbar است
+        Assert.Empty(cut.FindAll("[data-filter-clear-all]"));
+        Assert.NotNull(cut.Find("[data-grid-toolbar] [data-grid-save-view]"));
+        Assert.Equal("تنظیمات ذخیره‌شدهٔ جدول", cut.Find("[data-grid-save-view]").TextContent.Trim());
+
+        await cut.InvokeAsync(() => cut.Find("[data-col-filter='statusId']").Click());
+        cut.WaitForState(() => cut.FindAll("[data-facet-item='1']").Count == 1);
+        await cut.InvokeAsync(() => cut.Find("[data-facet-item='1']").Click());
+        await cut.InvokeAsync(() => cut.Find("[data-filter-apply]").Click());
+        cut.WaitForState(() => cut.FindAll("[data-filter-clear-all]").Count == 1);
+        Assert.NotNull(cut.Find("[data-grid-toolbar] [data-filter-clear-all]"));
+    }
+
+    [Fact]
+    public async Task Saved_views_tool_is_closed_by_default_and_its_failure_stays_inside_the_tool_with_retry()
+    {
+        var api = new SalesOrderInteractionTests.FakeSalesApi();
+        var store = new FlakyGridViewStore { Failures = 1 };
+        await using var ctx = Context(api, store);
+        var cut = await RenderListAsync(ctx);
+
+        // خطای بارگذاری نما نباید گرید/فیلتر/خروجی را مختل کند و نباید بنر دائمی باشد
+        cut.WaitForState(() => store.Failures > 0);
+        Assert.NotEmpty(cut.FindAll("tbody tr"));
+        Assert.Empty(cut.FindAll("[data-view-error]"));
+        Assert.Empty(cut.FindAll("[data-views-error]"));
+        Assert.Empty(cut.FindAll("[data-saved-views-panel]"));
+
+        await cut.InvokeAsync(() => cut.Find("[data-col-filter='statusId']").Click());
+        cut.WaitForState(() => cut.FindAll("[data-facet-item='1']").Count == 1);
+        await cut.InvokeAsync(() => cut.Find("[data-facet-item='1']").Click());
+        await cut.InvokeAsync(() => cut.Find("[data-filter-apply]").Click());
+        cut.WaitForState(() => api.Paths.Any(p => Decoded(p).Contains("filters=statusId:equals:1", StringComparison.Ordinal)));
+
+        // خطا و retry فقط در بخش تنظیمات ذخیره‌شده
+        await cut.InvokeAsync(() => cut.Find("[data-grid-save-view]").Click());
+        cut.WaitForState(() => cut.FindAll("[data-saved-views-panel]").Count == 1);
+        cut.WaitForState(() => cut.FindAll("[data-views-error]").Count == 1);
+        Assert.Single(cut.FindAll("[data-views-retry]"));
+        Assert.Empty(cut.FindAll("[data-filter-popup]"));
+
+        store.Failures = 0;
+        store.Views.Add(new Components.ErpGridView("نمای بازیابی", [], null, false,
+            new Dictionary<string, string> { ["filters"] = "statusId:equals:1" }, 0, "sales-order-list", []));
+        await cut.InvokeAsync(() => cut.Find("[data-views-retry]").Click());
+        cut.WaitForState(() => cut.FindAll("[data-grid-view='نمای بازیابی']").Count == 1);
+        cut.WaitForState(() => cut.FindAll("[data-views-error]").Count == 0);
+        Assert.NotEmpty(cut.FindAll("tbody tr"));
+    }
+
+    private sealed class FlakyGridViewStore : IErpGridViewStore
+    {
+        public int Failures;
+        public List<Components.ErpGridView> Views { get; } = [];
+        public Task<IReadOnlyList<Components.ErpGridView>> GetAsync(string gridKey, CancellationToken cancellationToken = default)
+        {
+            if (Failures > 0) return Task.FromException<IReadOnlyList<Components.ErpGridView>>(new InvalidOperationException("server error"));
+            return Task.FromResult<IReadOnlyList<Components.ErpGridView>>(Views.ToList());
+        }
+        public Task<Components.ErpGridView> SaveAsync(string gridKey, Components.ErpGridView view, CancellationToken cancellationToken = default) => throw new InvalidOperationException("not used in this test");
+        public Task DeleteAsync(int id, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

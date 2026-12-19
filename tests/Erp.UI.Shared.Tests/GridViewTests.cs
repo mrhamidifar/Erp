@@ -177,6 +177,8 @@ public sealed class GridViewTests
         Assert.Equal(["نام", "مقدار"], Headers(ctx, cut));
         Assert.Equal(["الف", "7"], Cells(cut));
 
+        cut.Find("[data-grid-save-view]").Click();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-grid-view='مرتب']")));
         await cut.InvokeAsync(() => cut.Find("[data-grid-view='مرتب']").Click());
         cut.WaitForAssertion(() => Assert.Equal(["مقدار", "نام"], Headers(ctx, cut)));
         Assert.Equal(["7", "الف"], Cells(cut));
@@ -188,6 +190,8 @@ public sealed class GridViewTests
             .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
                 Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length })));
         refreshed.WaitForAssertion(() => Assert.NotEmpty(refreshed.FindAll("tbody tr")));
+        refreshed.Find("[data-grid-save-view]").Click();
+        refreshed.WaitForAssertion(() => Assert.NotEmpty(refreshed.FindAll("[data-grid-view='مرتب']")));
         await refreshed.InvokeAsync(() => refreshed.Find("[data-grid-view='مرتب']").Click());
         refreshed.WaitForAssertion(() => Assert.Equal(["مقدار", "نام"], Headers(ctx, refreshed)));
         Assert.Equal(["7", "الف"], Cells(refreshed));
@@ -204,6 +208,7 @@ public sealed class GridViewTests
             .Add(x => x.GridKey, "g")
             .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
                 Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length })));
+        cut.Find("[data-grid-save-view]").Click();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-grid-view='قدیمی']")));
         await cut.InvokeAsync(() => cut.Find("[data-grid-view-delete='قدیمی']").Click());
         cut.WaitForAssertion(() => Assert.Empty(store.GetAsync("g").GetAwaiter().GetResult()));
