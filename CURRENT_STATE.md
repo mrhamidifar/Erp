@@ -1,19 +1,20 @@
 # CURRENT STATE — ERP
 
-آخرین به‌روزرسانی: 2026-12-19 (چک‌پوینت ۳ QC — سطل زباله + ماتریس پوسته)
+آخرین به‌روزرسانی: 2026-12-19 (پایان بستهٔ ERP-074، merge به main، اجرای migration ui و policy کار مستقیم روی main)
 
 ## Git
-- Branch: fix/qc-acceptance (base: main@bc4fe46)
-- HEAD: کامیت مستندات چک‌پوینت ۳ QC (والد: `504d8bf` test(shell) gridNav؛ قبل‌تر `0eda376` fix(shell) gridNav/F2، `b6bfc4e` fix(shell) هندل اتمیک geometry، `9de895d` docs checkpoint2، `bee7615` fix(export)، `0126d36` fix(grid) QC02، `ebb48bd` QC09) — جزئیات در docs/qc-acceptance-remediation.md
+- **Branch policy (مالک، 2026-12-19): کار مستقیم روی `main` مجاز و پیش‌فرض است؛ ساخت هیچ شاخهٔ جدید محلی/remote ممنوع (no new branches).** جزئیات در `AGENTS.md` بخش 3.5.1.
+- Current Branch: `main`
+- HEAD: merge commit `bf5d6c51573a05f461f29441b45cb4cc17b67b5d` — پیام `feat(qc): merge acceptance remediation (ERP-074)`؛ والدها: `bc4fe46acc1d40f7793cb8704c590ec3a1db11f7` (main) + `83705fef8d23649c438517253eb8583ec5e19a78` (fix/qc-acceptance)؛ سپس commit مستندات policy همین فایل‌ها روی `main`.
+- شاخهٔ `fix/qc-acceptance`: remote = `83705fef8d23649c438517253eb8583ec5e19a78`، محلی هنوز موجود (حذف فقط پس از موفقیت push main طبق دستور مالک).
 - Worktree: پاک (بدون تغییر commit‌نشده)
-- Merge: انجام نشده | Push: انجام نشده (نیاز credential مالک)
+- Merge: انجام‌شده روی main لوکال | Push main: BLOCKED (403 — توکن fine-grained حساب sanagitadmin فاقد Contents: Read and write است؛ remote main هنوز `a1d554ccaf9b960444b98e843ba6cd4e60755f72`).
 
-## Build / Test (آخرین تأیید — چک‌پوینت ۳)
-- Build: 0 خطا / 0 هشدار
-- Test: 252 پاس / 0 شکست / 1 skip (تست SQL opt-in)
-  - Application 18, Domain 23, App.Web 22, Infrastructure 25 (+1 skip), UI.Shared 130, Api 34
-- SQL numbering واقعی (ERP_NUMBERING_TEST_CONNECTION روی SQL محلی disposable): 1 پاس / 0 skip
+## Build / Test (آخرین تأیید — بعد از merge `bf5d6c5`)
+- Build: 0 خطا / 0 هشدار (`dotnet build Erp.sln`)
+- Test: 278 پاس / 0 شکست / 1 skip (تست SQL opt-in): Application 28, Domain 23, App.Web 22, Infrastructure 27 (+1 skip), UI.Shared 144, Api 34
 - JS tests: `node tests/bff-idle.test.mjs` PASS؛ `node tests/shell-gridnav.test.mjs` PASS
+- Secret scan خروجی public: صفر تطابق مقادیر حساس واقعی config؛ فقط placeholder/identifierهای کد (گزارش در scratch، بدون مقدار).
 
 ## وضعیت تأییدشده ماژول‌ها
 - Security: کامل (ERP-042..052)، merge‌شده روی main (70272bd)، فعلاً با flag غیرفعال (Security:Enabled=false). کد حذف نشده.
@@ -34,7 +35,7 @@
 - ERP-075 (Autosave پیش‌نویس فرم‌های طولانی): معوق — در این مرحله پیاده‌سازی نمی‌شود.
 
 ## Taskهای مسدود
-- push به GitHub: نیاز credential مالک (Repository not found).
+- push به GitHub: `main` لوکال `bf5d6c5` آماده است، اما `git push origin main` با 403 `Permission to mrhamidifar/Erp.git denied to sanagitadmin` رد می‌شود؛ نیاز به توکن دارای Contents: Read and write یا push توسط مالک. (fetch/ls-remote روی مخزن public کار می‌کند؛ remote main=a1d554c).
 
 ## تصمیمات تأییدشدهٔ کلیدی (خلاصه؛ جزئیات در Hindsight bank `erp`)
 - ERP-049: secretها تا release در appsettings.Development.json (gitignored)؛ قبل از release برگشت به user-secrets/env + چرخش.
@@ -56,9 +57,9 @@
 - SQL: 192.168.11.82 / Erp2 (sa؛ credential در appsettings.Development.json)
 - راهکاران: http://192.168.11.82/sgwebapi + X-Api-Key
 - Api: http://127.0.0.1:5091 | Web: https://localhost:5088
-- Migrationها روی Erp2 اعمال‌شده (Security: InitialSecurity+ERP052؛ Sales: InitialSales+Snapshots+HeaderGroupAndYearNumbering)
+- Migrationها روی Erp2 اعمال‌شده (Security: InitialSecurity+ERP052؛ Sales: InitialSales+Snapshots+HeaderGroupAndYearNumbering؛ UI: `20261219065158_CreateUiPreferences` در 2026-12-19 با backup تأییدشده اعمال شد — جزئیات در docs/qc-acceptance-remediation.md)
 
-## قدم بعدی (پیشنهادی)
-- بازبینی مستقل معمار روی چک‌پوینت ۳ و تصمیم دربارهٔ کاتالوگ وضعیت/transition برای bulk status و (در صورت نیاز) گزینهٔ جدا و صریح خروجی رسمی ثابت.
-- فراهم‌کردن ورود امن مالک یا افزودن `https://localhost:5188` به vault برای تست UI امنیت با Security:Enabled=true روی DB ایزوله (admin ایزوله MustChangePassword=1 است).
-- Merge/push به main پس از تأیید معمار و credential مالک؛ سپس ERP-075 (Autosave) و موارد معوق (event-log کامل، AI/proforma).
+## قدم بعدی
+- پس از تأمین write access (توکن با Contents: Read and write برای sanagitadmin یا push مالک): `git push origin main`؛ سپس تأیید `ls-remote refs/heads/main == main` و upstream 0/0؛ سپس حذف `fix/qc-acceptance` (محلی با `-d` و remote با `push --delete`) و readback نبود آن — فقط طبق دستور مالک و پس از تایید sync.
+- پس از sync موفق: ادامهٔ کار مستقیماً روی `main` با رعایت policy بخش 3.5.1 `AGENTS.md` (بدون شاخهٔ جدید).
+- باقی‌مانده‌های معلق: ورود امن مالک/vault برای UI امنیت، تصمیم کاتالوگ وضعیت/transition bulk status، و موارد معوق ERP-075 (Autosave)، event-log کامل، AI/proforma.
