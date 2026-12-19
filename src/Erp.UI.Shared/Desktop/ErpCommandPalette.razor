@@ -4,6 +4,7 @@
 @inject IServiceProvider Services
 @using Microsoft.Extensions.DependencyInjection
 @using Erp.Contracts.Sales
+@using Erp.Contracts.Ui
 @if (Visible) {
 <div class="palette-backdrop" @onclick="OnDismiss">
 <section class="erp-palette" role="dialog" aria-modal="true" aria-label="جستجوی برنامه‌ها" @onclick:stopPropagation>
@@ -11,6 +12,9 @@
 @if (query.Length == 0 && RecentWindows.Count > 0) { <h3>آخرین‌ها</h3> }
 @foreach (var d in RecentWindows)
 { <button data-recent="@d.Code" @onclick="() => OnOpen.InvokeAsync(d)"><MudIcon Icon="@d.Icon" /> @PersianDigits.Format(d.Title)</button> }
+@if (query.Length == 0 && PinnedRecords.Count > 0) { <h3>علاقه‌مندی‌ها</h3> }
+@foreach (var pinned in PinnedRecords)
+{ <button data-pinned-record="@pinned.Id" @onclick="() => OpenPinned(pinned)"><MudIcon Icon="@Icons.Material.Filled.Star" /> @PersianDigits.Format(pinned.Title)@(string.IsNullOrWhiteSpace(pinned.Subtitle) ? "" : " — " + PersianDigits.Format(pinned.Subtitle))</button> }
 @if (query.Length == 0 && TopRecords.Count > 0) { <h3>رکوردهای پربازدید</h3> }
 @foreach (var r in TopRecords)
 { <button data-top-record="@r.Id" @onclick='() => OpenRecord(new RecordHit(r.Id, r.Label, ""))'><MudIcon Icon="@Icons.Material.Outlined.ReceiptLong" /> @PersianDigits.Format(r.Label)</button> }
@@ -34,13 +38,26 @@
     private int selected;
     private bool wasVisible, focusPending;
     private ElementReference input;
+    private IUiPreferencesApi? preferences;
+    private IReadOnlyList<UiPinnedRecordDto> PinnedRecords = [];
     private List<WindowDescriptor> Apps => windows.Where(d => WindowSearch.Matches(d, query)).ToList();
     private List<WindowInstance> OpenWindows => State.Windows.Where(w => WindowSearch.Matches(w.Descriptor, query, w.Title)).ToList();
     protected override void OnParametersSet()
     {
-        if (Visible && !wasVisible) { query = ""; selected = 0; focusPending = true; Records.Clear(); }
+        if (Visible && !wasVisible) { query = ""; selected = 0; focusPending = true; Records.Clear(); _ = InvokeAsync(LoadPinnedAsync); }
         wasVisible = Visible;
     }
+
+    private async Task LoadPinnedAsync()
+    {
+        preferences ??= Services.GetService<IUiPreferencesApi>();
+        if (preferences is null) return;
+        try { PinnedRecords = await preferences.GetPinnedAsync(); }
+        catch (Exception) { PinnedRecords = []; }
+        StateHasChanged();
+    }
+
+    private async Task OpenPinned(UiPinnedRecordDto pinned) => await OpenRecord(new RecordHit(pinned.RecordId, pinned.Title, pinned.Subtitle ?? ""));
     protected override async Task OnAfterRenderAsync(bool firstRender)
     { if (Visible && focusPending) { focusPending = false; await input.FocusAsync(); } }
     private void Search(ChangeEventArgs e) { query = e.Value?.ToString() ?? ""; selected = 0; _ = SearchRecordsAsync(); }

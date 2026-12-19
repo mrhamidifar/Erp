@@ -34,11 +34,12 @@ builder.Services.AddTransient<BffTokenHandler>();
 builder.Services.AddScoped<BffApiClient>();
 builder.Services.AddScoped<Erp.Contracts.Security.ISecurityApi, BffSecurityApi>();
 builder.Services.AddScoped<Erp.Contracts.Sales.ISalesApi, Erp.App.Web.Sales.BffSalesApi>();
+builder.Services.AddScoped<Erp.Contracts.Ui.IUiPreferencesApi, Erp.App.Web.Ui.BffUiPreferencesApi>();
+builder.Services.AddScoped<Erp.UI.Shared.Components.IErpGridViewStore, Erp.UI.Shared.Components.RemoteGridViewStore>();
 builder.Services.AddScoped<BffAccountService>();
 builder.Services.AddScoped<BffCurrentUser>();
 builder.Services.AddScoped<ICurrentUser>(provider => provider.GetRequiredService<BffCurrentUser>());
 builder.Services.AddScoped<Erp.UI.Shared.Sales.ISalesChangeNotifier, Erp.UI.Shared.Sales.SalesChangeNotifier>();
-builder.Services.AddScoped<Erp.UI.Shared.Components.IErpGridViewStore, Erp.UI.Shared.Components.InMemoryGridViewStore>();
 builder.Services.AddScoped<Erp.UI.Shared.Components.IErpNotifier>(provider =>
     new Erp.UI.Shared.Components.MudErpNotifier(provider.GetService<MudBlazor.ISnackbar>()));
 builder.Services.AddScoped<Erp.UI.Shared.Desktop.State.RecentActivityStore>();

@@ -1,4 +1,5 @@
 @using Erp.Contracts.Sales
+@using Erp.Contracts.Ui
 @using Erp.UI.Shared.Forms
 @using System.Globalization
 @inject ISalesApi Api
@@ -80,7 +81,8 @@ else
             </div>
         </div>
     }
-    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" LoadErrorProvider="() => lastLoadError" RowClicked="row => OpenRow(row)" EditRequested="OpenEditRow" CopyRequested="RequestCopyRow" DeleteRequested="RequestDeleteRow" Selectable="true" BulkDeleteRequested="RequestBulkDelete" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols">        <Columns>
+    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" LoadErrorProvider="() => lastLoadError" RowClicked="row => OpenRow(row)" EditRequested="OpenEditRow" CopyRequested="RequestCopyRow" DeleteRequested="RequestDeleteRow" Selectable="true" BulkDeleteRequested="RequestBulkDelete" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols"
+                 GridKey="sales-order-list" CaptureFilters="CaptureListViewFilters" ApplyFilters="ApplyListViewFilters" IsPinned="@IsPinned" TogglePinRequested="TogglePinRowAsync">        <Columns>
             <PropertyColumn T="SalesOrderListRow" TProperty="string" Property="x => x.OrderNumber" Title="شماره سفارش" SortBy="x => x.OrderNumber">
                 <CellTemplate><bdi class="sales-order-number">@PersianDigits.Format(context.Item.OrderNumber)</bdi></CellTemplate>
             </PropertyColumn>
@@ -101,7 +103,7 @@ else
             </TemplateColumn>
             <TemplateColumn T="SalesOrderListRow" Title="اقدامات" Sortable="false" CellClass="erp-grid-actions-cell">
                 <CellTemplate>
-                    <ErpRowActionButtons Edit="() => OpenEditRow(context.Item)" Copy="() => OpenCopyRow(context.Item)" Delete="() => RequestDelete(context.Item)" History="() => OpenHistory(context.Item)" />
+                    <ErpRowActionButtons Edit="() => OpenEditRow(context.Item)" Copy="() => OpenCopyRow(context.Item)" Delete="() => RequestDelete(context.Item)" History="() => OpenHistory(context.Item)" Pin="() => TogglePinRowAsync(context.Item)" Pinned="@IsPinned(context.Item)" />
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -270,6 +272,62 @@ else
         }
         catch (Exception e) { var message = ErpErrorText.UserMessage(e); if (message is not null) error = message; }
         SubscribeNotifier();
+        await LoadPinsAsync();
+    }
+
+    private IUiPreferencesApi? preferences;
+    private IReadOnlyList<UiPinnedRecordDto> pins = [];
+
+    private async Task LoadPinsAsync()
+    {
+        preferences ??= Services.GetService<IUiPreferencesApi>();
+        if (preferences is null) return;
+        try { pins = await preferences.GetPinnedAsync(); }
+        catch (Exception) { /* ترجیحات پین نباید باز شدن لیست را خراب کند */ }
+    }
+
+    private bool IsPinned(SalesOrderListRow row) =>
+        pins.Any(p => p.RecordType == "sales-order" && p.RecordId == row.Id);
+
+    private async Task TogglePinRowAsync(SalesOrderListRow row)
+    {
+        preferences ??= Services.GetService<IUiPreferencesApi>();
+        if (preferences is null) return;
+        try
+        {
+            error = null;
+            var existing = pins.FirstOrDefault(p => p.RecordType == "sales-order" && p.RecordId == row.Id);
+            if (existing is not null) await preferences.UnpinAsync(existing.Id);
+            else await preferences.PinAsync(new PinUiRecordRequest("sales-order", row.Id, $"سفارش {row.OrderNumber}", row.CustomerName));
+            await LoadPinsAsync();
+        }
+        catch (Exception ex)
+        {
+            var message = ErpErrorText.UserMessage(ex);
+            if (message is not null) error = message;
+        }
+        StateHasChanged();
+    }
+
+    private IReadOnlyDictionary<string, string>? CaptureListViewFilters()
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!string.IsNullOrWhiteSpace(number)) result["orderNumber"] = SalesNumber.Normalize(number).Trim();
+        if (customerId is { } c) result["customerId"] = c.ToString(CultureInfo.InvariantCulture);
+        if (groupId is { } g) result["groupId"] = g.ToString(CultureInfo.InvariantCulture);
+        if (from is { } f) result["dateFrom"] = f.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (to is { } t) result["dateTo"] = t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return result.Count == 0 ? null : result;
+    }
+
+    private Task ApplyListViewFilters(IReadOnlyDictionary<string, string> filters)
+    {
+        number = filters.TryGetValue("orderNumber", out var n) && !string.IsNullOrWhiteSpace(n) ? n : null;
+        customerId = filters.TryGetValue("customerId", out var c) && long.TryParse(c, NumberStyles.Integer, CultureInfo.InvariantCulture, out var cv) ? cv : null;
+        groupId = filters.TryGetValue("groupId", out var g) && long.TryParse(g, NumberStyles.Integer, CultureInfo.InvariantCulture, out var gv) ? gv : null;
+        from = filters.TryGetValue("dateFrom", out var f) && DateTime.TryParseExact(f, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fv) ? fv : null;
+        to = filters.TryGetValue("dateTo", out var t) && DateTime.TryParseExact(t, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var tv) ? tv : null;
+        return Task.CompletedTask;
     }
     private static string LookupText(SalesLookup? value) => value is null ? "—" : PersianDigits.Format(string.IsNullOrWhiteSpace(value.Code) ? value.Title : $"{value.Title} — {value.Code}");
     private string CustomerText(long? id) => LookupText(customers.FirstOrDefault(x => x.Id == id));

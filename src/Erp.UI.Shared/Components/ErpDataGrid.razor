@@ -16,12 +16,18 @@
                    Disabled="@(exporting || ServerData is null)">PDF</MudButton>
         <MudButton data-export-print Size="Size.Small" Variant="Variant.Outlined"
                    StartIcon="@Icons.Material.Outlined.Print" OnClick="PrintAsync">چاپ</MudButton>
+        <MudButton data-grid-columns Size="Size.Small" Variant="Variant.Text"
+                   StartIcon="@Icons.Material.Outlined.ViewColumn" OnClick="@(() => showColumnsPanel = !showColumnsPanel)">ستون‌ها</MudButton>
         <MudButton data-grid-save-view Size="Size.Small" Variant="Variant.Text"
-                   StartIcon="@Icons.Material.Outlined.BookmarkAdd" OnClick="SaveCurrentView">ذخیرهٔ نما</MudButton>
+                   StartIcon="@Icons.Material.Outlined.BookmarkAdd" OnClick="OpenSaveViewPanel">ذخیرهٔ نما</MudButton>
         @foreach (var view in savedViews)
         {
-            <MudButton data-grid-view="@view.Name" Size="Size.Small" Variant="Variant.Text"
-                       StartIcon="@Icons.Material.Outlined.Bookmark" OnClick="() => ApplyViewAsync(view)">@view.Name</MudButton>
+            <span class="erp-grid-view-item" data-grid-view-item="@view.Name">
+                <MudButton data-grid-view="@view.Name" Size="Size.Small" Variant="Variant.Text"
+                           StartIcon="@Icons.Material.Outlined.Bookmark" OnClick="() => ApplyViewAsync(view)">@view.Name</MudButton>
+                <MudButton data-grid-view-delete="@view.Name" Size="Size.Small" Variant="Variant.Text" Color="Color.Error"
+                           OnClick="() => DeleteViewAsync(view)" aria-label="@("حذف نمای " + view.Name)">×</MudButton>
+            </span>
         }
         @if (Selectable && selectedItems.Count > 0)
         {
@@ -38,6 +44,32 @@
         }
         @if (Toolbar is not null) { @Toolbar }
     </div>
+    @if (showSaveViewPanel)
+    {
+        <div class="erp-view-panel" data-save-view-panel>
+            <MudTextField T="string" Label="نام نما" Value="@newViewName" ValueChanged="@(v => newViewName = v ?? "")" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudButton data-view-save-confirm Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveCurrentViewAsync">ذخیره</MudButton>
+            <MudButton data-view-save-cancel Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => showSaveViewPanel = false)">انصراف</MudButton>
+        </div>
+    }
+    @if (showColumnsPanel)
+    {
+        <div class="erp-view-panel" data-columns-panel>
+            @foreach (var column in ColumnInfos())
+            {
+                <div class="erp-column-row" data-column-item="@column.Title">
+                    <input type="checkbox" data-column-visible="@column.Title" checked="@(!column.Hidden)" @onchange="e => ToggleColumnVisibilityAsync(column.Title, e.Value is true)" />
+                    <span>@column.Title</span>
+                    <button type="button" data-column-up="@column.Title" @onclick="() => MoveColumnAsync(column.Title, -1)" aria-label="@("انتقال به چپ " + column.Title)">↑</button>
+                    <button type="button" data-column-down="@column.Title" @onclick="() => MoveColumnAsync(column.Title, 1)" aria-label="@("انتقال به راست " + column.Title)">↓</button>
+                </div>
+            }
+        </div>
+    }
+    @if (viewError is not null)
+    {
+        <MudAlert Severity="Severity.Error" Dense="true" data-view-error>@PersianDigits.Format(viewError)</MudAlert>
+    }
     @if (exportError is not null)
     {
         <MudAlert Severity="Severity.Error" Dense="true" data-export-error>@PersianDigits.Format(exportError)</MudAlert>
@@ -84,6 +116,14 @@
             {
                 <button type="button" data-ctx="delete" @onclick='() => ContextActionAsync(ctx, "delete")'>حذف</button>
             }
+            @if (TogglePinRequested is not null)
+            {
+                <button type="button" data-ctx="pin" @onclick='() => ContextActionAsync(ctx, "pin")'>@(IsPinned?.Invoke(ctx) == true ? "حذف پین" : "پین کردن")</button>
+            }
+            @if (EffectiveExportColumns.Count > 0)
+            {
+                <button type="button" data-ctx="export-row" @onclick='() => ContextActionAsync(ctx, "export-row")'>خروجی ردیف</button>
+            }
         </div>
     }
 </div>
@@ -121,11 +161,24 @@
     /// <summary>خطای آخرین بارگذاری داده (اگر باشد خروجی به‌جای فایل ناقص/خالی صریحاً شکست می‌خورد).</summary>
     [Parameter] public Func<string?>? LoadErrorProvider { get; set; }
 
+    /// <summary>گرفتن فیلترهای خارجی گرید (مثلاً فیلترهای لیست سفارش) برای ذخیره در نمای کاربر.</summary>
+    [Parameter] public Func<IReadOnlyDictionary<string, string>?>? CaptureFilters { get; set; }
+    /// <summary>اعمال فیلترهای ذخیره‌شده روی فیلترهای خارجی گرید (پیش از reload).</summary>
+    [Parameter] public Func<IReadOnlyDictionary<string, string>, Task>? ApplyFilters { get; set; }
+    /// <summary>پین/علاقه‌مندی رکورد (ERP-074 / QC07).</summary>
+    [Parameter] public Func<T, bool>? IsPinned { get; set; }
+    [Parameter] public Func<T, Task>? TogglePinRequested { get; set; }
+
     /// <summary>حداکثر اندازهٔ هر صفحه در خواندن همه‌ردیفی خروجی (سقف قرارداد API).</summary>
     public const int MaxExportPageSize = 100;
 
     private bool exporting;
     private string? exportError;
+    private string? viewError;
+    private bool showSaveViewPanel, showColumnsPanel;
+    private string newViewName = "نمای من";
+    private readonly Dictionary<string, bool> columnHidden = new(StringComparer.Ordinal);
+    private readonly List<string> columnOrder = [];
     private GridState<T>? lastState;
     private int lastTotal;
 
@@ -157,17 +210,42 @@
 
     private async Task ContextActionAsync(T item, string action)
     {
+        if (action == "export-row")
+        {
+            contextItem = default;
+            StateHasChanged();
+            await ExportRowAsync(item);
+            return;
+        }
         var callback = action switch
         {
             "details" => RowClicked,
             "edit" => EditRequested,
             "copy" => CopyRequested,
             "delete" => DeleteRequested,
+            "pin" => TogglePinRequested,
             _ => null
         };
         contextItem = default;
         StateHasChanged();
         if (callback is not null) await callback(item);
+    }
+
+    private async Task ExportRowAsync(T item)
+    {
+        var columns = EffectiveExportColumns;
+        if (columns.Count == 0) return;
+        exportError = null;
+        try
+        {
+            var headers = columns.Select(c => c.Title).ToList();
+            var values = columns.Select(c => c.Value(item)).ToList();
+            var bytes = ErpGridExport.WriteXlsx(ExportTitle ?? "خروجی", headers, [(IReadOnlyList<string?>)values]);
+            await ErpBrowserIo.DownloadAsync(JS, new ErpBrowserFile(ErpGridExport.FileName(ExportTitle ?? "خروجی", "xlsx"), ErpGridExport.ExcelMime, bytes));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { exportError = ErpErrorText.UserMessageOrTimeout(ex); }
+        StateHasChanged();
     }
 
     private readonly List<T> selectedItems = [];
@@ -352,68 +430,231 @@
 
     private string EffectiveGridKey => GridKey ?? ExportTitle ?? typeof(T).Name;
 
-    private string ViewUserId
-    {
-        get
-        {
-            var user = Services.GetService<Erp.Contracts.ICurrentUser>();
-            return user?.UserId?.ToString() ?? user?.UserName ?? "";
-        }
-    }
-
-    private void LoadViews()
-    {
-        var store = Services.GetService<IErpGridViewStore>();
-        savedViews = store is null ? [] : [.. store.Get(ViewUserId, EffectiveGridKey)];
-    }
-
     private IEnumerable<Column<T>> RenderedColumns()
     {
         var field = typeof(MudDataGrid<T>).GetField("RenderedColumns", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
         return field?.GetValue(grid!) is System.Collections.IEnumerable columns ? columns.Cast<Column<T>>() : [];
     }
 
-    private void SaveCurrentView()
+    private sealed record GridColumnInfo(string Title, string? PropertyName, bool Hidden, int Order);
+
+    private static string? ColumnTitle(Column<T> column)
+    {
+        var type = column.GetType();
+        var title = type.GetProperty("Title")?.GetValue(column) as string;
+        return string.IsNullOrWhiteSpace(title) ? type.GetProperty("PropertyName")?.GetValue(column) as string : title;
+    }
+
+    private List<GridColumnInfo> ColumnInfos()
+    {
+        var columns = RenderedColumns()
+            .Select((column, index) =>
+            {
+                var type = column.GetType();
+                var title = ColumnTitle(column) ?? "";
+                var reflectedHidden = (bool?)type.GetProperty("Hidden")?.GetValue(column) ?? false;
+                var hidden = columnHidden.TryGetValue(title, out var state) ? state : reflectedHidden;
+                var reflectedOrder = type.GetProperty("Order")?.GetValue(column) is int value ? value : index;
+                var explicitIndex = columnOrder.IndexOf(title);
+                var order = explicitIndex >= 0 ? explicitIndex : reflectedOrder;
+                return new GridColumnInfo(title, type.GetProperty("PropertyName")?.GetValue(column) as string, hidden, order);
+            })
+            .Where(x => x.Title.Length > 0)
+            .OrderBy(x => x.Order)
+            .ToList();
+        return columns;
+    }
+
+    private async Task LoadViewsAsync()
+    {
+        var store = Services.GetService<IErpGridViewStore>();
+        if (store is null) { savedViews = []; return; }
+        try { savedViews = [.. await store.GetAsync(EffectiveGridKey)]; }
+        catch (Exception ex)
+        {
+            var message = ErpErrorText.UserMessage(ex);
+            if (message is not null) viewError = message;
+            savedViews = [];
+        }
+    }
+
+    private void OpenSaveViewPanel()
+    {
+        newViewName = "نمای من";
+        showSaveViewPanel = true;
+    }
+
+    private async Task SaveCurrentViewAsync()
     {
         var store = Services.GetService<IErpGridViewStore>();
         if (store is null || grid is null) return;
-        var hidden = RenderedColumns()
-            .Where(c => (bool?)c.GetType().GetProperty("Hidden")?.GetValue(c) == true)
-            .Select(c => c.GetType().GetProperty("Title")?.GetValue(c) as string)
-            .Where(t => !string.IsNullOrEmpty(t))
-            .Select(t => t!)
-            .ToList();
-        var sort = lastState?.SortDefinitions?.FirstOrDefault();
-        var view = new ErpGridView("نمای من", hidden, sort?.SortBy, sort?.Descending ?? false, null, 0, EffectiveGridKey);
-        store.Save(ViewUserId, EffectiveGridKey, view);
-        LoadViews();
+        try
+        {
+            viewError = null;
+            var columns = ColumnInfos();
+            var hidden = columns.Where(c => c.Hidden).Select(c => c.Title).ToList();
+            var order = columns.Select(c => c.Title).ToList();
+            var sort = lastState?.SortDefinitions?.FirstOrDefault();
+            var name = string.IsNullOrWhiteSpace(newViewName) ? "نمای من" : newViewName.Trim();
+            var filters = CaptureFilters?.Invoke();
+            var view = new ErpGridView(name, hidden, sort?.SortBy, sort?.Descending ?? false, filters, 0, EffectiveGridKey, order);
+            await store.SaveAsync(EffectiveGridKey, view);
+            await LoadViewsAsync();
+            showSaveViewPanel = false;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            var message = ErpErrorText.UserMessageOrTimeout(ex);
+            viewError = message;
+        }
+        StateHasChanged();
+    }
+
+    private async Task DeleteViewAsync(ErpGridView view)
+    {
+        var store = Services.GetService<IErpGridViewStore>();
+        if (store is null) return;
+        try
+        {
+            viewError = null;
+            await store.DeleteAsync(view.Id);
+            await LoadViewsAsync();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            var message = ErpErrorText.UserMessageOrTimeout(ex);
+            viewError = message;
+        }
+        StateHasChanged();
+    }
+
+    private async Task ToggleColumnVisibilityAsync(string title, bool visible)
+    {
+        columnHidden[title] = !visible;
+        var column = RenderedColumns().FirstOrDefault(c => string.Equals(ColumnTitle(c), title, StringComparison.Ordinal));
+        if (column is not null) await SetColumnHiddenAsync(column, !visible);
+        StateHasChanged();
+    }
+
+    private async Task MoveColumnAsync(string title, int delta)
+    {
+        var columns = ColumnInfos();
+        var index = columns.FindIndex(c => string.Equals(c.Title, title, StringComparison.Ordinal));
+        var target = index + delta;
+        if (index < 0 || target < 0 || target >= columns.Count) return;
+        var titles = columns.Select(c => c.Title).ToList();
+        (titles[index], titles[target]) = (titles[target], titles[index]);
+        SetColumnOrderState(titles);
+        ApplyColumnOrder(titles);
+        await Task.CompletedTask;
+        StateHasChanged();
+    }
+
+    private void SetColumnOrderState(IReadOnlyList<string> titles)
+    {
+        columnOrder.Clear();
+        columnOrder.AddRange(titles);
+    }
+
+    private void ApplyColumnOrder(IReadOnlyList<string> titles)
+    {
+        var rendered = RenderedColumns().ToList();
+        var order = 0;
+        foreach (var title in titles)
+        {
+            var column = rendered.FirstOrDefault(c => string.Equals(ColumnTitle(c), title, StringComparison.Ordinal));
+            if (column is not null) SetColumnOrder(column, order++);
+        }
+        foreach (var column in rendered)
+        {
+            var title = ColumnTitle(column);
+            if (!string.IsNullOrEmpty(title) && !titles.Contains(title, StringComparer.Ordinal)) SetColumnOrder(column, order++);
+        }
+    }
+
+    private static void SetColumnOrder(Column<T> column, int order)
+    {
+        var property = column.GetType().GetProperty("Order");
+        if (property?.CanWrite != true) return;
+        try
+        {
+            var targetType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+            property.SetValue(column, Convert.ChangeType(order, targetType, System.Globalization.CultureInfo.InvariantCulture));
+        }
+        catch (Exception) { }
+    }
+
+    private static async Task SetColumnHiddenAsync(Column<T> column, bool hide)
+    {
+        try
+        {
+            var method = column.GetType().GetMethod(hide ? "HideAsync" : "ShowAsync", Type.EmptyTypes);
+            if (method?.Invoke(column, null) is Task task) await task;
+            else column.GetType().GetProperty("Hidden")?.SetValue(column, hide);
+        }
+        catch (Exception) { }
     }
 
     private async Task ApplyViewAsync(ErpGridView view)
     {
         if (grid is null) return;
-        foreach (var column in RenderedColumns())
+        try
         {
-            var title = column.GetType().GetProperty("Title")?.GetValue(column) as string;
-            if (string.IsNullOrEmpty(title)) continue;
-            var shouldHide = view.HiddenColumns.Contains(title);
-            try
+            viewError = null;
+            var hiddenTitles = view.HiddenColumns;
+            foreach (var column in RenderedColumns())
             {
-                var method = column.GetType().GetMethod(shouldHide ? "HideAsync" : "ShowAsync", Type.EmptyTypes);
-                if (method?.Invoke(column, null) is Task task) await task;
-                else column.GetType().GetProperty("Hidden")?.SetValue(column, shouldHide);
+                var title = ColumnTitle(column);
+                if (string.IsNullOrEmpty(title)) continue;
+                var hide = hiddenTitles.Contains(title);
+                columnHidden[title] = hide;
+                await SetColumnHiddenAsync(column, hide);
             }
-            catch (Exception) { }
+            if (view.ColumnOrder is { Count: > 0 })
+            {
+                SetColumnOrderState(view.ColumnOrder);
+                ApplyColumnOrder(view.ColumnOrder);
+            }
+            if (ApplyFilters is not null && view.Filters is not null) await ApplyFilters(view.Filters);
+            var sorted = false;
+            if (!string.IsNullOrWhiteSpace(view.SortProperty)) sorted = await ApplySortAsync(view.SortProperty, view.SortDescending);
+            if (!sorted)
+            {
+                grid.NavigateTo(Page.First);
+                await grid.ReloadServerData();
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            var message = ErpErrorText.UserMessageOrTimeout(ex);
+            viewError = message;
         }
         StateHasChanged();
+    }
+
+    private async Task<bool> ApplySortAsync(string property, bool descending)
+    {
+        if (grid is null) return false;
+        var column = RenderedColumns().FirstOrDefault(c =>
+            string.Equals(c.GetType().GetProperty("PropertyName")?.GetValue(c) as string, property, StringComparison.Ordinal));
+        if (column is null) return false;
+        var sortBy = column.GetType().GetProperty("SortBy")?.GetValue(column);
+        if (sortBy is not Func<T, object> sortFunc) return false;
+        grid.NavigateTo(Page.First);
+        await grid.SetSortAsync(property, descending ? SortDirection.Descending : SortDirection.Ascending, sortFunc);
+        return true;
     }
     private DotNetObjectReference<ErpDataGrid<T>>? objectRef;
     private IJSObjectReference? module;
 
+    protected override async Task OnInitializedAsync() => await LoadViewsAsync();
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        LoadViews();
         try
         {
             module = await JS.InvokeAsync<IJSObjectReference>("import", "/_content/Erp.UI.Shared/js/erp-desktop.js");

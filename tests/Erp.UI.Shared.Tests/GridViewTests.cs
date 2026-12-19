@@ -1,5 +1,8 @@
+using System.Linq.Expressions;
 using Bunit;
 using Erp.UI.Shared.Components;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Services;
@@ -8,7 +11,7 @@ namespace Erp.UI.Shared.Tests;
 
 public sealed class GridViewTests
 {
-    public sealed record Row(int Id, string Name);
+    public sealed record Row(int Id, string Name, decimal Qty);
 
     private static BunitContext Context(IErpGridViewStore store)
     {
@@ -20,31 +23,116 @@ public sealed class GridViewTests
     }
 
     [Fact]
-    public void Store_is_per_user_and_per_grid()
+    public async Task Store_is_per_user_and_per_grid_and_supports_delete()
     {
         var store = new InMemoryGridViewStore();
-        store.Save("u1", "orders", new ErpGridView("نمای من", ["Name"], "OrderNumber", true));
-        Assert.Single(store.Get("u1", "orders"));
-        Assert.Empty(store.Get("u2", "orders"));
-        Assert.Empty(store.Get("u1", "users"));
-        store.Save("u1", "orders", new ErpGridView("نمای من", [], "Id", false));
-        Assert.Equal("Id", store.Get("u1", "orders")[0].SortProperty);
+        var saved = await store.SaveAsync("orders", new ErpGridView("نمای من", ["Name"], "OrderNumber", true));
+        Assert.Single(await store.GetAsync("orders"));
+        Assert.Empty(await store.GetAsync("users"));
+        var updated = await store.SaveAsync("orders", new ErpGridView("نمای من", [], "Id", false));
+        Assert.Equal(saved.Id, updated.Id);
+        Assert.Equal("Id", (await store.GetAsync("orders"))[0].SortProperty);
+        await store.DeleteAsync(saved.Id);
+        Assert.Empty(await store.GetAsync("orders"));
     }
 
     [Fact]
-    public async Task Grid_saves_current_view_and_shows_view_button()
+    public async Task Grid_saves_named_view_applies_and_deletes_it()
     {
         var store = new InMemoryGridViewStore();
-        var rows = new[] { new Row(1, "الف") };
+        var rows = new[] { new Row(1, "الف", 1m) };
+        var sortDirections = new List<string?>();
         await using var ctx = Context(store);
         var cut = ctx.Render<ErpDataGrid<Row>>(p => p
             .Add(x => x.GridKey, "demo-grid")
             .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
-                Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length })));
+            {
+                sortDirections.Add(state.SortDefinitions.FirstOrDefault()?.SortBy);
+                return Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length });
+            }));
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("tbody tr")));
         cut.Find("[data-grid-save-view]").Click();
-        Assert.Single(store.Get("", "demo-grid"));
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-grid-view]")));
-        await cut.InvokeAsync(() => cut.Find("[data-grid-view]").Click());
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-save-view-panel]")));
+        cut.Find("[data-save-view-panel] input").Input("نمای فروش من");
+        await cut.InvokeAsync(() => cut.Find("[data-view-save-confirm]").Click());
+        cut.WaitForAssertion(() => Assert.Single(store.GetAsync("demo-grid").GetAwaiter().GetResult()));
+        var saved = (await store.GetAsync("demo-grid")).Single();
+        Assert.Equal("نمای فروش من", saved.Name);
+        Assert.NotNull(saved.ColumnOrder);
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-grid-view='نمای فروش من']")));
+        await cut.InvokeAsync(() => cut.Find("[data-grid-view='نمای فروش من']").Click());
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-grid-view-delete='نمای فروش من']")));
+        await cut.InvokeAsync(() => cut.Find("[data-grid-view-delete='نمای فروش من']").Click());
+        cut.WaitForAssertion(() => Assert.Empty(store.GetAsync("demo-grid").GetAwaiter().GetResult()));
+        Assert.Empty(cut.FindAll("[data-grid-view]"));
+    }
+
+    [Fact]
+    public async Task Grid_view_captures_hidden_columns_order_filter_and_applies_them()
+    {
+        var store = new InMemoryGridViewStore();
+        var rows = new[] { new Row(1, "الف", 1m), new Row(2, "ب", 2m) };
+        IReadOnlyDictionary<string, string>? appliedFilters = null;
+        var reloads = 0;
+        await using var ctx = Context(store);
+        var cut = ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.GridKey, "config-grid")
+            .Add(x => x.Columns, (RenderFragment)(builder =>
+            {
+                builder.OpenComponent<PropertyColumn<Row, string>>(0);
+                builder.AddAttribute(1, "Property", (Expression<Func<Row, string>>)(r => r.Name));
+                builder.AddAttribute(2, "Title", "نام");
+                builder.CloseComponent();
+                builder.OpenComponent<PropertyColumn<Row, decimal>>(3);
+                builder.AddAttribute(4, "Property", (Expression<Func<Row, decimal>>)(r => r.Qty));
+                builder.AddAttribute(5, "Title", "مقدار");
+                builder.CloseComponent();
+            }))
+            .Add(x => x.CaptureFilters, () => new Dictionary<string, string> { ["name"] = "الف" })
+            .Add(x => x.ApplyFilters, filters => { appliedFilters = filters; return Task.CompletedTask; })
+            .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
+            {
+                reloads++;
+                return Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length });
+            }));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("tbody tr").Count));
+        cut.Find("[data-grid-columns]").Click();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-columns-panel]")));
+        await cut.InvokeAsync(() => cut.Find("[data-column-visible='مقدار']").Change(false));
+        await cut.InvokeAsync(() => cut.Find("[data-column-up='مقدار']").Click());
+        cut.Find("[data-grid-save-view]").Click();
+        cut.Find("[data-save-view-panel] input").Input("ستون‌های من");
+        await cut.InvokeAsync(() => cut.Find("[data-view-save-confirm]").Click());
+        var saved = (await store.GetAsync("config-grid")).Single();
+        Assert.Equal("ستون‌های من", saved.Name);
+        Assert.Contains("مقدار", saved.HiddenColumns);
+        Assert.Contains("name", saved.Filters!.Keys);
+        Assert.Equal("الف", saved.Filters["name"]);
+        Assert.NotNull(saved.ColumnOrder);
+        var order = saved.ColumnOrder!.ToList();
+        Assert.True(order.IndexOf("مقدار") < order.IndexOf("نام"));
+
+        var before = reloads;
+        await cut.InvokeAsync(() => cut.Find("[data-grid-view='ستون‌های من']").Click());
+        cut.WaitForAssertion(() => Assert.Equal(before + 1, reloads));
+        Assert.NotNull(appliedFilters);
+        Assert.Equal("الف", appliedFilters!["name"]);
+        Assert.Null(cut.Find("[data-column-visible='مقدار']").GetAttribute("checked"));
+    }
+
+    [Fact]
+    public async Task Grid_view_delete_removes_item_from_store()
+    {
+        var store = new InMemoryGridViewStore();
+        await store.SaveAsync("g", new ErpGridView("قدیمی", [], null, false));
+        var rows = new[] { new Row(1, "الف", 1m) };
+        await using var ctx = Context(store);
+        var cut = ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.GridKey, "g")
+            .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
+                Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length })));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-grid-view='قدیمی']")));
+        await cut.InvokeAsync(() => cut.Find("[data-grid-view-delete='قدیمی']").Click());
+        cut.WaitForAssertion(() => Assert.Empty(store.GetAsync("g").GetAwaiter().GetResult()));
     }
 }

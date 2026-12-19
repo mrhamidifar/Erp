@@ -49,6 +49,58 @@ public sealed class GridContextMenuTests
     }
 
     [Fact]
+    public async Task Context_menu_exports_single_row_as_excel()
+    {
+        var h = new Harness();
+        h.Ctx = new BunitContext();
+        h.Ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        h.Ctx.Services.AddMudServices();
+        var rows = new[] { new Row(1, "A") };
+        var cut = h.Ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.ExportTitle, "تک ردیف")
+            .Add(x => x.ExportColumns, new[] { new Erp.UI.Shared.Export.ErpExportColumn<Row>("نام", r => r.Name) })
+            .Add(x => x.ServerData, (GridState<Row> s, CancellationToken _) =>
+                Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length })));
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("tbody tr")));
+        await cut.InvokeAsync(() => cut.Instance.OnContextRow(0, 10, 20));
+        Assert.NotNull(cut.Find("[data-ctx=export-row]"));
+        await cut.InvokeAsync(() => cut.Find("[data-ctx=export-row]").Click());
+        var call = Assert.Single(h.Ctx.JSInterop.Invocations, i => i.Identifier == "downloadFile");
+        var base64 = call.Arguments[2] as string;
+        Assert.NotNull(base64);
+        using var wb = new ClosedXML.Excel.XLWorkbook(new MemoryStream(Convert.FromBase64String(base64!)));
+        var sheet = wb.Worksheet(1);
+        Assert.Equal(2, sheet.LastRowUsed()!.RowNumber());
+        Assert.Equal("A", sheet.Cell(2, 1).GetString());
+    }
+
+    [Fact]
+    public async Task Context_menu_toggles_pin_and_reports_pinned_state()
+    {
+        var h = await RenderAsync();
+        var pinned = false;
+        var calls = 0;
+        // Re-render with pin callback and state provider.
+        await h.Ctx.DisposeAsync();
+        await using var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddMudServices();
+        var rows = new[] { new Row(1, "A") };
+        var cut = ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.IsPinned, _ => pinned)
+            .Add(x => x.TogglePinRequested, row => { calls++; pinned = !pinned; return Task.CompletedTask; })
+            .Add(x => x.ServerData, (GridState<Row> s, CancellationToken _) =>
+                Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length })));
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("tbody tr")));
+        await cut.InvokeAsync(() => cut.Instance.OnContextRow(0, 10, 20));
+        Assert.Contains("پین کردن", cut.Find("[data-ctx=pin]").TextContent);
+        await cut.InvokeAsync(() => cut.Find("[data-ctx=pin]").Click());
+        Assert.Equal(1, calls);
+        await cut.InvokeAsync(() => cut.Instance.OnContextRow(0, 10, 20));
+        Assert.Contains("حذف پین", cut.Find("[data-ctx=pin]").TextContent);
+    }
+
+    [Fact]
     public async Task Context_menu_delete_copy_details_and_backdrop_close()
     {
         var h = await RenderAsync();

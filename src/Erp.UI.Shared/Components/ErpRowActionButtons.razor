@@ -21,6 +21,11 @@
         <MudButton data-history Size="Size.Small" Variant="Variant.Outlined"
                    StartIcon="@Icons.Material.Outlined.History" OnClick="@History">تاریخچه</MudButton>
     }
+    @if (Pin.HasDelegate)
+    {
+        <MudButton data-pin Size="Size.Small" Variant="Variant.Outlined"
+                   StartIcon="@(Pinned ? Icons.Material.Filled.Star : Icons.Material.Outlined.StarBorder)" OnClick="@Pin">@(Pinned ? "حذف پین" : "پین")</MudButton>
+    }
 </span>
 
 @code {
@@ -30,4 +35,7 @@
     [Parameter] public EventCallback Copy { get; set; }
     /// <summary>تاریخچهٔ audit رکورد (ERP-074-14).</summary>
     [Parameter] public EventCallback History { get; set; }
+    /// <summary>پین/علاقه‌مندی رکورد (QC07).</summary>
+    [Parameter] public EventCallback Pin { get; set; }
+    [Parameter] public bool Pinned { get; set; }
 }
