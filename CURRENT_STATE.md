@@ -1,18 +1,19 @@
 # CURRENT STATE — ERP
 
-آخرین به‌روزرسانی: 2026-12-19 (چک‌پوینت ۲ QC)
+آخرین به‌روزرسانی: 2026-12-19 (چک‌پوینت ۳ QC — سطل زباله + ماتریس پوسته)
 
 ## Git
 - Branch: fix/qc-acceptance (base: main@bc4fe46)
-- HEAD: کامیت مستندات چک‌پوینت QC (والد: `bee7615` fix(export)؛ قبل‌تر `0126d36` fix(grid) QC02، `ebb48bd` QC09، `36e55bd` QC08) — جزئیات در docs/qc-acceptance-remediation.md
+- HEAD: کامیت مستندات چک‌پوینت ۳ QC (والد: `504d8bf` test(shell) gridNav؛ قبل‌تر `0eda376` fix(shell) gridNav/F2، `b6bfc4e` fix(shell) هندل اتمیک geometry، `9de895d` docs checkpoint2، `bee7615` fix(export)، `0126d36` fix(grid) QC02، `ebb48bd` QC09) — جزئیات در docs/qc-acceptance-remediation.md
 - Worktree: پاک (بدون تغییر commit‌نشده)
 - Merge: انجام نشده | Push: انجام نشده (نیاز credential مالک)
 
-## Build / Test (آخرین تأیید — چک‌پوینت ۲)
+## Build / Test (آخرین تأیید — چک‌پوینت ۳)
 - Build: 0 خطا / 0 هشدار
-- Test: 251 پاس / 0 شکست / 1 skip (تست SQL opt-in)
-  - Application 18, Domain 23, App.Web 22, Infrastructure 25 (+1 skip), UI.Shared 129, Api 34
+- Test: 252 پاس / 0 شکست / 1 skip (تست SQL opt-in)
+  - Application 18, Domain 23, App.Web 22, Infrastructure 25 (+1 skip), UI.Shared 130, Api 34
 - SQL numbering واقعی (ERP_NUMBERING_TEST_CONNECTION روی SQL محلی disposable): 1 پاس / 0 skip
+- JS tests: `node tests/bff-idle.test.mjs` PASS؛ `node tests/shell-gridnav.test.mjs` PASS
 
 ## وضعیت تأییدشده ماژول‌ها
 - Security: کامل (ERP-042..052)، merge‌شده روی main (70272bd)، فعلاً با flag غیرفعال (Security:Enabled=false). کد حذف نشده.
@@ -26,6 +27,7 @@
 - ERP-074 (استاندارد Design System/UX؛ زیرکارها: ERP-074-6..15 از جمله ERP-074-12 fix context menu — 6947ec4، ERP-074-13 selection/bulk، ERP-074-14 recycle bin، ERP-074-15 palette/snackbar/tooltips)
 - رفع QC تحویل‌گیری ERP-074 (QC01..QC09) روی fix/qc-acceptance — گزارش: docs/qc-acceptance-remediation.md
 - چک‌پوینت ۲: QC02 ترتیب ستون ذخیره‌شده (`0126d36`) + خروجی Excel/PDF مطابق نمای اعمال‌شده/ستون مخفی/بدون checkbox-actions (`bee7615`) با regression واقعی XLSX و PDF؛ بازآزمون مرورگری QC01/03/04/05/06/07 و فیلتر نمونه؛ ماتریس ۱۳ پنجره ثبت شد. UI امنیت (۷ پنجره + login/cookie/session) blocked: نیاز به ورود واقعی مالک/vault با Security:Enabled=true (vault ورودی localhost:5188/5195/5088/5091 ندارد؛ admin ایزوله MustChangePassword=1).
+- چک‌پوینت ۳: بازیابی سطل زباله با fixture خودم (شماره/آیتم‌ها/لیست/اعلان) و cleanup readback؛ ماتریس پوسته (light/dark، ۵ پنجره، ۸ جهت resize، snap چپ/راست/بالا=Maximized، min/max/restore/close، Ctrl+K/S/F، F2، Tab/arrows، refresh/deeplink، موبایل 390×844) با شواهد؛ دو باگ واقعی کشف و رفع شد: clamp اشتباه resize لبهٔ چپ/بالا (`b6bfc4e`) و گیر کردن پیمایش کیبورد در thead که F2 را غیرقابل‌استفاده می‌کرد (`0eda376` + تست JS `504d8bf`). bulk status فقط تحلیل+پیشنهاد (transition مصوب وجود ندارد: تنها وضعیت `registered/ثبت شده`). UI امنیت همچنان blocked (بدون ورود امن مالک/vault).
 
 ## Taskهای منسوخ / معوق
 - ERP-072: منسوخ — فقط روی شاخهٔ bench-kimi است و به این شاخه/main منتقل نمی‌شود.
@@ -57,6 +59,6 @@
 - Migrationها روی Erp2 اعمال‌شده (Security: InitialSecurity+ERP052؛ Sales: InitialSales+Snapshots+HeaderGroupAndYearNumbering)
 
 ## قدم بعدی (پیشنهادی)
-- بازبینی مستقل معمار روی چک‌پوینت ۲ و تصمیم دربارهٔ bulk status transition و خروجی رسمی ثابت (در صورت نیاز، گزینهٔ جدا).
-- فراهم‌کردن ورود امن مالک/vault برای تست UI امنیت با Security:Enabled=true روی DB ایزوله، و ماتریس کامل پوسته (resize/snap/کیبورد/light-dark/mobile).
-- Merge/push به main پس از تأیید معمار و credential مالک؛ سپس ERP-075 (Autosave).
+- بازبینی مستقل معمار روی چک‌پوینت ۳ و تصمیم دربارهٔ کاتالوگ وضعیت/transition برای bulk status و (در صورت نیاز) گزینهٔ جدا و صریح خروجی رسمی ثابت.
+- فراهم‌کردن ورود امن مالک یا افزودن `https://localhost:5188` به vault برای تست UI امنیت با Security:Enabled=true روی DB ایزوله (admin ایزوله MustChangePassword=1 است).
+- Merge/push به main پس از تأیید معمار و credential مالک؛ سپس ERP-075 (Autosave) و موارد معوق (event-log کامل، AI/proforma).

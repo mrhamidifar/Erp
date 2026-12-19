@@ -130,3 +130,60 @@ Branch: `fix/qc-acceptance` (from `main` @ `bc4fe46`). Scope: QC01..QC08 + compo
 - history از audit metadata فعلی است؛ event-log/diff بدون تأیید ساخته نشد.
 - Autosave، AI، Excel import و proforma معوق‌اند.
 - تأیید نهایی فقط پس از بازبینی مستقل معمار؛ این گزارش checkpoint شواهد است نه تأیید نهایی.
+
+## چک‌پوینت ۳ — سطل زباله، ماتریس پوسته و باگ‌های واقعی اصلاح‌شده (2026-12-19)
+
+### کامیت‌های افزوده
+- `b6bfc4e` — **bug واقعی (resize از لبهٔ چپ/بالا):** `ErpWindow.CommitGeometry` قبلاً `Move` (با عرض قدیمی) و بعد `Resize` را جدا صدا می‌زد؛ `Move` مقدار X جدید را با عرض قبلی clamp می‌کرد و در نتیجه هنگام رسیدن لبهٔ راست پنجره به لبهٔ viewport، درگ هندل‌های `w/sw/nw` فقط عرض را کم می‌کرد و X جابه‌جا نمی‌شد. اصلاح: `DesktopState.CommitGeometry` اتمیک (clamp یک‌بار با عرض/ارتفاع جدید) و استفاده در `ErpWindow`. تست `West_edge_resize_at_right_boundary_commits_new_x_with_new_width`: ابتدا با توالی قدیمی RED (X=940 به‌جای 980)، بعد از اصلاح GREEN؛ سپس در مرورگر واقعی کل ۸ جهت + سناریوی لبهٔ راست دوباره اجرا و PASS شد.
+- `0eda376` — **bug واقعی (پیمایش کیبورد گرید/F2):** `gridNav` سطرها را فقط بین فرزندان یک section (`thead` یا `tbody`) می‌گشت؛ با ArrowDown از هدر هیچ‌وقت به سطر داده نمی‌رفت (سه بار تست در مرورگر: TH/THEAD بدون تغییر) و در نتیجه `F2` (ویرایش ردیف فعال) روی ردیف داده غیرقابل‌استفاده بود. اصلاح: پیمایش سطرها روی `thead > tr, tbody > tr` جدول با clamp ستون. پس از اصلاح در مرورگر: ArrowDown از هدر → سطر اول TBODY → سطر دوم؛ ArrowUp برمی‌گردد؛ ArrowRight سلول را جلو می‌برد؛ `F2` پنجرهٔ ویرایش `sales-order` را با شمارهٔ ۰۵۲۷۴۰۱۰۶ و دکمهٔ «ذخیره تغییرات» باز کرد.
+- `504d8bf` — تست JS (`tests/shell-gridnav.test.mjs`، اجرا با `node`) برای همان رفتار gridNav (قبل/بعد از اصلاح: با کد قبلی fail، با کد جدید pass). این تست جای شاهد مرورگری را نمی‌گیرد؛ هر دو ثبت شده‌اند.
+- کامیت مستندات همین چک‌پوینت.
+
+### Build/Test واقعی (چک‌پوینت ۳)
+- `dotnet build Erp.sln`: **0 Warning / 0 Error**.
+- `dotnet test Erp.sln --no-build`: **252 Passed / 0 Failed / 1 Skipped** (Application 18، Domain 23، App.Web 22، Infrastructure 25+1skip، UI.Shared 130، Api 34).
+- `ERP_NUMBERING_TEST_CONNECTION` روی SQL محلی disposable → `SalesNumberingSqlTests`: **1 Passed / 0 Skipped**.
+- `node tests/bff-idle.test.mjs` → PASS؛ `node tests/shell-gridnav.test.mjs` → PASS.
+
+### بستهٔ A — بازیابی سطل زباله (DB ایزوله `ERP_QC_Fix_5371d35f26`، fixture خودم)
+- fixture: سفارش id=206، شماره `052740109`، Notes=`QC-TRASH-RESTORE-7429`، دو آیتم با شماره‌های `05274010901` (qty 3.5) و `05274010902` (qty 1.25)، جمع 4.75؛ ایجاد از API (POST 201) و readback 200؛ سپس DELETE (204) → GET 404، در trash visible، فعال 106.
+- مرورگر: لیست باز + سطل زباله از پالت کنار هم باز شد؛ ردیف `۰۵۲۷۴۰۱۰۹` در سطل زباله دیده شد؛ کلیک «بازیابی» → Snackbar «سفارش ۰۵۲۷۴۰۱۰۹ — بازیابی شد»، ردیف از گرید سطل زباله حذف شد و **لیست به‌صورت خودکار (notifier) رفرش شد** و ردیف `۰۵۲۷۴۰۱۰۹` با جمع مقدار ۴٫۷۵ در صدر لیست آمد. شواهد: `qc-pkg3-evidence/09-trash-window-with-fixture.png`، `10-trash-restored-list-refreshed.png`.
+- readback مستقیم API بعد از بازیابی: `GET /api/sales/orders/206` = 200 با همان شماره و همان دو آیتم/مقادیر/واحدها؛ `/api/sales/orders/trash` فقط `052740107` (از قبل موجود)؛ لیست فعال 107 و ردیف اول `(206, 052740109, totalQuantity 4.75)`؛ history: «ایجاد»، «اصلاح».
+- پاک‌سازی scoped: حذف فیزیکی id=206 با شرط Id+OrderNumber+Notes و آیتم‌هایش؛ readback: `order_rows=0`، `item_rows=0`، `active_orders=106`، `trash_orders=1` (فقط `052740107` از قبل موجود، دست‌نخورده).
+
+### بستهٔ B — ماتریس پوسته (مرورگر واقعی، Web 5188، viewport 1440×900 مگر موبایل)
+| مورد | نتیجه | شاهد/جزئیات |
+|---|---|---|
+| light/dark | PASS | دسکتاپ: bg `rgb(240,245,248)` → کلاس `dark` و bg `rgb(17,26,43)` → بازگشت؛ `qc-shell-evidence/01-light-desktop.png`، `02-dark-desktop.png` |
+| ۵ پنجره هم‌زمان | PASS | about، sample-form، composition-sample، sales-order، sales-order-list هم‌زمان (light) و همان ۵ در dark، بدون خطای کنسول؛ `03-five-windows-light.png`، `07-five-windows-dark.png` |
+| resize ۸ جهت | PASS (پس از رفع باگ `b6bfc4e`) | e: w+40؛ s: h+40؛ w: x+40,w−40؛ n: y+40,h−40؛ se/sw/ne/nw مطابق انتظار؛ هل دادن لبهٔ راست تا viewport و سپس درگ w: x=860→900 و w=580→540؛ `resize-8-directions.json` |
+| snap چپ/راست/بالا | PASS (رفتار موجود) | درگ نوار عنوان به لبهٔ فیزیکی چپ → `data-mode=SnappedRight` با x=0,w=720,h=836؛ لبهٔ راست فیزیکی → `SnappedLeft` با x=720,w=720؛ لبهٔ بالا → `Maximized` (0,0,1440,836). نام‌ها منطقی/RTL هستند و سمت فیزیکی را آینه می‌کنند؛ حالت `SnappedTop` در enum وجود ندارد و بالا = Maximized است؛ `snap-evidence.json` |
+| min/max/restore/close | PASS | Normal (500,200,540,446) → Maximized (0,0,1440,836) → بازگردانی دقیق به همان Normal؛ کوچک‌کردن → hidden/mode=Minimized؛ کلیک چیپ تسک‌بار → بازگشت دقیق به Normal؛ بستن → حذف پنجره و نمایش welcome؛ `min-max-restore-close.json` |
+| Ctrl+K / Esc / arrows / Enter پالت | PASS | Ctrl+K باز، ArrowDown×۲ انتخاب را «ترکیب کامپوننت‌ها» کرد، Enter پنجره را باز کرد و پالت بسته شد؛ Ctrl+K سپس Esc بست؛ `shortcuts-palette.json` |
+| Ctrl+F | PASS در محدودهٔ محتوای فرم/گرید | با فوکوس روی سلول گرید (یا داخل فرم ErpWindowContent) فوکوس به اولین input پنجره منتقل شد (نتیجه: «شماره سفارش»)؛ نکته: در پنجرهٔ لیست، فیلترها بیرون از `.erp-grid-shell` هستند و bindShortcuts فقط روی shell/فرم بسته می‌شود؛ از داخل input فیلتر Ctrl+F کاری نمی‌کند (محدودیت مشاهده‌شده، تغییر داده نشد) |
+| F2 / arrows گرید | PASS (پس از رفع باگ `0eda376`) | ArrowDown×۲ → TD/TBODY ردیف 1، ArrowUp/ArrowRight درست؛ F2 → پنجرهٔ ویرایش با «ذخیره تغییرات» و شمارهٔ ۰۵۲۷۴۰۱۰۶؛ `keyboard-grid-f2.json` |
+| Ctrl+S | PASS | فرم سفارش با تایپ واقعی پر و Ctrl+S زده شد → snackbar «سفارش ۰۵۲۷۴۰۱۱۰ — اطلاعات ثبت‌شده»، dirty پاک، شماره در فیلد ظاهر شد؛ fixture از DB ایزوله پاک شد (readback: order_rows=0، item_rows=0، active=106) |
+| Tab در فرم | PASS | Tab از یادداشت → دکمه، سپس «کالا»، سپس «مقدار» (ترتیب فوکوس) |
+| refresh/deep link | PASS | `/w/sales-order-list` باز و دو بار reload: پنجره حفظ، ۲۰ ردیف، `__errs=[]` |
+| viewport موبایل 390×844 | PASS (اسموک) | خانه: بدون overflow افقی (scrollWidth=390)، تسک‌بار پایین (0,780,390,64)، welcome؛ لیست: پنجره 390×630 داخل viewport، ۲۰ ردیف، بدون خطا؛ `05-mobile-desktop.png`، `06-mobile-list.png` |
+- جمع‌کنندهٔ خطای کنسول (`error`/`unhandledrejection`/`console.error`) در اجراهای دکستاپ، تغییر تم، ۵ پنجره (light/dark)، reload/deep link و موبایل: `[]`.
+- مشاهده‌های ثبت‌شده بدون تغییر کد: (۱) کلیک روی سلول داده، کلیک ردیف است و پنجرهٔ داخلی جزئیات را باز می‌کند؛ پیمایش کیبورد گرید با فوکوس داخل shell (دکمهٔ نوار ابزار → سلول‌ها) کار می‌کند. (۲) درگ یک پنجرهٔ snapped، آن را شناور و نرمال می‌کند و هندل نرمال همان موقعیت را می‌گیرد (رفتار استاندارد درگ پنجرهٔ snapped)؛ دکمهٔ بازگردانی به همان هندل نرمال برمی‌گردد.
+
+### bulk status — تحلیل قوانین موجود و پیشنهاد تصمیم (بدون پیاده‌سازی، بدون transition اختراعی)
+- **قوانین موجود در کد/DB:** `sales.OrderStatus` فقط یک رکورد دارد: `Id=1, Code=registered, Title=ثبت شده` (migration `InitialSales`). `CreateAsync` همیشه `OrderStatusId=1` می‌گذارد؛ `UpdateAsync` وضعیت را تغییر نمی‌دهد؛ هیچ enum/جدول transition، هیچ endpoint تغییر وضعیت و هیچ مجوز جدیدی وجود ندارد. `ErpDataGrid` فقط وقتی `BulkStatusRequested` وصل باشد دکمهٔ «تغییر وضعیت گروهی» را نشان می‌دهد (در لیست سفارشات وصل نیست؛ فقط نمونهٔ ترکیب پیام نمایشی دارد).
+- **پیشنهاد برای تصمیم معمار/مالک:** تا تعیین کاتالوگ وضعیت‌ها و قواعد گذار، bulk status سیم‌کشی نشود (وضع فعلی درست است). اگر بعداً مصوب شد: (الف) کاتالوگ وضعیت + ماتریس گذار مجاز (از/به) در Domain به‌صورت تست‌پذیر (بدون رشته‌های پراکنده)؛ (ب) قرارداد API تک‌رکوردی `POST /orders/{id}/status` با `expectedCurrentStatusId` برای هم‌زمانی، مجوز کلیدی (پیشنهاد `sales.orders.sales_order.change_status` در درخت مجوز) و audit؛ (ج) UI تغییر وضعیت گروهی همان سرویس را برای هر رکورد صدا بزند و نتیجهٔ جزئی (موفق/ناموفق با شناسه و علت) مثل حذف گروهی نمایش دهد؛ یا endpoint گروهی که دقیقاً همین قواعد را اعمال کند؛ (د) هیچ گذار نمایشی/ساختگی اضافه نشود.
+
+### UI امنیت — همچنان BLOCKED (پیش‌نیاز واقعی)
+- `browser_vault` (list) دوباره بررسی شد: **هیچ ورودی برای `https://localhost:5188` / `http://127.0.0.1:5195` / `https://localhost:5088` / `http://127.0.0.1:5091` وجود ندارد**؛ DB ایزوله یک کاربر `admin` با `MustChangePassword=1` دارد و سرویس‌ها با `Security__Enabled=false` اجرا می‌شوند؛ ورود تعاملی مالک در این محیط فراهم نیست و طبق قید، رمز با ابزار تایپ نشد و auth جعل نشد.
+- **نیاز دقیق مالک:** یا (۱) یک ورود تعاملی مالک روی نمونهٔ ایزولهٔ `Security:Enabled=true` (همراه با تعیین رمز جدید چون MustChangePassword=1) فراهم شود، یا (۲) ورود `https://localhost:5188` به vault اضافه شود تا مرورگر خودش fill کند. تا آن زمان ۷ پنجرهٔ امنیتی و login/change-password/cookie/session/permission/idle در مرورگر blocked می‌مانند (پوشش قبلی فقط API+SQL ایزوله است و جای UI را نمی‌گیرد).
+
+### شواهد این چک‌پوینت
+- `scratch/qc-shell-evidence/`: `01-light-desktop.png`، `02-dark-desktop.png`، `03-five-windows-light.png`، `04-sample-form-window.png`، `05-mobile-desktop.png`، `06-mobile-list.png`، `07-five-windows-dark.png`، `resize-8-directions.json`، `snap-evidence.json`، `min-max-restore-close.json`، `shortcuts-palette.json`، `keyboard-grid-f2.json`.
+- `scratch/qc-pkg3-evidence/`: `09-trash-window-with-fixture.png`، `10-trash-restored-list-refreshed.png` (و شواهد چک‌پوینت‌های قبل).
+- cleanup fixtureها (همه scoped در DB ایزوله `ERP_QC_Fix_5371d35f26`): `052740109` (id 206، trash restore)، `052740110` (id 207، Ctrl+S) حذف فیزیکی + آیتم‌ها؛ readback نهایی: `active_orders=106`، `trash` فقط `052740107` (از قبل موجود)، pin فعال `106`، نمای فعال `نمای QC`. Erp2/راهکاران/5088/5091/config زنده لمس نشدند.
+
+### موارد مانده / خارج از دامنه (صادقانه)
+- UI امنیت (۷ پنجره + login/cookie/session/permission/idle) — blocked طبق بالا.
+- event-log کامل/diff فیلدها، Autosave، AI، Excel import، proforma — معوق طبق تصمیم.
+- bulk status — منتظر تصمیم کاتالوگ/transition.
+- ماتریس کامل پوسته که در این چک‌پوینت انجام شد شامل light/dark، ۵ پنجره، ۸ جهت resize، snap سه لبه، min/max/restore/close، Ctrl+K/S/F، F2، Tab/arrows، refresh/deep link و اسموک موبایل است؛ Touch gestures، Screen Reader/کنتراست عددی، سایر مرورگرها و پرینتر واقعی تست نشده‌اند.
