@@ -1,37 +1,39 @@
-<MudStack Spacing="2" Class="pa-4">
-    <MudText Typo="Typo.h6">نقش‌ها</MudText>
-    @if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
-    @if (Can("create") || editing is not null && Can("edit"))
-    {
-        <MudPaper Class="pa-3" Outlined="true">
-            <MudStack Spacing="2">
-                <ErpTextField Label="نام نقش" @bind-Value="name" />
-                <ErpTextField Label="شرح" @bind-Value="description" />
-                <MudStack Row="true" Spacing="2">
-                    <MudButton data-action="create" Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="busy">@(editing is null ? "ایجاد نقش" : "ذخیره نقش")</MudButton>
-                    <MudButton Variant="Variant.Outlined" OnClick="Clear">انصراف</MudButton>
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+
+<ErpCrudPage Title="نقش‌ها" Caption="مدیریت نقش‌ها و دسترسی‌ها" Icon="@Icons.Material.Outlined.Groups"
+             Reload="ReloadAsync" Busy="@busy" SaveRequested="Save" NotifyMessage="@notifyMessage" NotifySeverity="@notifySeverity" IsDirty="@Dirty">
+    <MudStack Spacing="2">
+        @if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
+        @if (Can("create") || editing is not null && Can("edit"))
+        {
+            <MudPaper Class="pa-3" Outlined="true">
+                <MudStack Spacing="2">
+                    <ErpTextField Label="نام نقش" @bind-Value="name" />
+                    <ErpTextField Label="شرح" @bind-Value="description" />
+                    <MudStack Row="true" Spacing="2">
+                        <MudButton data-action="create" Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="busy">@(editing is null ? "ایجاد نقش" : "ذخیره نقش")</MudButton>
+                        <MudButton Variant="Variant.Outlined" OnClick="Clear">انصراف</MudButton>
+                    </MudStack>
                 </MudStack>
-            </MudStack>
-        </MudPaper>
-    }
-    <ErpDataGrid T="RoleListItem" @ref="grid" ServerData="LoadRoles" RowsPerPage="20" ExportTitle="نقش‌ها" ExportColumns="@ExportCols">
-        <Columns>
-            <PropertyColumn T="RoleListItem" TProperty="string" Property="x => x.Name" Title="نام" />
-            <PropertyColumn T="RoleListItem" TProperty="string" Property="x => x.Description" Title="شرح">
-                <CellTemplate>@(context.Item.Description ?? "—")</CellTemplate>
-            </PropertyColumn>
-            <PropertyColumn T="RoleListItem" TProperty="int" Property="x => x.UserCount" Title="کاربران" />
-            <TemplateColumn T="RoleListItem" Title="عملیات" Sortable="false" CellClass="erp-grid-actions-cell">
-                <CellTemplate>
-                    <span class="erp-grid-actions" @onclick:stopPropagation>
-                        @if (Can("edit")) { <MudButton data-action="edit" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Edit" OnClick="() => Edit(context.Item)">ویرایش</MudButton> }
-                        @if (Can("delete")) { <MudButton data-action="delete" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Outlined.DeleteOutline" OnClick="() => Delete(context.Item)">حذف</MudButton> }
-                    </span>
-                </CellTemplate>
-            </TemplateColumn>
-        </Columns>
-    </ErpDataGrid>
-</MudStack>
+            </MudPaper>
+        }
+        <ErpDataGrid T="RoleListItem" @ref="grid" GridKey="security-roles" ServerData="LoadRoles" RowsPerPage="20" ExportTitle="نقش‌ها" ExportColumns="@ExportCols">
+            <Columns>
+                <PropertyColumn T="RoleListItem" TProperty="string" Property="x => x.Name" Title="نام" />
+                <PropertyColumn T="RoleListItem" TProperty="string" Property="x => x.Description" Title="شرح">
+                    <CellTemplate>@(context.Item.Description ?? "—")</CellTemplate>
+                </PropertyColumn>
+                <PropertyColumn T="RoleListItem" TProperty="int" Property="x => x.UserCount" Title="کاربران" />
+                <TemplateColumn T="RoleListItem" Title="عملیات" Sortable="false" CellClass="erp-grid-actions-cell">
+                    <CellTemplate>
+                        <ErpRowActionButtons Edit="@EditOf(context.Item)" Delete="@DeleteOf(context.Item)" />
+                    </CellTemplate>
+                </TemplateColumn>
+            </Columns>
+        </ErpDataGrid>
+    </MudStack>
+</ErpCrudPage>
 @code {
     private ErpDataGrid<RoleListItem>? grid;
     private IReadOnlyList<ErpExportColumn<RoleListItem>> ExportCols =>
@@ -41,11 +43,16 @@
         new("کاربران", x => PersianDigits.Format(x.UserCount.ToString(System.Globalization.CultureInfo.InvariantCulture)))
     ];
     private int? editing;
-    private string name = "", description = "";
-    private string? error;
+    private string name = "", description = "", initialName = "", initialDescription = "";
+    private string? error, notifyMessage;
+    private Severity notifySeverity = Severity.Success;
     private bool busy;
+    private bool Dirty => name != initialName || description != initialDescription;
     private bool Can(string action) => CurrentUser.HasPermission("security.roles.role_list.main." + action);
+    private EventCallback EditOf(RoleListItem row) => Can("edit") ? EventCallback.Factory.Create(this, () => Edit(row)) : default;
+    private EventCallback DeleteOf(RoleListItem row) => Can("delete") ? EventCallback.Factory.Create(this, () => Delete(row)) : default;
     protected override Task OnInitializedAsync() => Task.CompletedTask;
+    private Task ReloadAsync() => grid?.Instance is { } g ? g.ReloadServerData() : Task.CompletedTask;
     private async Task<GridData<RoleListItem>> LoadRoles(GridState<RoleListItem> state, CancellationToken ct)
     {
         try
@@ -56,17 +63,33 @@
         }
         catch (Exception ex) { error = ex.Message; return new() { Items = [], TotalItems = 0 }; }
     }
-    private void Edit(RoleListItem row) { editing = row.Id; name = row.Name; description = row.Description ?? ""; }
-    private void Clear() { editing = null; name = description = ""; }
+    private void Edit(RoleListItem row) { editing = row.Id; name = row.Name; description = row.Description ?? ""; initialName = name; initialDescription = description; }
+    private void Clear() { editing = null; name = description = initialName = initialDescription = ""; }
     private async Task Save()
     {
-        busy = true; error = null;
-        try { if (editing is { } roleId) await Api.UpdateRoleAsync(roleId, name, description); else await Api.CreateRoleAsync(name, description); Clear(); if (grid?.Instance is { } g) await g.ReloadServerData(); }
-        catch (Exception ex) { error = ex.Message; } finally { busy = false; }
+        if (editing is null && !Can("create") || editing is not null && !Can("edit")) return;
+        busy = true; error = null; notifyMessage = null;
+        try
+        {
+            if (editing is { } roleId) await Api.UpdateRoleAsync(roleId, name, description);
+            else await Api.CreateRoleAsync(name, description);
+            Clear();
+            if (grid?.Instance is { } g) await g.ReloadServerData();
+            notifySeverity = Severity.Success; notifyMessage = "نقش ذخیره شد.";
+        }
+        catch (Exception ex) { error = ex.Message; }
+        finally { busy = false; }
     }
     private async Task Delete(RoleListItem row)
     {
-        try { await Api.DeleteRoleAsync(row.Id); if (grid?.Instance is { } g) await g.ReloadServerData(); }
+        if (!Can("delete")) return;
+        error = null; notifyMessage = null;
+        try
+        {
+            await Api.DeleteRoleAsync(row.Id);
+            if (grid?.Instance is { } g) await g.ReloadServerData();
+            notifySeverity = Severity.Success; notifyMessage = "نقش حذف شد.";
+        }
         catch (Exception ex) { error = ex.Message; }
     }
 }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Erp.Contracts.Formatting;
 using Erp.UI.Shared.Desktop.State;
 
 namespace Erp.UI.Shared.Forms;
@@ -6,14 +7,7 @@ namespace Erp.UI.Shared.Forms;
 /// <summary>Localizes editable numeric text without changing lookup identifiers.</summary>
 internal static class SalesNumber
 {
-    public static string Normalize(string? text) => string.Concat((text ?? "").Select(c => c switch
-    {
-        >= '۰' and <= '۹' => (char)('0' + c - '۰'),
-        >= '٠' and <= '٩' => (char)('0' + c - '٠'),
-        '٫' => '.',
-        '٬' => ',',
-        _ => c
-    }));
+    public static string Normalize(string? text) => ErpTextNormalizer.Normalize(text);
 
     public static bool TryQuantity(string? text, out decimal value)
     {

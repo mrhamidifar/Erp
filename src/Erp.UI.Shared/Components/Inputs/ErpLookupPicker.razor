@@ -1,6 +1,7 @@
+@namespace Erp.UI.Shared.Components
 @* ErpLookupPicker<T> — type-ahead autocomplete over Name/Code with «نام — کد» display (Rahkaran lookups). *@
 @using Erp.UI.Shared.Desktop.State
-@using Erp.UI.Shared.Forms
+@using Erp.Contracts.Formatting
 @typeparam T
 
 <ErpAutocomplete T="T"
@@ -52,7 +53,7 @@
     {
         text = value ?? "";
         var selected = committedValue ?? Value;
-        if (selected is not null && !string.Equals(SalesNumber.Normalize(text).Trim(), SalesNumber.Normalize(Display(selected)).Trim(), StringComparison.Ordinal))
+        if (selected is not null && !string.Equals(ErpTextNormalizer.Normalize(text).Trim(), ErpTextNormalizer.Normalize(Display(selected)).Trim(), StringComparison.Ordinal))
         {
             // Free text is a new query, not the previously selected lookup; never keep the stale id.
             committedValue = default;
@@ -64,11 +65,11 @@
     private Task<IEnumerable<T>> SearchAsync(string search, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var term = SalesNumber.Normalize(search).Trim();
+        var term = ErpTextNormalizer.Normalize(search).Trim();
         var items = Items ?? [];
         return Task.FromResult(items.Where(x => term.Length == 0
-            || SalesNumber.Normalize(TitleFunc(x)).Contains(term, StringComparison.CurrentCultureIgnoreCase)
-            || (CodeFunc(x) is { Length: > 0 } code && SalesNumber.Normalize(code).Contains(term, StringComparison.OrdinalIgnoreCase))));
+            || ErpTextNormalizer.Normalize(TitleFunc(x)).Contains(term, StringComparison.CurrentCultureIgnoreCase)
+            || (CodeFunc(x) is { Length: > 0 } code && ErpTextNormalizer.Normalize(code).Contains(term, StringComparison.OrdinalIgnoreCase))));
     }
 
     private string Display(T value) => value is null

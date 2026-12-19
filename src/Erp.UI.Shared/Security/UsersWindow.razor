@@ -1,3 +1,5 @@
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
 <MudStack Class="pa-4" Spacing="2">
     <MudText Typo="Typo.h6">کاربران</MudText>
     @if (error is not null) { <MudAlert Severity="Severity.Error">@error</MudAlert> }
@@ -52,12 +54,12 @@
             </TemplateColumn>
             <TemplateColumn T="UserListItem" Title="عملیات" Sortable="false" CellClass="erp-grid-actions-cell">
                 <CellTemplate>
-                    <span class="erp-grid-actions" @onclick:stopPropagation>
-                        @if (Can("edit")) { <MudButton data-mutate="edit" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Edit" OnClick="() => Edit(context.Item)">ویرایش</MudButton> }
-                        @if (Can("toggle_active")) { <MudButton data-mutate="active" Size="Size.Small" Variant="Variant.Outlined" OnClick="() => Toggle(context.Item)">فعال/غیرفعال</MudButton> }
-                        @if (Can("reset_password")) { <MudButton data-mutate="reset" Size="Size.Small" Variant="Variant.Outlined" OnClick="() => BeginReset(context.Item.Id)">بازنشانی رمز</MudButton> }
-                        @if (Can("delete")) { <MudButton data-mutate="delete" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Outlined.DeleteOutline" OnClick="() => Delete(context.Item)">حذف</MudButton> }
-                    </span>
+                    <ErpRowActionButtons Edit="@EditOf(context.Item)" Delete="@DeleteOf(context.Item)">
+                        <ExtraActions>
+                            @if (Can("toggle_active")) { <MudButton data-mutate="active" Size="Size.Small" Variant="Variant.Outlined" OnClick="() => Toggle(context.Item)">فعال/غیرفعال</MudButton> }
+                            @if (Can("reset_password")) { <MudButton data-mutate="reset" Size="Size.Small" Variant="Variant.Outlined" OnClick="() => BeginReset(context.Item.Id)">بازنشانی رمز</MudButton> }
+                        </ExtraActions>
+                    </ErpRowActionButtons>
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -80,6 +82,10 @@
     private bool active = true, mustChange = true, busy;
     private string? error;
     private bool Can(string action) => CurrentUser.HasPermission("security.users.user_list.main." + action);
+    private EventCallback EditOf(UserListItem row) => Can("edit") ? EventCallback.Factory.Create(this, () => Edit(row)) : default;
+    private EventCallback DeleteOf(UserListItem row) => Can("delete") ? EventCallback.Factory.Create(this, () => Delete(row)) : default;
+    private void NotifySuccess(string message) { error = null; Services.GetService<IErpNotifier>()?.Success(message); }
+    private void NotifyError(string message) { error = message; Services.GetService<IErpNotifier>()?.Error(message); }
     protected override async Task OnInitializedAsync() { await Search(); if (Can("create") || Can("edit")) { try { roles = (await Api.GetRolesAsync()).ToList(); } catch (Exception ex) { error = ex.Message; } } }
     private async Task<GridData<UserListItem>> LoadUsers(GridState<UserListItem> state, CancellationToken ct)
     {
@@ -98,23 +104,23 @@
     private async Task Save()
     {
         busy = true; error = null;
-        try { if (editing is { } id) await Api.UpdateUserAsync(id, new UpdateUserRequest(displayName, active, selectedRoles.ToArray())); else await Api.CreateUserAsync(new CreateUserRequest(userName, displayName, password, selectedRoles.ToArray(), mustChange)); Clear(); if (grid?.Instance is { } g) await g.ReloadServerData(); }
-        catch (Exception ex) { error = ex.Message; } finally { password = ""; busy = false; }
+        try { if (editing is { } id) await Api.UpdateUserAsync(id, new UpdateUserRequest(displayName, active, selectedRoles.ToArray())); else await Api.CreateUserAsync(new CreateUserRequest(userName, displayName, password, selectedRoles.ToArray(), mustChange)); Clear(); if (grid?.Instance is { } g) await g.ReloadServerData(); NotifySuccess("کاربر ذخیره شد."); }
+        catch (Exception ex) { NotifyError(ex.Message); } finally { password = ""; busy = false; }
     }
     private async Task Reset()
     {
         busy = true; error = null;
-        try { await Api.ResetUserPasswordAsync(resetId!.Value, new ResetPasswordRequest(password, mustChange)); Clear(); if (grid?.Instance is { } g) await g.ReloadServerData(); }
-        catch (Exception ex) { error = ex.Message; } finally { password = ""; busy = false; }
+        try { await Api.ResetUserPasswordAsync(resetId!.Value, new ResetPasswordRequest(password, mustChange)); Clear(); if (grid?.Instance is { } g) await g.ReloadServerData(); NotifySuccess("رمز کاربر بازنشانی شد."); }
+        catch (Exception ex) { NotifyError(ex.Message); } finally { password = ""; busy = false; }
     }
     private async Task Toggle(UserListItem row)
     {
-        try { await Api.ToggleUserActiveAsync(row.Id); if (grid?.Instance is { } g) await g.ReloadServerData(); }
-        catch (Exception ex) { error = ex.Message; }
+        try { await Api.ToggleUserActiveAsync(row.Id); if (grid?.Instance is { } g) await g.ReloadServerData(); NotifySuccess("وضعیت کاربر تغییر کرد."); }
+        catch (Exception ex) { NotifyError(ex.Message); }
     }
     private async Task Delete(UserListItem row)
     {
-        try { await Api.DeleteUserAsync(row.Id); if (grid?.Instance is { } g) await g.ReloadServerData(); }
-        catch (Exception ex) { error = ex.Message; }
+        try { await Api.DeleteUserAsync(row.Id); if (grid?.Instance is { } g) await g.ReloadServerData(); NotifySuccess("کاربر حذف شد."); }
+        catch (Exception ex) { NotifyError(ex.Message); }
     }
 }

@@ -1,3 +1,4 @@
+@namespace Erp.UI.Shared.Components
 @* ErpRowActionButtons — ستون اقدامات استاندارد ردیف: در حالت Compact یک منوی جمع‌وجور (⋮) با همهٔ اقدامات قبلی؛
    برای جلوگیری از شکستن استنتاج نوع رازور، فقط EventCallback ساده (بدون T) دارد؛ پنجره ردیف را در closure می‌گیرد. *@
 @inject IJSRuntime JS
@@ -30,6 +31,7 @@
             <MudButton data-pin Size="Size.Small" Variant="Variant.Outlined"
                        StartIcon="@(Pinned ? Icons.Material.Filled.Star : Icons.Material.Outlined.StarBorder)" OnClick="@Pin">@(Pinned ? "حذف پین" : "پین")</MudButton>
         }
+        @ExtraActions
     }
     else
     {
@@ -66,6 +68,7 @@
                 <MudButton data-pin Size="Size.Small" Variant="Variant.Text"
                            StartIcon="@(Pinned ? Icons.Material.Filled.Star : Icons.Material.Outlined.StarBorder)" OnClick="@(() => RunAsync(Pin))">@(Pinned ? "حذف پین" : "پین")</MudButton>
             }
+            @ExtraActions
         </div>
     }
 </span>
@@ -82,6 +85,8 @@
     [Parameter] public bool Pinned { get; set; }
     /// <summary>نمایش actions به‌صورت منوی جمع‌وجور (⋮) برای جلوگیری از پهن‌شدن بی‌مورد ستون.</summary>
     [Parameter] public bool Compact { get; set; }
+    /// <summary>اکشن‌های اختصاصی صفحه (مثل فعال/غیرفعال یا بازنشانی رمز) در کنار اقدامات استاندارد.</summary>
+    [Parameter] public RenderFragment? ExtraActions { get; set; }
 
     private bool menuOpen;
     private double menuLeft, menuTop;
