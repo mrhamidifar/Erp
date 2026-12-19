@@ -59,3 +59,10 @@
 - فقط UI / کامپوننت (Razor + CSS + C#)؛ بدون تغییر API/Schema/منطق کسب‌وکار مگر در بندهایی که صریحاً endpoint خروجی لازم است (PDF/Excel سرور-محور در صورت نیاز).
 - build 0/0 و تست سبز؛ RTL + ارقام فارسی + تاریخ شمسی؛ MudBlazor؛ بدون کتابخانهٔ JS جدید؛ بدون CDN.
 - بدون merge/push؛ گزارش فارسی بدون secret.
+
+
+## ۸) کاتالوگ اجزای مشترک و راهنمای صفحهٔ بعدی
+
+- کاتالوگ کوتاه مسئولیت/محل/مصرف‌کنندگان واقعی اجزای `Erp.UI.Shared` و چک‌لیست اجرایی ساخت صفحهٔ بعدی (typed client → قواعد Domain/Application → query state واحد → UI مشترک → Permission → Loading/Error/Empty/Retry → Validation/Dirty Guard → تست/gate): `docs/ui-component-catalog.md`.
+- نمونهٔ composition اجرایی: پنجرهٔ `composition-sample` (`Desktop/Content/CompositionSampleWindow.razor`) و مصرف‌کنندهٔ واقعی `Security/RolesWindow.razor` (ErpCrudPage + ErpDataGrid + ErpRowActionButtons + IErpNotifier).
+- پس از پاک‌سازی معماری (۱۴۰۵/۰۹/۲۸ — commitهای مرحله ۱ تا ۵ روی `main`)، ساختار اجزا به `Components/{Inputs,Grid,Forms,Feedback}` و `Formatting` مرتب شده و namespace عمومی `Erp.UI.Shared.Components` حفظ شده است.

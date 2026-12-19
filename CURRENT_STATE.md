@@ -1,20 +1,22 @@
 # CURRENT STATE — ERP
 
-آخرین به‌روزرسانی: 2026-12-19 (پایان بستهٔ ERP-074، merge به main، اجرای migration ui و policy کار مستقیم روی main)
+آخرین به‌روزرسانی: 2026-12-19 (پایان بستهٔ پاک‌سازی معماری/توسعه‌پذیری — مراحل ۰ تا ۵ روی `main` لوکال)
 
 ## Git
 - **Branch policy (مالک، 2026-12-19): کار مستقیم روی `main` مجاز و پیش‌فرض است؛ ساخت هیچ شاخهٔ جدید محلی/remote ممنوع (no new branches).** جزئیات در `AGENTS.md` بخش 3.5.1.
 - Current Branch: `main`
-- HEAD: merge commit `bf5d6c51573a05f461f29441b45cb4cc17b67b5d` — پیام `feat(qc): merge acceptance remediation (ERP-074)`؛ والدها: `bc4fe46acc1d40f7793cb8704c590ec3a1db11f7` (main) + `83705fef8d23649c438517253eb8583ec5e19a78` (fix/qc-acceptance)؛ سپس commit مستندات policy همین فایل‌ها روی `main`.
+- HEAD: زنجیرهٔ پاک‌سازی معماری روی `main` (از مبنا `1649ddc`): `53a90bc` (phase 0) → `1e3f9ec` (phase 1) → `836d7ec` (phase 2) → `97d00e7` (phase 3) → `3444f82` (phase 4) → commit مستندات/کاتالوگ phase 5 (همین فایل و `docs/architecture-cleanup.md`). merge قبلی `bf5d6c5` جدّ بالاتر است؛ هیچ branch/worktree جدیدی ساخته نشد و هیچ push/migration/تغییر DB/config انجام نشد.
 - شاخهٔ `fix/qc-acceptance`: remote = `83705fef8d23649c438517253eb8583ec5e19a78`، محلی هنوز موجود (حذف فقط پس از موفقیت push main طبق دستور مالک).
-- Worktree: پاک (بدون تغییر commit‌نشده)
+- Worktree: پاک (بدون تغییر commit‌نشده پس از commit مرحله ۵)
 - Merge: انجام‌شده روی main لوکال | Push main: BLOCKED (403 — توکن fine-grained حساب sanagitadmin فاقد Contents: Read and write است؛ remote main هنوز `a1d554ccaf9b960444b98e843ba6cd4e60755f72`).
 
-## Build / Test (آخرین تأیید — بعد از merge `bf5d6c5`)
+## Build / Test (آخرین تأیید — پس از پاک‌سازی معماری مراحل ۰ تا ۵)
 - Build: 0 خطا / 0 هشدار (`dotnet build Erp.sln`)
-- Test: 278 پاس / 0 شکست / 1 skip (تست SQL opt-in): Application 28, Domain 23, App.Web 22, Infrastructure 27 (+1 skip), UI.Shared 144, Api 34
+- Test: **289 پاس / 0 شکست / 1 skip** (تست SQL opt-in): Application 28, Domain 23, App.Web 22, Infrastructure 27 (+1 skip), UI.Shared 155, Api 34
 - JS tests: `node tests/bff-idle.test.mjs` PASS؛ `node tests/shell-gridnav.test.mjs` PASS
+- EF pending model (هر سه context): «No changes have been made to the model since the last migration.»
 - Secret scan خروجی public: صفر تطابق مقادیر حساس واقعی config؛ فقط placeholder/identifierهای کد (گزارش در scratch، بدون مقدار).
+- شواهد مرورگر: owner 5088 read-only + isolated 5188 fixture (CRUD create/edit/delete + readback، view save/delete، pin/cleanup) در `scratch/architecture-cleanup-evidence/`؛ UI امنیت مرورگر blocked (نیاز ورود امن مالک/vault؛ Security:Enabled=false).
 
 ## وضعیت تأییدشده ماژول‌ها
 - Security: کامل (ERP-042..052)، merge‌شده روی main (70272bd)، فعلاً با flag غیرفعال (Security:Enabled=false). کد حذف نشده.
@@ -29,6 +31,11 @@
 - رفع QC تحویل‌گیری ERP-074 (QC01..QC09) روی fix/qc-acceptance — گزارش: docs/qc-acceptance-remediation.md
 - چک‌پوینت ۲: QC02 ترتیب ستون ذخیره‌شده (`0126d36`) + خروجی Excel/PDF مطابق نمای اعمال‌شده/ستون مخفی/بدون checkbox-actions (`bee7615`) با regression واقعی XLSX و PDF؛ بازآزمون مرورگری QC01/03/04/05/06/07 و فیلتر نمونه؛ ماتریس ۱۳ پنجره ثبت شد. UI امنیت (۷ پنجره + login/cookie/session) blocked: نیاز به ورود واقعی مالک/vault با Security:Enabled=true (vault ورودی localhost:5188/5195/5088/5091 ندارد؛ admin ایزوله MustChangePassword=1).
 - چک‌پوینت ۳: بازیابی سطل زباله با fixture خودم (شماره/آیتم‌ها/لیست/اعلان) و cleanup readback؛ ماتریس پوسته (light/dark، ۵ پنجره، ۸ جهت resize، snap چپ/راست/بالا=Maximized، min/max/restore/close، Ctrl+K/S/F، F2، Tab/arrows، refresh/deeplink، موبایل 390×844) با شواهد؛ دو باگ واقعی کشف و رفع شد: clamp اشتباه resize لبهٔ چپ/بالا (`b6bfc4e`) و گیر کردن پیمایش کیبورد در thead که F2 را غیرقابل‌استفاده می‌کرد (`0eda376` + تست JS `504d8bf`). bulk status فقط تحلیل+پیشنهاد (transition مصوب وجود ندارد: تنها وضعیت `registered/ثبت شده`). UI امنیت همچنان blocked (بدون ورود امن مالک/vault).
+
+## پاک‌سازی معماری/توسعه‌پذیری (2026-12-19 — تکمیل‌شده روی main لوکال)
+- مراحل ۰ تا ۵ کامل شد: audit مشترک (`Common/Auditing`)، Configurationهای EF برای Security/Ui با snapshot بدون تغییر، تفکیک Entities/SecurityAdminService، قراردادهای تایپ‌دار Sales/Security + routes/adapterها، حذف truncation ۴۰تایی facet با pagination کامل و cancellation، ترکیب‌پذیری ErpDataGrid (toolbar/settings/column-header/export runner/column keys/adapter)، `ErpTextNormalizer` عمومی و decouple کردن `ErpLookupPicker`، استفادهٔ `ErpCrudPage`/`ErpRowActionButtons`/`IErpNotifier` در Roles/Users، چیدمان `Components/{Inputs,Grid,Forms,Feedback}` و `Formatting`.
+- کاتالوگ کوتاه + راهنمای ساخت صفحهٔ بعدی: `docs/ui-component-catalog.md`؛ ماتریس/شواهد کامل: `docs/architecture-cleanup.md`.
+- رفتار کسب‌وکار، ۱۳ پنجره/registry/permission، UI ظاهری (به‌جز استفادهٔ استاندارد RolesWindow از پوستهٔ ErpCrudPage/RowActionButtons)، مسیرهای HTTP، شماره‌سازی، snapshot راهکاران، RBAC، soft-delete، audit و بدون migration/تغییر داده Erp2 حفظ شد.
 
 ## Taskهای منسوخ / معوق
 - ERP-072: منسوخ — فقط روی شاخهٔ bench-kimi است و به این شاخه/main منتقل نمی‌شود.
