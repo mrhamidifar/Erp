@@ -8,7 +8,7 @@
 
 <MudRTLProvider RightToLeft="true">
 <div dir="rtl" class="sales-order erp-content-fluid" data-testid="sales-order-window">
-    <ErpCrudPage Title="ثبت سفارش مشتری"
+    <ErpCrudPage @ref="crudPage" Title="ثبت سفارش مشتری"
                  Caption="@(editMode ? "سفارش باز شده قابل ویرایش است؛ تغییرات را ذخیره کنید." : "اطلاعات سفارش و اقلام مورد نیاز را وارد کنید.")"
                  Icon="@Icons.Material.Outlined.ReceiptLong"
                  Reload="LoadAsync" ReloadDisabled="@(busy || readOnly)" PdfDocument="@PdfModel" Busy="@busy"
@@ -97,6 +97,10 @@
     [Parameter] public bool StartEditable { get; set; }
     /// <summary>کپی سفارش موجود به‌صورت پیش‌نویس جدید (شماره و شناسهٔ اقلام پاک می‌شوند).</summary>
     [Parameter] public bool CopyAsNew { get; set; }
+    private ErpCrudPage? crudPage;
+    /// <summary>بازگشت/بستن محافظت‌شدهٔ فرم inline: در صورت تغییر ذخیره‌نشده تأیید می‌گیرد.</summary>
+    public Task<bool> RequestBackAsync(Func<Task> afterDiscard) =>
+        crudPage is null ? afterDiscard().ContinueWith(_ => true, TaskScheduler.Default) : crudPage.RequestCloseFromParentAsync(afterDiscard);
     private bool editMode;
     private bool readOnly => !editMode && !CopyAsNew && (OrderId is not null || saved is not null);
     private SalesConfiguration config = new([], [], []);
@@ -182,6 +186,7 @@
     private async Task LoadAsync()
     {
         busy = true; loaded = false; error = null;
+        var succeeded = false;
         try
         {
             customers = await Api.GetAsync<List<SalesLookup>>("/api/sales/customers?state=2");
@@ -194,9 +199,10 @@
                 if (CopyAsNew) ClearForCopy();
             }
             if (StartEditable && !CopyAsNew) editMode = true;
+            succeeded = true;
         }
-        catch (Exception e) { error = e.Message; }
-        finally { busy = false; dirty = false; }
+        catch (Exception e) { error = ErpErrorText.UserMessageOrTimeout(e); }
+        finally { busy = false; if (succeeded) dirty = false; }
     }
     private void ClearForCopy()
     {
@@ -250,7 +256,7 @@
             var result = await Api.GetAsync<List<SalesProductLookup>>($"/api/sales/product-groups/{value.Value}/products?groupingId=576");
             if (groupVersion == version) products = result;
         }
-        catch (Exception e) { if (groupVersion == version) productsError = e.Message; }
+        catch (Exception e) { if (groupVersion == version) productsError = ErpErrorText.UserMessageOrTimeout(e); }
         finally { if (groupVersion == version) productsLoading = false; }
     }
     private void ProductChanged(OrderRow row, SalesProductLookup? value, int version)
@@ -276,7 +282,7 @@
         {
             busy = true; error = null;
             try { await DisplayAsync(await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{id}")); editMode = false; }
-            catch (Exception e) { error = e.Message; }
+            catch (Exception e) { error = ErpErrorText.UserMessageOrTimeout(e); }
             finally { busy = false; }
             return;
         }
@@ -302,6 +308,7 @@
                 var readback = await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{updated.Id}");
                 await DisplayAsync(readback);
                 editMode = false;
+                dirty = false;
                 success = $"سفارش {PersianDigits.Format(readback.OrderNumber)} — به‌روزرسانی شد";
                 NotifyChange();
             }
@@ -312,12 +319,17 @@
                 saved = created; // A successful POST must never become resubmittable if subsequent GET fails.
                 var readback = await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{created.Id}");
                 await DisplayAsync(readback);
+                dirty = false;
                 success = $"سفارش {PersianDigits.Format(readback.OrderNumber)} — اطلاعات ثبت‌شده";
                 NotifyChange();
             }
         }
-        catch (Exception e) { error = e.Message; }
-        finally { busy = false; dirty = false; }
+        catch (Exception e)
+        {
+            // خطای ثبت/به‌روزرسانی/شبکه/بازخوانی نباید محافظ dirty را پاک کند؛ dirty فقط پس از موفقیت کامل پاک می‌شود.
+            error = ErpErrorText.UserMessageOrTimeout(e);
+        }
+        finally { busy = false; }
     }
     private sealed class OrderRow
     {

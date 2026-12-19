@@ -1,5 +1,6 @@
 using Erp.Api.Security;
 using Erp.Api.Sales;
+using Erp.Api.Ui;
 using Erp.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -9,6 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddErpSecurity(builder.Configuration);
 Erp.Infrastructure.Sales.SalesRegistration.AddSales(builder.Services, builder.Configuration);
+Erp.Infrastructure.Ui.UiPreferencesRegistration.AddUiPreferences(builder.Services, builder.Configuration);
 builder.Services.AddHsts(options =>
 {
     options.MaxAge = TimeSpan.FromDays(365);
@@ -84,6 +86,7 @@ app.UseAuthorization();
 app.MapAuthEndpoints();
 app.MapAdminEndpoints();
 app.MapSalesEndpoints();
+app.MapUiPreferencesEndpoints();
 
 if (app.Configuration.GetValue("Security:Enabled", true) && app.Configuration.GetValue("Security:BootstrapOnStartup", true))
 {

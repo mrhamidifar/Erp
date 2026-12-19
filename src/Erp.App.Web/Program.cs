@@ -14,6 +14,16 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddMudServices();
+builder.Services.AddTransient<MudBlazor.MudLocalizer, Erp.UI.Shared.ErpMudLocalizer>();
+// MudBlazor v9 only consults the custom MudLocalizer when the UI culture is not English;
+// pin the app UI (and formatting) culture to fa-IR so Persian aria-labels are actually applied.
+var faCulture = System.Globalization.CultureInfo.GetCultureInfo("fa-IR");
+builder.Services.Configure<Microsoft.AspNetCore.Builder.RequestLocalizationOptions>(options =>
+{
+    options.DefaultRequestCulture = new Microsoft.AspNetCore.Localization.RequestCulture(faCulture, faCulture);
+    options.SupportedCultures = [faCulture];
+    options.SupportedUICultures = [faCulture];
+});
 builder.Services.AddScoped<DesktopState>();
 builder.Services.AddScoped<InMemoryWindowRegistry>();
 builder.Services.AddScoped<IWindowRegistry>(provider => new PermissionWindowRegistry(provider.GetRequiredService<InMemoryWindowRegistry>(), provider.GetRequiredService<ICurrentUser>(), provider.GetRequiredService<IConfiguration>()));
@@ -33,11 +43,12 @@ builder.Services.AddTransient<BffTokenHandler>();
 builder.Services.AddScoped<BffApiClient>();
 builder.Services.AddScoped<Erp.Contracts.Security.ISecurityApi, BffSecurityApi>();
 builder.Services.AddScoped<Erp.Contracts.Sales.ISalesApi, Erp.App.Web.Sales.BffSalesApi>();
+builder.Services.AddScoped<Erp.Contracts.Ui.IUiPreferencesApi, Erp.App.Web.Ui.BffUiPreferencesApi>();
+builder.Services.AddScoped<Erp.UI.Shared.Components.IErpGridViewStore, Erp.UI.Shared.Components.RemoteGridViewStore>();
 builder.Services.AddScoped<BffAccountService>();
 builder.Services.AddScoped<BffCurrentUser>();
 builder.Services.AddScoped<ICurrentUser>(provider => provider.GetRequiredService<BffCurrentUser>());
 builder.Services.AddScoped<Erp.UI.Shared.Sales.ISalesChangeNotifier, Erp.UI.Shared.Sales.SalesChangeNotifier>();
-builder.Services.AddScoped<Erp.UI.Shared.Components.IErpGridViewStore, Erp.UI.Shared.Components.InMemoryGridViewStore>();
 builder.Services.AddScoped<Erp.UI.Shared.Components.IErpNotifier>(provider =>
     new Erp.UI.Shared.Components.MudErpNotifier(provider.GetService<MudBlazor.ISnackbar>()));
 builder.Services.AddScoped<Erp.UI.Shared.Desktop.State.RecentActivityStore>();
@@ -93,6 +104,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseRequestLocalization();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();

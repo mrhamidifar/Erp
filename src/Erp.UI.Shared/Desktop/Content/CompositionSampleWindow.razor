@@ -7,8 +7,8 @@
                  Icon="@Icons.Material.Outlined.Widgets" Reload="ReloadAsync">
         <MudStack Spacing="2" Class="mt-4">
             <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
-                <ErpTextField Label="فیلتر نام" @bind-Value="filter" />
-                <ErpSelect T="string" Label="وضعیت" @bind-Value="status">
+                <ErpTextField Label="فیلتر نام" Value="@filter" ValueChanged="FilterChangedAsync" Immediate="true" />
+                <ErpSelect T="string" Label="وضعیت" Value="@status" ValueChanged="StatusChangedAsync">
                     <MudSelectItem T="string" Value="@("all")">همه</MudSelectItem>
                     <MudSelectItem T="string" Value="@("فعال")">فعال</MudSelectItem>
                     <MudSelectItem T="string" Value="@("غیرفعال")">غیرفعال</MudSelectItem>
@@ -24,11 +24,17 @@
                          BulkDeleteRequested="@(list => { note = "حذف گروهی: " + list.Count.ToString(System.Globalization.CultureInfo.InvariantCulture); return Task.CompletedTask; })"
                          BulkStatusRequested="@(list => { note = "تغییر وضعیت گروهی: " + list.Count.ToString(System.Globalization.CultureInfo.InvariantCulture); return Task.CompletedTask; })">
                 <Columns>
-                    <PropertyColumn T="SampleItem" TProperty="int" Property="x => x.Id" Title="شناسه" />
-                    <PropertyColumn T="SampleItem" TProperty="string" Property="x => x.Name" Title="نام" />
-                    <PropertyColumn T="SampleItem" TProperty="string" Property="x => x.Code" Title="کد" />
+                    <PropertyColumn T="SampleItem" TProperty="int" Property="x => x.Id" Title="شناسه">
+                        <CellTemplate>@PersianDigits.Format(context.Item.Id.ToString(System.Globalization.CultureInfo.InvariantCulture))</CellTemplate>
+                    </PropertyColumn>
+                    <PropertyColumn T="SampleItem" TProperty="string" Property="x => x.Name" Title="نام">
+                        <CellTemplate>@PersianDigits.Format(context.Item.Name)</CellTemplate>
+                    </PropertyColumn>
+                    <PropertyColumn T="SampleItem" TProperty="string" Property="x => x.Code" Title="کد">
+                        <CellTemplate>@PersianDigits.Format(context.Item.Code)</CellTemplate>
+                    </PropertyColumn>
                     <TemplateColumn T="SampleItem" Title="وضعیت" Sortable="false">
-                        <CellTemplate>@context.Item.Status</CellTemplate>
+                        <CellTemplate>@PersianDigits.Format(context.Item.Status)</CellTemplate>
                     </TemplateColumn>
                     <TemplateColumn T="SampleItem" Title="اقدامات" Sortable="false" CellClass="erp-grid-actions-cell">
                         <CellTemplate>
@@ -37,9 +43,9 @@
                     </TemplateColumn>
                 </Columns>
             </ErpDataGrid>
-            @if (pendingDelete is not null) { <MudAlert Severity="Severity.Warning" Dense="true">حذف «@pendingDelete.Name» خواسته شد (نمونه).</MudAlert> }
-            @if (note.Length > 0) { <MudAlert Severity="Severity.Info" Dense="true" data-ctx-note>@note</MudAlert> }
-            @if (selected is not null) { <MudAlert Severity="Severity.Info" Dense="true">انتخاب: @selected.Name — @selected.Code</MudAlert> }
+            @if (pendingDelete is not null) { <MudAlert Severity="Severity.Warning" Dense="true">حذف «@PersianDigits.Format(pendingDelete.Name)» خواسته شد (نمونه).</MudAlert> }
+            @if (note.Length > 0) { <MudAlert Severity="Severity.Info" Dense="true" data-ctx-note>@PersianDigits.Format(note)</MudAlert> }
+            @if (selected is not null) { <MudAlert Severity="Severity.Info" Dense="true">انتخاب: @PersianDigits.Format(selected.Name) — @PersianDigits.Format(selected.Code)</MudAlert> }
         </MudStack>
     </ErpCrudPage>
 </div>
@@ -63,7 +69,7 @@
         new("شناسه", x => PersianDigits.Format(x.Id.ToString(System.Globalization.CultureInfo.InvariantCulture))),
         new("نام", x => PersianDigits.Format(x.Name)),
         new("کد", x => PersianDigits.Format(x.Code)),
-        new("وضعیت", x => x.Status)
+        new("وضعیت", x => PersianDigits.Format(x.Status))
     ];
     private SampleItem? selected, pendingDelete;
     private string filter = "", status = "all", note = "";
@@ -71,7 +77,28 @@
     private async Task ReloadAsync()
     {
         filter = ""; status = "all"; selected = null; pendingDelete = null;
-        if (grid?.Instance is { } g) await g.ReloadServerData();
+        await ReloadGridAsync();
+    }
+
+    private async Task FilterChangedAsync(string value)
+    {
+        filter = value ?? "";
+        await ReloadGridAsync();
+    }
+
+    private async Task StatusChangedAsync(string value)
+    {
+        status = string.IsNullOrWhiteSpace(value) ? "all" : value;
+        await ReloadGridAsync();
+    }
+
+    private async Task ReloadGridAsync()
+    {
+        if (grid?.Instance is { } g)
+        {
+            g.NavigateTo(Page.First);
+            await g.ReloadServerData();
+        }
     }
 
     private Task<GridData<SampleItem>> LoadItems(GridState<SampleItem> state, CancellationToken ct)

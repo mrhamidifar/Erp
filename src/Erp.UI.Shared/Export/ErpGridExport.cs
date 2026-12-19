@@ -25,13 +25,18 @@ public static class ErpGridExport
     private static readonly CultureInfo Persian = CultureInfo.GetCultureInfo("fa-IR");
 
     /// <summary>ستون‌های خروجی: ابتدا ExportColumns صریح؛ در نبود آن، از ستون‌های PropertyColumn رندرشدهٔ MudDataGrid.</summary>
-    public static IReadOnlyList<ErpExportColumn<T>> ResolveColumns<T>(IReadOnlyList<ErpExportColumn<T>>? explicitColumns, MudDataGrid<T>? grid)
+    public static IReadOnlyList<ErpExportColumn<T>> ResolveColumns<T>(IReadOnlyList<ErpExportColumn<T>>? explicitColumns, MudDataGrid<T>? grid, IReadOnlyList<string>? visibleTitles = null)
     {
-        if (explicitColumns is { Count: > 0 }) return explicitColumns;
-        return grid is null ? [] : AutoColumns(grid);
+        if (explicitColumns is { Count: > 0 })
+        {
+            if (visibleTitles is null) return explicitColumns;
+            var byTitle = explicitColumns.GroupBy(c => c.Title, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            return [.. visibleTitles.Where(byTitle.ContainsKey).Distinct(StringComparer.Ordinal).Select(t => byTitle[t])];
+        }
+        return grid is null ? [] : AutoColumns(grid, visibleTitles);
     }
 
-    private static IReadOnlyList<ErpExportColumn<T>> AutoColumns<T>(MudDataGrid<T> grid)
+    private static IReadOnlyList<ErpExportColumn<T>> AutoColumns<T>(MudDataGrid<T> grid, IReadOnlyList<string>? visibleTitles)
     {
         var field = typeof(MudDataGrid<T>).GetField("RenderedColumns", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
         if (field?.GetValue(grid) is not IEnumerable rendered) return [];
@@ -40,7 +45,7 @@ public static class ErpGridExport
         {
             if (column is null) continue;
             var type = column.GetType();
-            if (Hidden(type, column)) continue;
+            if (visibleTitles is null ? Hidden(type, column) : !visibleTitles.Contains(ColumnTitleOf(type, column) ?? "", StringComparer.Ordinal)) continue;
             var title = type.GetProperty("Title")?.GetValue(column) as string;
             if (string.IsNullOrWhiteSpace(title)) title = type.GetProperty("PropertyName")?.GetValue(column) as string;
             var property = type.GetProperty("Property")?.GetValue(column);
@@ -48,11 +53,26 @@ public static class ErpGridExport
             var format = type.GetProperty("Format")?.GetValue(column);
             result.Add(new ErpExportColumn<T>(title, item => FormatCell(Read(property, item), format)));
         }
+        if (visibleTitles is not null)
+        {
+            var order = visibleTitles.Select((t, i) => (t, i)).GroupBy(x => x.t, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().i, StringComparer.Ordinal);
+            result = [.. result.Where(c => order.ContainsKey(c.Title)).OrderBy(c => order[c.Title])];
+        }
         return result;
+    }
+
+    private static string? ColumnTitleOf(Type type, object column)
+    {
+        var title = type.GetProperty("Title")?.GetValue(column) as string;
+        if (!string.IsNullOrWhiteSpace(title)) return title;
+        var propertyName = type.GetProperty("PropertyName")?.GetValue(column) as string;
+        return string.IsNullOrWhiteSpace(propertyName) || Guid.TryParse(propertyName, out _) ? null : propertyName;
     }
 
     private static bool Hidden(Type type, object column)
     {
+        var state = type.GetProperty("HiddenState", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(column);
+        if (state is not null && state.GetType().GetProperty("Value")?.GetValue(state) is bool hiddenState) return hiddenState;
         var prop = type.GetProperty("Hidden", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         return prop?.GetValue(column) is true;
     }

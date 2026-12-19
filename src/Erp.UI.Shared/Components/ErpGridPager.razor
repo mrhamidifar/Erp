@@ -1,0 +1,100 @@
+@using System.Globalization
+@* ERP-074: Persian server-side pagination footer (always visible, in-window width). *@
+<div class="erp-grid-footer" data-grid-footer role="navigation" aria-label="صفحه‌بندی">
+    <div class="erp-grid-footer-info">
+        <span class="erp-page-summary" data-page-summary>صفحهٔ @Fa(currentPage) از @Fa(totalPages)</span>
+        <span class="erp-count-summary" data-count-summary>@CountText</span>
+    </div>
+    <div class="erp-grid-pager" data-pager-nav>
+        <button type="button" class="erp-page-btn erp-page-nav" data-page-prev disabled="@(currentPage <= 1)" aria-label="صفحهٔ قبل" @onclick="() => Go(currentPage - 1)">قبلی</button>
+        @foreach (var token in Tokens)
+        {
+            if (token is null)
+            {
+                <span class="erp-page-ellipsis" data-page-ellipsis aria-hidden="true">…</span>
+            }
+            else
+            {
+                var n = token.Value;
+                <button type="button" class="@(n == currentPage ? "erp-page-btn current" : "erp-page-btn")" data-page="@n.ToString(CultureInfo.InvariantCulture)"
+                        aria-current="@(n == currentPage ? "page" : null)" aria-label="@($"صفحهٔ {n.ToString(CultureInfo.InvariantCulture)}")" @onclick="() => Go(n)">@Fa(n)</button>
+            }
+        }
+        <button type="button" class="erp-page-btn erp-page-nav" data-page-next disabled="@(currentPage >= totalPages || totalPages == 0)" aria-label="صفحهٔ بعد" @onclick="() => Go(currentPage + 1)">بعدی</button>
+    </div>
+    <div class="erp-grid-page-size">
+        <label for="@sizeId">تعداد در صفحه</label>
+        <select id="@sizeId" data-page-size @onchange="OnSizeChanged">
+            @foreach (var opt in options)
+            {
+                <option value="@opt.ToString(CultureInfo.InvariantCulture)" selected="@(opt == SelectedSize)">@Fa(opt)</option>
+            }
+        </select>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int TotalItems { get; set; }
+    /// <summary>Zero-based current page index.</summary>
+    [Parameter] public int PageIndex { get; set; }
+    [Parameter] public int PageSize { get; set; } = 20;
+    [Parameter] public EventCallback<int> PageChanged { get; set; }
+    [Parameter] public EventCallback<int> PageSizeChanged { get; set; }
+    [Parameter] public IReadOnlyList<int> PageSizeOptions { get; set; } = [10, 20, 50, 100];
+
+    private readonly string sizeId = "erp-page-size-" + Guid.NewGuid().ToString("N")[..8];
+
+    private int totalPages => TotalItems <= 0 ? 0 : (int)Math.Ceiling(TotalItems / (double)Math.Max(1, PageSize));
+    private int currentPage => totalPages == 0 ? 0 : Math.Clamp(PageIndex + 1, 1, totalPages);
+    private int SelectedSize => options.Contains(PageSize) ? PageSize : options[0];
+    private IReadOnlyList<int> options => PageSizeOptions.Contains(PageSize) ? PageSizeOptions : [.. PageSizeOptions.Order(), PageSize];
+
+    private string CountText
+    {
+        get
+        {
+            if (TotalItems <= 0) return "۰ مورد";
+            var size = Math.Max(1, PageSize);
+            var first = (currentPage - 1) * size + 1;
+            var last = Math.Min(currentPage * size, TotalItems);
+            return $"{Fa(first)} تا {Fa(last)} از {Fa(TotalItems)} مورد";
+        }
+    }
+
+    private IReadOnlyList<int?> Tokens
+    {
+        get
+        {
+            if (totalPages <= 0) return [];
+            if (totalPages <= 7) return Enumerable.Range(1, totalPages).Select(n => (int?)n).ToList();
+            var pages = new SortedSet<int> { 1, totalPages, currentPage };
+            if (currentPage - 1 > 1) pages.Add(currentPage - 1);
+            if (currentPage + 1 < totalPages) pages.Add(currentPage + 1);
+            if (currentPage <= 3) { pages.Add(2); pages.Add(3); }
+            if (currentPage >= totalPages - 2) { pages.Add(totalPages - 2); pages.Add(totalPages - 1); }
+            var result = new List<int?>();
+            var previous = 0;
+            foreach (var p in pages.Where(p => p >= 1 && p <= totalPages))
+            {
+                if (previous > 0 && p - previous > 1) result.Add(null);
+                result.Add(p);
+                previous = p;
+            }
+            return result;
+        }
+    }
+
+    private static string Fa(int value) => PersianDigits.Format(value.ToString(CultureInfo.InvariantCulture));
+
+    private async Task Go(int page1)
+    {
+        if (totalPages == 0 || page1 < 1 || page1 > totalPages || page1 == currentPage) return;
+        await PageChanged.InvokeAsync(page1 - 1);
+    }
+
+    private async Task OnSizeChanged(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var size) || size == PageSize) return;
+        await PageSizeChanged.InvokeAsync(size);
+    }
+}

@@ -59,7 +59,7 @@
             rows.Clear();
             rows.AddRange(await Api.GetTrashAsync());
         }
-        catch (Exception ex) { error = ex.Message; }
+        catch (Exception ex) { var message = ErpErrorText.UserMessage(ex); if (message is not null) error = message; }
         finally { busy = false; }
         if (grid?.Instance is { } g) await g.ReloadServerData();
     }
@@ -81,7 +81,7 @@
             rows.Remove(row);
             success = $"سفارش {PersianDigits.Format(row.OrderNumber)} — بازیابی شد";
         }
-        catch (Exception ex) { error = ex.Message; }
+        catch (Exception ex) { var message = ErpErrorText.UserMessage(ex); if (message is not null) error = message; }
         finally { busy = false; }
         if (grid?.Instance is { } g) await g.ReloadServerData();
     }

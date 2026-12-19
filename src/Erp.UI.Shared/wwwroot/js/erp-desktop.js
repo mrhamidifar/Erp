@@ -1,6 +1,54 @@
 import { startIdle } from "./erp-idle.js";
 const bindings = new WeakMap();
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+const persianDigits = text => text.replace(/[0-9]/g, d => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+const pickerSelector = '.mud-picker-calendar, .mud-picker-content, .mud-picker-container, .mud-datepicker, .mud-picker-header';
+function localizePickerRegion(root) {
+    if (!root || root.nodeType !== 1) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+            const parent = node.parentElement;
+            if (!parent || parent.closest('script,style,textarea,option')) return NodeFilter.FILTER_REJECT;
+            return /[0-9]/.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+        }
+    });
+    const texts = [];
+    let textNode;
+    while ((textNode = walker.nextNode())) texts.push(textNode);
+    for (const node of texts) node.nodeValue = persianDigits(node.nodeValue);
+    for (const el of root.querySelectorAll('[aria-label],[title]')) {
+        for (const attr of ['aria-label', 'title']) {
+            let value = el.getAttribute(attr);
+            if (!value) continue;
+            value = value
+                .replace(/^Previous month\b/i, 'ماه قبل')
+                .replace(/^Next month\b/i, 'ماه بعد')
+                .replace(/^Previous year\b/i, 'سال قبل')
+                .replace(/^Next year\b/i, 'سال بعد')
+                .replace(/^Open$/i, 'باز کردن تقویم');
+            value = persianDigits(value);
+            if (value !== el.getAttribute(attr)) el.setAttribute(attr, value);
+        }
+    }
+}
+function startPickerLocalization(signal) {
+    const localizeForNode = node => {
+        const el = node.nodeType === 1 ? node : node.parentElement;
+        if (!el) return;
+        const host = el.closest(pickerSelector) || el.closest('.mud-popover-open')?.querySelector(pickerSelector);
+        if (host) localizePickerRegion(host);
+        else if (el.matches?.('.mud-popover-open')) for (const region of el.querySelectorAll(pickerSelector)) localizePickerRegion(region);
+    };
+    for (const region of document.querySelectorAll(pickerSelector)) localizePickerRegion(region);
+    const observer = new MutationObserver(mutations => {
+        for (const mutation of mutations) {
+            if (mutation.type === 'characterData') localizeForNode(mutation.target);
+            else for (const node of mutation.addedNodes) localizeForNode(node);
+        }
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    signal?.addEventListener('abort', () => observer.disconnect(), { once: true });
+}
 export function init(element, dotnet, options = {}) {
     dispose(element);
     const abort = new AbortController();
@@ -13,6 +61,7 @@ export function init(element, dotnet, options = {}) {
     if (options.shell) {
         const stopIdle = startIdle(options.idleTimeoutMinutes, () => dotnet.invokeMethodAsync("Activity").catch(() => {}));
         signal.addEventListener("abort", stopIdle, { once: true });
+        startPickerLocalization(signal);
         const report = () => { const v = viewport(); dotnet.invokeMethodAsync('Viewport', v.width, v.height).catch(() => {}); };
         document.addEventListener('keydown', e => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); dotnet.invokeMethodAsync('Shortcut', 'palette').catch(() => {}); }
@@ -146,16 +195,21 @@ export function gridNav(gridEl, key) {
     const cells = [...gridEl.querySelectorAll('td, th')].filter(c => c.getBoundingClientRect().width > 0);
     if (!cells.length) return false;
     let current = document.activeElement && document.activeElement.closest ? document.activeElement.closest('td, th') : null;
+    if (current && !gridEl.contains(current)) current = null;
     if (!current) { current = cells[0]; current.tabIndex = -1; current.focus(); return true; }
     const row = current.parentElement;
     const colIndex = [...row.children].indexOf(current);
-    const rows = [...row.parentElement.children];
+    // Walk rows across thead + tbody; per-section children never cross from header into data rows.
+    const table = current.closest('table');
+    const rows = table ? [...table.querySelectorAll('thead > tr, tbody > tr')] : [...row.parentElement.children];
     const rowIndex = rows.indexOf(row);
     let next = null;
     if (key === 'ArrowLeft') next = current.previousElementSibling;
     else if (key === 'ArrowRight') next = current.nextElementSibling;
-    else if (key === 'ArrowDown') next = rows[rowIndex + 1] ? rows[rowIndex + 1].children[colIndex] : null;
-    else if (key === 'ArrowUp') next = rows[rowIndex - 1] ? rows[rowIndex - 1].children[colIndex] : null;
+    else if (key === 'ArrowDown' || key === 'ArrowUp') {
+        const target = rows[rowIndex + (key === 'ArrowDown' ? 1 : -1)];
+        if (target && target.children.length > 0) next = target.children[Math.min(colIndex, target.children.length - 1)];
+    }
     if (!next) return false;
     next.tabIndex = -1;
     next.focus();
@@ -223,4 +277,55 @@ export function contextRow(element, dotnetRef) {
         const y = r ? e.clientY - r.top : e.clientY;
         dotnetRef.invokeMethodAsync('OnContextRow', idx, Math.round(x), Math.round(y)).catch(() => {});
     });
+}
+
+// ERP-074: anchor the header column-filter popup under the clicked filter button.
+// The popup uses position:fixed, which resolves against the transformed .erp-window,
+// so coordinates are reported relative to that window (same rule as contextRow).
+export function filterAnchor(element, field) {
+    if (!element) return null;
+    const btn = element.querySelector('[data-col-filter="' + field + '"]');
+    if (!btn) return null;
+    const b = btn.getBoundingClientRect();
+    const win = element.closest('.erp-window');
+    const wr = win ? win.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    const borderLeft = win ? win.clientLeft : 0;
+    const borderTop = win ? win.clientTop : 0;
+    const width = 300;
+    let left = b.left - wr.left - borderLeft - width + 48;
+    if (left < 8) left = 8;
+    if (left + width > wr.width - 8) left = Math.max(8, wr.width - width - 8);
+    const btnBottom = b.bottom - wr.top - borderTop;
+    const btnTop = b.top - wr.top - borderTop;
+    const spaceBelow = Math.max(0, wr.height - btnBottom - 10);
+    const spaceAbove = Math.max(0, btnTop - 10);
+    let top, maxHeight;
+    if (spaceBelow >= 180 || spaceBelow >= spaceAbove) {
+        top = btnBottom + 6;
+        maxHeight = Math.min(420, Math.max(140, spaceBelow));
+    } else {
+        maxHeight = Math.min(420, Math.max(140, spaceAbove));
+        top = Math.max(8, btnTop - maxHeight - 6);
+    }
+    return { left: Math.round(left), top: Math.round(top), maxHeight: Math.round(maxHeight) };
+}
+
+// ERP-074: anchor the compact row actions menu to its toggle button inside the transformed window.
+export function rowMenuAnchor(button) {
+    if (!button) return null;
+    const r = button.getBoundingClientRect();
+    const win = button.closest('.erp-window');
+    const wr = win ? win.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    const borderLeft = win ? win.clientLeft : 0;
+    const borderTop = win ? win.clientTop : 0;
+    const width = 176, height = 220;
+    let left = r.right - wr.left - borderLeft - width;
+    if (left < 8) left = 8;
+    if (left + width > wr.width - 8) left = Math.max(8, wr.width - width - 8);
+    let top = r.bottom - wr.top - borderTop + 4;
+    if (top + height > wr.height - 8) {
+        const above = r.top - wr.top - borderTop - height - 4;
+        top = above > 8 ? above : Math.max(8, wr.height - height - 8);
+    }
+    return { left: Math.round(left), top: Math.round(top) };
 }

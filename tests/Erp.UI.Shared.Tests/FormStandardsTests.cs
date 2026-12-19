@@ -5,6 +5,7 @@ using Erp.UI.Shared.Desktop.State;
 using Erp.UI.Shared.Registry;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
 using MudBlazor.Services;
 
 namespace Erp.UI.Shared.Tests;
@@ -20,13 +21,37 @@ public sealed class FormStandardsTests
     }
 
     [Fact]
+    public async Task Composition_filter_typing_reloads_grid_immediately_and_digits_are_persian()
+    {
+        await using var ctx = Context();
+        var cut = ctx.Render<CompositionSampleWindow>();
+        cut.WaitForAssertion(() => Assert.Equal(5, cut.FindAll("tbody tr").Count));
+        Assert.Contains("۶۰۲۰۴۹۳", cut.Find("tbody").TextContent);
+        cut.Find("input").Input("لوله");
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("tbody tr")));
+        Assert.Contains("لوله پلیکا ۱۱۰", cut.Find("tbody").TextContent);
+        Assert.DoesNotContain("6020493", cut.Find("tbody").TextContent);
+    }
+
+    [Fact]
+    public async Task Composition_status_filter_reloads_grid()
+    {
+        await using var ctx = Context();
+        var cut = ctx.Render<CompositionSampleWindow>();
+        cut.WaitForAssertion(() => Assert.Equal(5, cut.FindAll("tbody tr").Count));
+        var status = cut.FindComponents<MudSelect<string>>().Single();
+        await cut.InvokeAsync(() => status.Instance.ValueChanged.InvokeAsync("فعال"));
+        cut.WaitForAssertion(() => Assert.Equal(4, cut.FindAll("tbody tr").Count));
+    }
+
+    [Fact]
     public async Task Composition_sample_window_passes_reload_and_resets_filters()
     {
         await using var ctx = Context();
         var cut = ctx.Render<CompositionSampleWindow>();
         var reload = cut.Find(".erp-window-reload");
         var filter = cut.Find("input");
-        filter.Change("لوله");
+        filter.Input("لوله");
         Assert.Equal("لوله", cut.Find("input").GetAttribute("value"));
 
         await cut.InvokeAsync(() => reload.Click());

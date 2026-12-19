@@ -63,6 +63,14 @@ public class DesktopState
         else { w.Mode = WindowMode.Normal; w.Geometry = Clamp(w, w.NormalGeometry); }
         Focus(id);
     }
+    /// <summary>اعمال اتمیک هندل درگ/ریسایز: موقعیت و اندازه با هم clamp می‌شوند (Move با عرض قدیمی X جدید را در لبهٔ راست می‌بُرید).</summary>
+    public void CommitGeometry(Guid id, double x, double y, double width, double height)
+    {
+        var w = Find(id); if (w is null) return;
+        w.Mode = WindowMode.Normal;
+        w.Geometry = Clamp(w, new WindowGeometry(x, y, width, height));
+        w.NormalGeometry = w.Geometry; Changed?.Invoke();
+    }
     public void Move(Guid id, double x, double y)
     {
         var w = Find(id); if (w is null) return;

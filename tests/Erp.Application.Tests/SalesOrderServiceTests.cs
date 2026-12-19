@@ -108,6 +108,7 @@ public sealed class SalesOrderServiceTests
     {
         public SalesOrder? Order { get; private set; }
         public Task<SalesOrderPage> ListAsync(SalesOrderListRequest request, CancellationToken ct) => Task.FromResult(new SalesOrderPage([], 0, request.Page, request.PageSize));
+        public Task<SalesOrderFacetPage> FacetsAsync(SalesOrderFacetRequest request, CancellationToken ct) => Task.FromResult(new SalesOrderFacetPage([], 0, request.Page, request.PageSize));
         public Task<SalesConfiguration> GetConfigurationAsync(CancellationToken ct) => Task.FromResult(new SalesConfiguration([new(1, "Normal")], [new(1, "Piece")], [new(1, "Registered")]));
         public Task<bool> OrderNumberExistsAsync(string number, CancellationToken ct) => Task.FromResult(false);
         public Task AddAsync(SalesOrder value, CancellationToken ct) { value.Id = 1; Order = value; return Task.CompletedTask; }

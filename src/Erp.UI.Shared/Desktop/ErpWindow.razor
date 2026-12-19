@@ -42,7 +42,7 @@
     {
         State.SetViewport(vw, vh);
         if (Enum.TryParse<WindowMode>(snap, out var mode) && mode != WindowMode.Normal) State.Snap(Window.Id, mode, vw, vh);
-        else { State.Move(Window.Id, x, y); State.Resize(Window.Id, width, height); }
+        else State.CommitGeometry(Window.Id, x, y, width, height);
     }
     public async ValueTask DisposeAsync()
     {
