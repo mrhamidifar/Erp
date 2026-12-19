@@ -2,6 +2,8 @@
    server data/sort, row click + standard actions column (ErpRowActionButtons) + standard export toolbar (ERP-074). *@
 @typeparam T
 @using Erp.UI.Shared.Export
+@using Erp.UI.Shared.Forms
+@using System.Globalization
 @inject IJSRuntime JS
 @inject IServiceProvider Services
 @using Microsoft.Extensions.DependencyInjection
@@ -41,6 +43,12 @@
             {
                 <MudButton data-bulk-delete Size="Size.Small" Variant="Variant.Text" Color="Color.Error" OnClick="BulkDeleteAsync">حذف گروهی</MudButton>
             }
+        }
+        @if (FilterValues is { Count: > 0 })
+        {
+            <span class="erp-grid-filter-chip" data-filter-active-count>@PersianDigits.Format(FilterValues.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)) فیلتر فعال</span>
+            <MudButton data-filter-clear-all Size="Size.Small" Variant="Variant.Text" Color="Color.Warning"
+                       StartIcon="@Icons.Material.Outlined.FilterAltOff" OnClick="ClearAllFiltersAsync">پاک‌کردن فیلترها</MudButton>
         }
         @if (Toolbar is not null) { @Toolbar }
     </div>
@@ -126,6 +134,78 @@
             }
         </div>
     }
+    @if (openFilter is { } pf)
+    {
+        <div class="erp-filter-backdrop" @onclick="CloseFilterPopup" @oncontextmenu:preventDefault="true" @oncontextmenu="CloseFilterPopup"></div>
+        <div class="erp-filter-popup" role="dialog" aria-label="@("فیلتر " + pf.Title)" data-filter-popup="@pf.Field"
+             style="@($"left:{filterLeft.ToString("0", CultureInfo.InvariantCulture)}px;top:{filterTop.ToString("0", CultureInfo.InvariantCulture)}px;max-height:{filterMaxHeight.ToString("0", CultureInfo.InvariantCulture)}px")">
+            <div class="erp-filter-popup-title">فیلتر @pf.Title</div>
+            @if (pf.Operators.Count > 1)
+            {
+                <div class="erp-filter-ops" role="group" aria-label="عملگر">
+                    @foreach (var op in pf.Operators)
+                    {
+                        <button type="button" class="@(editOp == op ? "erp-filter-op active" : "erp-filter-op")" data-filter-op="@op"
+                                aria-pressed="@((editOp == op).ToString().ToLowerInvariant())" @onclick="() => editOp = op">@ErpFilterWire.OperatorLabel(op)</button>
+                    }
+                </div>
+            }
+            @switch (pf.Kind)
+            {
+                case ErpFilterKind.Text:
+                    <input type="text" class="erp-filter-input" data-filter-value placeholder="مقدار…" value="@editText" @oninput="e => editText = e.Value?.ToString() ?? string.Empty" />
+                    break;
+                case ErpFilterKind.Decimal:
+                    <input type="text" inputmode="decimal" class="erp-filter-input" data-filter-value placeholder="مقدار" value="@editDecimal" @oninput="e => editDecimal = e.Value?.ToString() ?? string.Empty" />
+                    @if (editOp == "between")
+                    {
+                        <input type="text" inputmode="decimal" class="erp-filter-input" data-filter-value2 placeholder="تا" value="@editDecimal2" @oninput="e => editDecimal2 = e.Value?.ToString() ?? string.Empty" />
+                    }
+                    break;
+                case ErpFilterKind.Date:
+                    <ErpDatePicker Label="@(editOp == "between" ? "از تاریخ" : "تاریخ")" Value="editDate" ValueChanged="@(v => editDate = v)" />
+                    @if (editOp == "between")
+                    {
+                        <ErpDatePicker Label="تا تاریخ" Value="editDate2" ValueChanged="@(v => editDate2 = v)" />
+                    }
+                    break;
+                case ErpFilterKind.Lookup:
+                    <div class="erp-filter-search">
+                        <input type="text" class="erp-filter-input" data-filter-search placeholder="جستجو…" value="@facetSearch" @oninput="e => facetSearch = e.Value?.ToString() ?? string.Empty" @onkeydown="FacetKeyDown" />
+                        <button type="button" class="erp-filter-btn" data-filter-search-go @onclick="() => SearchFacetsAsync(facetSearch)">جستجو</button>
+                    </div>
+                    <div class="erp-filter-selected" data-filter-selected>@SelectedFacetText(pf)</div>
+                    @if (facetLoading) { <div class="erp-filter-note" data-facet-loading>در حال دریافت…</div> }
+                    else if (facetError is not null) { <div class="erp-filter-note" data-facet-error>@PersianDigits.Format(facetError)</div> }
+                    else if (facetItems.Count == 0) { <div class="erp-filter-note" data-facet-empty>موردی یافت نشد</div> }
+                    else
+                    {
+                        <div class="erp-filter-facets" role="listbox" aria-label="@("مقادیر " + pf.Title)">
+                            @foreach (var item in facetItems)
+                            {
+                                <button type="button" role="option" class="@(editFacetId == item.Id ? "erp-filter-facet selected" : "erp-filter-facet")" data-facet-item="@item.Id"
+                                        aria-selected="@((editFacetId == item.Id).ToString().ToLowerInvariant())" @onclick="() => SelectFacet(item)">
+                                    <span>@PersianDigits.Format(item.Label)</span>
+                                    <span class="erp-filter-facet-count">@PersianDigits.Format(item.Count.ToString(CultureInfo.InvariantCulture))</span>
+                                </button>
+                            }
+                        </div>
+                        <div class="erp-filter-note" data-facet-total>@PersianDigits.Format(facetItems.Count.ToString(CultureInfo.InvariantCulture)) از @PersianDigits.Format(facetTotal.ToString(CultureInfo.InvariantCulture)) مورد</div>
+                        @if (facetItems.Count < facetTotal)
+                        {
+                            <button type="button" class="erp-filter-btn" data-facet-more @onclick="LoadMoreFacetsAsync" disabled="@facetLoadingMore">موارد بیشتر</button>
+                        }
+                    }
+                    break;
+            }
+            @if (filterError is not null) { <div class="erp-filter-error" data-filter-apply-error>@PersianDigits.Format(filterError)</div> }
+            <div class="erp-filter-actions">
+                <button type="button" class="erp-filter-btn primary" data-filter-apply @onclick="ApplyFilterAsync">اعمال</button>
+                <button type="button" class="erp-filter-btn" data-filter-clear @onclick="ClearFilterAsync">پاک‌کردن</button>
+                <button type="button" class="erp-filter-btn" data-filter-cancel @onclick="CloseFilterPopup">انصراف</button>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
@@ -165,6 +245,17 @@
     [Parameter] public Func<IReadOnlyDictionary<string, string>?>? CaptureFilters { get; set; }
     /// <summary>اعمال فیلترهای ذخیره‌شده روی فیلترهای خارجی گرید (پیش از reload).</summary>
     [Parameter] public Func<IReadOnlyDictionary<string, string>, Task>? ApplyFilters { get; set; }
+
+    /// <summary>ERP-074: تعریف فیلتر ستون‌های داده (آیکن در همان ردیف هدر کنار عنوان/sort؛ ستون‌های checkbox/actions تعریفی ندارند).</summary>
+    [Parameter] public IReadOnlyList<ErpGridColumnFilter>? ColumnFilters { get; set; }
+    /// <summary>مقادیر canonical فیلترهای فعال (state واحد با فیلترهای بیرونی؛ کنترل‌شده توسط میزبان).</summary>
+    [Parameter] public IReadOnlyList<ErpGridFilterValue>? FilterValues { get; set; }
+    /// <summary>اعمال/پاک‌کردن فیلتر یک ستون (Value=null یعنی پاک‌کردن؛ میزبان state را به‌روز و صفحه را reset می‌کند).</summary>
+    [Parameter] public EventCallback<ErpFilterChange> FilterApplied { get; set; }
+    /// <summary>پاک‌کردن همهٔ فیلترهای ستونی (میزبان state واحد را پاک می‌کند).</summary>
+    [Parameter] public EventCallback ClearAllFiltersRequested { get; set; }
+    /// <summary>بارگذاری facet سمت سرور: (facetField, search, currentWire, page) — فیلتر خود ستون در سرور حذف می‌شود.</summary>
+    [Parameter] public Func<string, string?, string?, int, Task<ErpFacetResult?>>? FacetLoader { get; set; }
     /// <summary>پین/علاقه‌مندی رکورد (ERP-074 / QC07).</summary>
     [Parameter] public Func<T, bool>? IsPinned { get; set; }
     [Parameter] public Func<T, Task>? TogglePinRequested { get; set; }
@@ -689,20 +780,283 @@
     private DotNetObjectReference<ErpDataGrid<T>>? objectRef;
     private IJSObjectReference? module;
 
+    private ErpGridColumnFilter? openFilter;
+    private double filterLeft, filterTop, filterMaxHeight = 420;
+    private string editOp = "", editText = "", editDecimal = "", editDecimal2 = "";
+    private DateTime? editDate, editDate2;
+    private long? editFacetId;
+    private string? editFacetLabel;
+    private IReadOnlyList<ErpFacetItem> facetItems = [];
+    private int facetTotal;
+    private bool facetLoading, facetLoadingMore;
+    private int facetPage = 1;
+    private string facetSearch = "";
+    private string? facetError, filterError;
+    private bool headersDirty, headersApplied;
+    private string? _lastHeaderWire;
+
+    private sealed class FilterAnchor { public double Left { get; set; } public double Top { get; set; } public double MaxHeight { get; set; } = 420; }
+
+    protected override void OnParametersSet()
+    {
+        var wire = ErpFilterWire.ToWire(FilterValues);
+        if (!string.Equals(wire, _lastHeaderWire, StringComparison.Ordinal) || !headersApplied)
+        {
+            _lastHeaderWire = wire;
+            headersDirty = true;
+        }
+    }
+
     protected override async Task OnInitializedAsync() => await LoadViewsAsync();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
+        if (firstRender)
+        {
+            try
+            {
+                module = await JS.InvokeAsync<IJSObjectReference>("import", "/_content/Erp.UI.Shared/js/erp-desktop.js");
+                if (module is not null)
+                {
+                    objectRef ??= DotNetObjectReference.Create(this);
+                    await module.InvokeVoidAsync("bindShortcuts", shell, objectRef);
+                    await module.InvokeVoidAsync("contextRow", shell, objectRef);
+                }
+            }
+            catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException or NullReferenceException) { }
+        }
+        if (headersDirty && ColumnFilters is { Count: > 0 })
+        {
+            headersDirty = false;
+            headersApplied = true;
+            await ApplyHeaderTemplatesAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task ApplyHeaderTemplatesAsync()
+    {
+        if (grid is null || ColumnFilters is not { Count: > 0 } defs) return;
         try
         {
-            module = await JS.InvokeAsync<IJSObjectReference>("import", "/_content/Erp.UI.Shared/js/erp-desktop.js");
-            if (module is null) return;
-            objectRef ??= DotNetObjectReference.Create(this);
-            await module.InvokeVoidAsync("bindShortcuts", shell, objectRef);
-            await module.InvokeVoidAsync("contextRow", shell, objectRef);
+            foreach (var def in defs)
+            {
+                var column = RenderedColumns().FirstOrDefault(c => string.Equals(ColumnTitle(c), def.Title, StringComparison.Ordinal));
+                if (column is null) continue;
+                var fragment = BuildHeaderTemplate(def);
+                await column.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?> { ["HeaderTemplate"] = fragment }));
+            }
         }
-        catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException or NullReferenceException) { }
+        catch (Exception) { }
+    }
+
+    private RenderFragment<HeaderContext<T>> BuildHeaderTemplate(ErpGridColumnFilter def) => _ => builder =>
+    {
+        var active = FilterValues?.Any(v => string.Equals(v.Field, def.Field, StringComparison.Ordinal)) == true;
+        var seq = 0;
+        builder.OpenElement(seq++, "span");
+        builder.AddAttribute(seq++, "class", "erp-col-head");
+        builder.OpenElement(seq++, "span");
+        builder.AddAttribute(seq++, "class", "erp-col-head-title");
+        builder.AddContent(seq++, def.Title);
+        builder.CloseElement();
+        builder.OpenElement(seq++, "button");
+        builder.AddAttribute(seq++, "type", "button");
+        builder.AddAttribute(seq++, "class", active ? "erp-col-filter-btn active" : "erp-col-filter-btn");
+        builder.AddAttribute(seq++, "data-col-filter", def.Field);
+        builder.AddAttribute(seq++, "data-filter-active", active ? "true" : "false");
+        builder.AddAttribute(seq++, "aria-label", "فیلتر " + def.Title);
+        builder.AddAttribute(seq++, "title", "فیلتر " + def.Title);
+        builder.AddAttribute(seq++, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, () => OpenFilterPopupAsync(def)));
+        builder.AddEventStopPropagationAttribute(seq++, "onclick", true);
+        builder.OpenElement(seq++, "svg");
+        builder.AddAttribute(seq++, "viewBox", "0 0 24 24");
+        builder.AddAttribute(seq++, "width", "14");
+        builder.AddAttribute(seq++, "height", "14");
+        builder.AddAttribute(seq++, "aria-hidden", "true");
+        builder.OpenElement(seq++, "path");
+        builder.AddAttribute(seq++, "d", "M3 5h18l-7 8v6l-4-2v-4z");
+        builder.AddAttribute(seq++, "fill", "currentColor");
+        builder.CloseElement();
+        builder.CloseElement();
+        builder.CloseElement();
+        builder.CloseElement();
+    };
+
+    private async Task OpenFilterPopupAsync(ErpGridColumnFilter def)
+    {
+        openFilter = def;
+        filterError = null; facetError = null;
+        var current = FilterValues?.FirstOrDefault(v => string.Equals(v.Field, def.Field, StringComparison.Ordinal));
+        editOp = current?.Operator ?? (def.Kind == ErpFilterKind.Date ? "between" : def.Operators[0]);
+        editText = def.Kind == ErpFilterKind.Text ? current?.Value ?? "" : "";
+        editDecimal = def.Kind == ErpFilterKind.Decimal ? current?.Value ?? "" : "";
+        editDecimal2 = def.Kind == ErpFilterKind.Decimal ? current?.Value2 ?? "" : "";
+        editDate = def.Kind == ErpFilterKind.Date && current?.Value is { Length: > 0 } dv && DateTime.TryParseExact(dv, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d1) ? d1 : null;
+        editDate2 = def.Kind == ErpFilterKind.Date && current?.Value2 is { Length: > 0 } dv2 && DateTime.TryParseExact(dv2, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d2) ? d2 : null;
+        editFacetId = def.Kind == ErpFilterKind.Lookup && long.TryParse(current?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var fid) ? fid : null;
+        editFacetLabel = null; facetItems = []; facetTotal = 0; facetSearch = "";
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "/_content/Erp.UI.Shared/js/erp-desktop.js");
+            if (module is not null)
+            {
+                var anchor = await module.InvokeAsync<FilterAnchor?>("filterAnchor", shell, def.Field);
+                if (anchor is not null) { filterLeft = anchor.Left; filterTop = anchor.Top; filterMaxHeight = anchor.MaxHeight > 0 ? anchor.MaxHeight : 420; }
+            }
+        }
+        catch (Exception) { filterLeft = 8; filterTop = 8; filterMaxHeight = 420; }
+        StateHasChanged();
+        if (def.Kind == ErpFilterKind.Lookup) await SearchFacetsAsync("");
+    }
+
+    private void CloseFilterPopup()
+    {
+        openFilter = null;
+        filterError = null;
+        facetError = null;
+        StateHasChanged();
+    }
+
+    private async Task SearchFacetsAsync(string? search)
+    {
+        if (openFilter is not { } def || def.Kind != ErpFilterKind.Lookup || def.FacetField is null) return;
+        facetSearch = search ?? "";
+        facetLoading = true;
+        facetError = null;
+        StateHasChanged();
+        try
+        {
+            if (FacetLoader is null)
+            {
+                facetError = "منبع مقادیر این ستون در دسترس نیست.";
+                facetItems = []; facetTotal = 0;
+                return;
+            }
+            facetPage = 1;
+            var result = await FacetLoader(def.FacetField, facetSearch, ErpFilterWire.ToWire(FilterValues), facetPage);
+            if (result is null)
+            {
+                facetError = "دریافت مقادیر فیلتر انجام نشد.";
+                facetItems = []; facetTotal = 0;
+                return;
+            }
+            facetItems = result.Items;
+            facetTotal = result.Total;
+            if (editFacetId is { } id)
+                editFacetLabel = facetItems.FirstOrDefault(x => x.Id == id)?.Label ?? editFacetLabel;
+        }
+        catch (Exception)
+        {
+            facetError = "دریافت مقادیر فیلتر انجام نشد.";
+            facetItems = []; facetTotal = 0;
+        }
+        finally
+        {
+            facetLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadMoreFacetsAsync()
+    {
+        if (openFilter is not { } def || def.Kind != ErpFilterKind.Lookup || def.FacetField is null || FacetLoader is null || facetLoadingMore) return;
+        if (facetItems.Count >= facetTotal) return;
+        facetLoadingMore = true;
+        facetError = null;
+        StateHasChanged();
+        try
+        {
+            var next = facetPage + 1;
+            var result = await FacetLoader(def.FacetField, facetSearch, ErpFilterWire.ToWire(FilterValues), next);
+            if (result is null) { facetError = "دریافت مقادیر فیلتر انجام نشد."; return; }
+            facetPage = next;
+            facetTotal = result.Total;
+            facetItems = [.. facetItems, .. result.Items.Where(x => facetItems.All(y => y.Id != x.Id))];
+        }
+        catch (Exception) { facetError = "دریافت مقادیر فیلتر انجام نشد."; }
+        finally { facetLoadingMore = false; StateHasChanged(); }
+    }
+
+    private void SelectFacet(ErpFacetItem item)
+    {
+        editFacetId = item.Id;
+        editFacetLabel = item.Label;
+        EditContextChanged();
+    }
+
+    private void EditContextChanged() => StateHasChanged();
+
+    private string SelectedFacetText(ErpGridColumnFilter def)
+    {
+        if (editFacetId is not { } id) return "همه (بدون فیلتر)";
+        var label = facetItems.FirstOrDefault(x => x.Id == id)?.Label ?? editFacetLabel;
+        return string.IsNullOrWhiteSpace(label)
+            ? "شناسه " + PersianDigits.Format(id.ToString(CultureInfo.InvariantCulture))
+            : PersianDigits.Format(label);
+    }
+
+    private async Task FacetKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await SearchFacetsAsync(facetSearch);
+    }
+
+    private async Task ApplyFilterAsync()
+    {
+        if (openFilter is not { } def) return;
+        filterError = null;
+        ErpGridFilterValue? value;
+        switch (def.Kind)
+        {
+            case ErpFilterKind.Text:
+                var text = ErpFilterWire.NormalizeDigits(editText).Trim();
+                if (text.Length == 0) { filterError = "مقدار فیلتر را وارد کنید."; return; }
+                value = new ErpGridFilterValue(def.Field, editOp, text);
+                break;
+            case ErpFilterKind.Decimal:
+                if (!decimal.TryParse(ErpFilterWire.NormalizeDigits(editDecimal).Trim(), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount))
+                { filterError = "عدد واردشده معتبر نیست."; return; }
+                decimal? amount2 = null;
+                if (editOp == "between")
+                {
+                    if (!decimal.TryParse(ErpFilterWire.NormalizeDigits(editDecimal2).Trim(), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var second))
+                    { filterError = "عدد واردشده معتبر نیست."; return; }
+                    if (amount > second) { filterError = "ابتدای بازه نباید بعد از انتهای آن باشد."; return; }
+                    amount2 = second;
+                }
+                value = new ErpGridFilterValue(def.Field, editOp, amount.ToString(CultureInfo.InvariantCulture), amount2?.ToString(CultureInfo.InvariantCulture));
+                break;
+            case ErpFilterKind.Date:
+                if (editDate is null) { filterError = "تاریخ را انتخاب کنید."; return; }
+                DateOnly? date2 = null;
+                if (editOp == "between")
+                {
+                    if (editDate2 is null) { filterError = "تاریخ پایان بازه را انتخاب کنید."; return; }
+                    if (editDate.Value.Date > editDate2.Value.Date) { filterError = "ابتدای بازه نباید بعد از انتهای آن باشد."; return; }
+                    date2 = DateOnly.FromDateTime(editDate2.Value);
+                }
+                value = new ErpGridFilterValue(def.Field, editOp, ErpFilterWire.DateWire(editDate.Value), date2 is { } dd ? ErpFilterWire.DateWire(dd.ToDateTime(TimeOnly.MinValue)) : null);
+                break;
+            case ErpFilterKind.Lookup:
+                value = editFacetId is { } fid ? new ErpGridFilterValue(def.Field, "equals", fid.ToString(CultureInfo.InvariantCulture)) : null;
+                break;
+            default:
+                return;
+        }
+        await FilterApplied.InvokeAsync(new ErpFilterChange(def.Field, value));
+        CloseFilterPopup();
+    }
+
+    private async Task ClearFilterAsync()
+    {
+        if (openFilter is not { } def) return;
+        await FilterApplied.InvokeAsync(new ErpFilterChange(def.Field, null));
+        CloseFilterPopup();
+    }
+
+    private async Task ClearAllFiltersAsync()
+    {
+        if (ClearAllFiltersRequested.HasDelegate) await ClearAllFiltersRequested.InvokeAsync();
     }
 
     /// <summary>میان‌بر صفحه‌کلید: F2 (ویرایش ردیف فعال) و Ctrl+F (فوکوس جستجو).</summary>

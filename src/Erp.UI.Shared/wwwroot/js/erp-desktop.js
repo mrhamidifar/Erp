@@ -278,3 +278,34 @@ export function contextRow(element, dotnetRef) {
         dotnetRef.invokeMethodAsync('OnContextRow', idx, Math.round(x), Math.round(y)).catch(() => {});
     });
 }
+
+// ERP-074: anchor the header column-filter popup under the clicked filter button.
+// The popup uses position:fixed, which resolves against the transformed .erp-window,
+// so coordinates are reported relative to that window (same rule as contextRow).
+export function filterAnchor(element, field) {
+    if (!element) return null;
+    const btn = element.querySelector('[data-col-filter="' + field + '"]');
+    if (!btn) return null;
+    const b = btn.getBoundingClientRect();
+    const win = element.closest('.erp-window');
+    const wr = win ? win.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    const borderLeft = win ? win.clientLeft : 0;
+    const borderTop = win ? win.clientTop : 0;
+    const width = 300;
+    let left = b.left - wr.left - borderLeft - width + 48;
+    if (left < 8) left = 8;
+    if (left + width > wr.width - 8) left = Math.max(8, wr.width - width - 8);
+    const btnBottom = b.bottom - wr.top - borderTop;
+    const btnTop = b.top - wr.top - borderTop;
+    const spaceBelow = Math.max(0, wr.height - btnBottom - 10);
+    const spaceAbove = Math.max(0, btnTop - 10);
+    let top, maxHeight;
+    if (spaceBelow >= 180 || spaceBelow >= spaceAbove) {
+        top = btnBottom + 6;
+        maxHeight = Math.min(420, Math.max(140, spaceBelow));
+    } else {
+        maxHeight = Math.min(420, Math.max(140, spaceAbove));
+        top = Math.max(8, btnTop - maxHeight - 6);
+    }
+    return { left: Math.round(left), top: Math.round(top), maxHeight: Math.round(maxHeight) };
+}

@@ -92,7 +92,7 @@ public sealed class Qc09SalesOrderListFilterTests
             && !p.Contains("customerId=", StringComparison.Ordinal)
             && p.Contains("headerProductGroupId=997", StringComparison.Ordinal)));
 
-        await cut.InvokeAsync(() => cut.FindAll("button").Single(b => b.TextContent.Contains("پاک‌کردن", StringComparison.Ordinal)).Click());
+        await cut.InvokeAsync(() => cut.Find("[data-clear]").Click());
         cut.WaitForAssertion(() => Assert.Contains(api.Paths, p =>
             p.StartsWith("/api/sales/orders?", StringComparison.Ordinal)
             && !p.Contains("customerId=", StringComparison.Ordinal)
@@ -131,7 +131,7 @@ public sealed class Qc09SalesOrderListFilterTests
             && !p.Contains("headerProductGroupId=997", StringComparison.Ordinal)));
 
         // Reset must also clear free-text typing even when no id is currently selected.
-        await cut.InvokeAsync(() => cut.FindAll("button").Single(b => b.TextContent.Contains("پاک‌کردن", StringComparison.Ordinal)).Click());
+        await cut.InvokeAsync(() => cut.Find("[data-clear]").Click());
         cut.WaitForAssertion(() => Assert.Equal("", Filter(cut, "مشتری").Find("input").GetAttribute("value")));
         Assert.Equal("", Filter(cut, "گروه کالا").Find("input").GetAttribute("value"));
     }

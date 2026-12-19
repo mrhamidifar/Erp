@@ -15,6 +15,15 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddMudServices();
 builder.Services.AddTransient<MudBlazor.MudLocalizer, Erp.UI.Shared.ErpMudLocalizer>();
+// MudBlazor v9 only consults the custom MudLocalizer when the UI culture is not English;
+// pin the app UI (and formatting) culture to fa-IR so Persian aria-labels are actually applied.
+var faCulture = System.Globalization.CultureInfo.GetCultureInfo("fa-IR");
+builder.Services.Configure<Microsoft.AspNetCore.Builder.RequestLocalizationOptions>(options =>
+{
+    options.DefaultRequestCulture = new Microsoft.AspNetCore.Localization.RequestCulture(faCulture, faCulture);
+    options.SupportedCultures = [faCulture];
+    options.SupportedUICultures = [faCulture];
+});
 builder.Services.AddScoped<DesktopState>();
 builder.Services.AddScoped<InMemoryWindowRegistry>();
 builder.Services.AddScoped<IWindowRegistry>(provider => new PermissionWindowRegistry(provider.GetRequiredService<InMemoryWindowRegistry>(), provider.GetRequiredService<ICurrentUser>(), provider.GetRequiredService<IConfiguration>()));
@@ -95,6 +104,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseRequestLocalization();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();

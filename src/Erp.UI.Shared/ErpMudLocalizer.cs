@@ -16,7 +16,27 @@ public sealed class ErpMudLocalizer : MudBlazor.MudLocalizer
         ["MudBaseDatePicker_Year"] = "سال",
         ["MudPicker_Open"] = "باز کردن",
         ["MudPicker_PrevMonth"] = "ماه قبل",
-        ["MudPicker_NextMonth"] = "ماه بعد"
+        ["MudPicker_NextMonth"] = "ماه بعد",
+        ["MudTimePicker_Open"] = "باز کردن ساعت",
+        ["MudColorPicker_Open"] = "باز کردن رنگ",
+        ["MudInput_Clear"] = "پاک‌کردن",
+        ["MudPicker_Clear"] = "پاک‌کردن",
+        ["MudDataGrid_Clear"] = "پاک‌کردن",
+        ["MudDataGrid_ClearFilter"] = "پاک‌کردن فیلتر",
+        ["MudDataGrid_OpenFilters"] = "باز کردن فیلترها",
+        ["MudDataGrid_AddFilter"] = "افزودن فیلتر",
+        ["MudDataGrid_RemoveFilter"] = "حذف فیلتر",
+        ["MudDataGrid_Filter"] = "فیلتر",
+        ["MudDataGrid_FilterValue"] = "مقدار فیلتر",
+        ["MudDataGrid_Sort"] = "مرتب‌سازی",
+        ["MudDataGrid_ShowColumnOptions"] = "گزینه‌های ستون",
+        ["MudDataGrid_Hide"] = "پنهان کردن",
+        ["MudDataGrid_Reset"] = "بازنشانی",
+        ["MudDataGrid_Resize"] = "تغییر اندازهٔ ستون",
+        ["MudDataGrid_Unsort"] = "لغو مرتب‌سازی",
+        ["MudDialog_Close"] = "بستن",
+        ["MudAlert_Close"] = "بستن",
+        ["MudChip_Close"] = "بستن"
     };
 
     public override LocalizedString this[string key] =>

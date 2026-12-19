@@ -584,6 +584,7 @@ public sealed class SalesOrderInteractionTests
                 "/api/sales/configuration" => new SalesConfiguration([new(1, "داخلی")], [new(2, "کیلوگرم")], [new(1, "ثبت شده")]),
                 _ when path.Contains("/products", StringComparison.Ordinal) => ProductLoader is null ? Products : await ProductLoader(path),
                 _ when path.StartsWith("/api/sales/orders?", StringComparison.Ordinal) => OrdersPage(path),
+                _ when path.StartsWith("/api/sales/orders/facets?", StringComparison.Ordinal) => FacetsPage(path),
                 _ when path.StartsWith("/api/sales/orders/", StringComparison.Ordinal) => OrderReadError is not null ? throw OrderReadError : Existing is not null ? Existing : Response(Created!),
                 _ => throw new InvalidOperationException(path)
             };
@@ -602,6 +603,34 @@ public sealed class SalesOrderInteractionTests
             var size = values.TryGetValue("pageSize", out var s) && int.TryParse(s, out var sv) && sv > 0 ? sv : 20;
             var items = OrderRows.Skip((page - 1) * size).Take(size).ToList();
             return new SalesOrderPage(items, OrderRows.Count, page, size);
+        }
+        private SalesOrderFacetPage FacetsPage(string path)
+        {
+            var values = path.Contains('?')
+                ? path[(path.IndexOf('?') + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(pair => pair.Split('=', 2))
+                    .Where(pair => pair.Length == 2)
+                    .ToDictionary(pair => pair[0], pair => Uri.UnescapeDataString(pair[1]), StringComparer.Ordinal)
+                : new Dictionary<string, string>(StringComparer.Ordinal);
+            var field = values.TryGetValue("field", out var f) ? f : "customer";
+            var search = values.TryGetValue("search", out var sr) ? sr : "";
+            var page = values.TryGetValue("page", out var p) && int.TryParse(p, out var pv) && pv > 0 ? pv : 1;
+            var size = values.TryGetValue("pageSize", out var s) && int.TryParse(s, out var sv) && sv > 0 ? sv : 20;
+            List<SalesOrderFacetItem> all = field switch
+            {
+                "customer" => OrderRows.GroupBy(x => x.CustomerId).Select(g => new SalesOrderFacetItem(g.Key, g.First().CustomerName, g.Count())).ToList(),
+                "group" => OrderRows.Where(x => x.HeaderProductGroupId != null).GroupBy(x => x.HeaderProductGroupId!.Value).Select(g => new SalesOrderFacetItem(g.Key, "", g.Count())).ToList(),
+                _ => OrderRows.GroupBy(x => (long)x.OrderStatusId).Select(g => new SalesOrderFacetItem(g.Key, g.Key == 1 ? "ثبت شده" : "تأیید شده", g.Count())).ToList()
+            };
+            if (field == "group" && !string.IsNullOrWhiteSpace(search))
+            {
+                all = long.TryParse(search, out var sid) ? all.Where(x => x.Id == sid).ToList() : [];
+            }
+            else if (!string.IsNullOrWhiteSpace(search))
+            {
+                all = all.Where(x => x.Label.Contains(search, StringComparison.CurrentCultureIgnoreCase) || x.Id.ToString(System.Globalization.CultureInfo.InvariantCulture).Contains(search, StringComparison.Ordinal)).ToList();
+            }
+            return new SalesOrderFacetPage(all.Skip((page - 1) * size).Take(size).ToList(), all.Count, page, size);
         }
         public Task<SalesOrderResponse> CreateAsync(CreateSalesOrderRequest request, CancellationToken cancellationToken = default)
         {

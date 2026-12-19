@@ -23,17 +23,17 @@ else
         </div>
     </div>
     <MudStack Row="true" Wrap="Wrap.Wrap" Class="sales-list-filters my-3" Spacing="2">
-        <ErpTextField Label="شماره سفارش" @bind-Value="number" Class="sales-filter-number" />
+        <ErpTextField Label="شماره سفارش" Value="@number" ValueChanged="@(v => { number = v; numberOp = "contains"; })" Class="sales-filter-number" />
         <ErpLookupPicker @key="CustomerFilterKey" T="SalesLookup" Label="مشتری" Placeholder="نام یا کد مشتری…" Value="@SelectedCustomer" ValueChanged="@(v => customerId = v?.Id)" Items="@customers" TitleFunc="static x => x.Title" CodeFunc="static x => x.Code" Class="sales-filter-customer">
             <NoItemsTemplate><MudText Class="pa-2">مشتری یافت نشد.</MudText></NoItemsTemplate>
         </ErpLookupPicker>
         <ErpLookupPicker @key="GroupFilterKey" T="SalesLookup" Label="گروه کالا" Placeholder="نام یا کد گروه…" Value="@SelectedGroup" ValueChanged="@(v => groupId = v?.Id)" Items="@groups" TitleFunc="static x => x.Title" CodeFunc="static x => x.Code" Class="sales-filter-group">
             <NoItemsTemplate><MudText Class="pa-2">گروهی یافت نشد.</MudText></NoItemsTemplate>
         </ErpLookupPicker>
-        <ErpDatePicker Label="از تاریخ" @bind-Value="from" />
-        <ErpDatePicker Label="تا تاریخ" @bind-Value="to" />
+        <ErpDatePicker Label="از تاریخ" Value="from" ValueChanged="@(v => { from = v; dateOp = ""; })" />
+        <ErpDatePicker Label="تا تاریخ" Value="to" ValueChanged="@(v => { to = v; dateOp = ""; })" />
         <MudButton data-search Variant="Variant.Filled" Color="Color.Primary" OnClick="Filter" StartIcon="@Icons.Material.Filled.Search">جستجو</MudButton>
-        <MudButton Variant="Variant.Outlined" OnClick="Reset" StartIcon="@Icons.Material.Filled.RestartAlt">پاک‌کردن</MudButton>
+        <MudButton data-clear Variant="Variant.Outlined" OnClick="Reset" StartIcon="@Icons.Material.Filled.RestartAlt">پاک‌کردن</MudButton>
     </MudStack>
     @if (error is not null) { <MudAlert Severity="Severity.Error" data-list-error>@PersianDigits.Format(error)</MudAlert> }
     @if (loadError is not null) { <MudAlert Severity="Severity.Error" data-load-error>@PersianDigits.Format(loadError)</MudAlert> }
@@ -82,7 +82,8 @@ else
         </div>
     }
     <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" LoadErrorProvider="() => lastLoadError" RowClicked="row => OpenRow(row)" EditRequested="OpenEditRow" CopyRequested="RequestCopyRow" DeleteRequested="RequestDeleteRow" Selectable="true" BulkDeleteRequested="RequestBulkDelete" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols"
-                 GridKey="sales-order-list" CaptureFilters="CaptureListViewFilters" ApplyFilters="ApplyListViewFilters" IsPinned="@IsPinned" TogglePinRequested="TogglePinRowAsync">        <Columns>
+                 GridKey="sales-order-list" CaptureFilters="CaptureListViewFilters" ApplyFilters="ApplyListViewFilters" IsPinned="@IsPinned" TogglePinRequested="TogglePinRowAsync"
+                 ColumnFilters="ColumnFilterDefs" FilterValues="FilterValues" FilterApplied="HandleFilterApplied" ClearAllFiltersRequested="HandleClearAllFilters" FacetLoader="LoadFacetAsync">        <Columns>
             <PropertyColumn T="SalesOrderListRow" TProperty="string" Property="x => x.OrderNumber" Title="شماره سفارش" SortBy="x => x.OrderNumber">
                 <CellTemplate><bdi class="sales-order-number">@PersianDigits.Format(context.Item.OrderNumber)</bdi></CellTemplate>
             </PropertyColumn>
@@ -127,12 +128,158 @@ else
     private IReadOnlyList<SalesLookup> customers = [], groups = [];
     private SalesConfiguration config = new([], [], []);
     private long? customerId, groupId;
+    private int? statusId;
+    private string? number, error, loadError, lastLoadError;
+    private string numberOp = "contains";
+    private string dateOp = "";
+    private string? qtyOp;
+    private decimal? qtyValue, qtyValue2;
+    private DateTime? from, to;
     private int customerFilterVersion, groupFilterVersion;
     private string CustomerFilterKey => $"customer-{customerFilterVersion}";
     private string GroupFilterKey => $"group-{groupFilterVersion}";
     private void ResetFilterPickers() { customerFilterVersion++; groupFilterVersion++; }
-    private string? number, error, loadError, lastLoadError;
-    private DateTime? from, to;
+
+    // ERP-074: canonical column-filter definitions rendered as icons in the header row (checkbox/actions columns have none).
+    private static readonly IReadOnlyList<ErpGridColumnFilter> ColumnFilterDefs =
+    [
+        new("شماره سفارش", "orderNumber", ErpFilterKind.Text, ErpFilterWire.TextOperators),
+        new("مشتری", "customerId", ErpFilterKind.Lookup, ["equals"], FacetField: "customer"),
+        new("گروه کالا", "groupId", ErpFilterKind.Lookup, ["equals"], FacetField: "group"),
+        new("تاریخ سفارش", "orderDate", ErpFilterKind.Date, ErpFilterWire.DateOperators),
+        new("جمع مقدار", "totalQuantity", ErpFilterKind.Decimal, ErpFilterWire.DecimalOperators),
+        new("وضعیت", "statusId", ErpFilterKind.Lookup, ["equals"], FacetField: "status")
+    ];
+
+    /// <summary>state واحد فیلترها: فیلترهای بیرونی و آیکن‌های هدر هر دو از همین مقادیر canonical پر می‌شوند.</summary>
+    private IReadOnlyList<ErpGridFilterValue> FilterValues
+    {
+        get
+        {
+            var list = new List<ErpGridFilterValue>();
+            if (!string.IsNullOrWhiteSpace(number)) list.Add(new("orderNumber", numberOp, SalesNumber.Normalize(number).Trim()));
+            if (customerId is { } c) list.Add(new("customerId", "equals", c.ToString(CultureInfo.InvariantCulture)));
+            if (groupId is { } g) list.Add(new("groupId", "equals", g.ToString(CultureInfo.InvariantCulture)));
+            if (DateFilter() is { } df) list.Add(df);
+            if (!string.IsNullOrWhiteSpace(qtyOp) && qtyValue is { } q)
+                list.Add(new("totalQuantity", qtyOp!, q.ToString(CultureInfo.InvariantCulture), qtyOp == "between" ? qtyValue2?.ToString(CultureInfo.InvariantCulture) : null));
+            if (statusId is { } st) list.Add(new("statusId", "equals", st.ToString(CultureInfo.InvariantCulture)));
+            return list;
+        }
+    }
+
+    private ErpGridFilterValue? DateFilter()
+    {
+        if (dateOp == "equals" && from is { } eq) return new("orderDate", "equals", ErpFilterWire.DateWire(eq));
+        if (from is { } f && to is { } t) return new("orderDate", "between", ErpFilterWire.DateWire(f), ErpFilterWire.DateWire(t));
+        if (from is { } f2 && dateOp != "lessOrEqual") return new("orderDate", "greaterOrEqual", ErpFilterWire.DateWire(f2));
+        if (to is { } t2) return new("orderDate", "lessOrEqual", ErpFilterWire.DateWire(t2));
+        return null;
+    }
+
+    private async Task HandleFilterApplied(ErpFilterChange change)
+    {
+        var v = change.Value;
+        switch (change.Field)
+        {
+            case "orderNumber":
+                number = v?.Value; numberOp = v?.Operator ?? "contains"; break;
+            case "customerId":
+                customerId = v is { } cv && long.TryParse(cv.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var cid) ? cid : null; break;
+            case "groupId":
+                groupId = v is { } gv && long.TryParse(gv.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var gid) ? gid : null; break;
+            case "statusId":
+                statusId = v is { } sv && int.TryParse(sv.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sid) ? sid : null; break;
+            case "totalQuantity":
+                qtyOp = v?.Operator;
+                qtyValue = v is { } qv && decimal.TryParse(qv.Value, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var q) ? q : null;
+                qtyValue2 = v is { } q2 && decimal.TryParse(q2.Value2, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var qq) ? qq : null;
+                break;
+            case "orderDate":
+                dateOp = v?.Operator ?? ""; from = null; to = null;
+                if (v is { } dv)
+                {
+                    if (DateTime.TryParseExact(dv.Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fdt)) from = fdt;
+                    if (dv.Operator == "between" && DateTime.TryParseExact(dv.Value2, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var tdt)) to = tdt;
+                }
+                break;
+        }
+        error = null;
+        ResetFilterPickers();
+        StateHasChanged();
+        await ReloadFromFirstPageAsync();
+    }
+
+    private async Task HandleClearAllFilters()
+    {
+        ClearAllFilterState();
+        ResetFilterPickers();
+        StateHasChanged();
+        await ReloadFromFirstPageAsync();
+    }
+
+    private void ClearAllFilterState()
+    {
+        number = null; numberOp = "contains"; customerId = null; groupId = null; statusId = null;
+        qtyOp = null; qtyValue = null; qtyValue2 = null;
+        from = null; to = null; dateOp = "";
+    }
+
+    private async Task ReloadFromFirstPageAsync()
+    {
+        if (grid?.Instance is { } g) { g.NavigateTo(Page.First); await g.ReloadServerData(); }
+    }
+
+    private async Task<ErpFacetResult?> LoadFacetAsync(string facetField, string? search, string? currentWire, int page)
+    {
+        try
+        {
+            const int pageSize = 30;
+            var basePath = $"/api/sales/orders/facets?field={Uri.EscapeDataString(facetField)}&page={page}&pageSize={pageSize}";
+            if (!string.IsNullOrWhiteSpace(currentWire)) basePath += "&filters=" + Uri.EscapeDataString(currentWire);
+            if (facetField == "group" && !string.IsNullOrWhiteSpace(search))
+            {
+                // Orders keep only the group id (no name snapshot); search names/codes against the group lookup,
+                // then fetch the distinct counts of the matching ids from the server facet (never the whole master as options).
+                var term = SalesNumber.Normalize(search).Trim();
+                var matching = groups.Where(x => SalesNumber.Normalize(x.Title).Contains(term, StringComparison.CurrentCultureIgnoreCase)
+                    || SalesNumber.Normalize(x.Code ?? "").Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || x.Id.ToString(CultureInfo.InvariantCulture).Contains(term, StringComparison.Ordinal)).Select(x => x.Id).Take(40).ToList();
+                if (matching.Count == 0) return new ErpFacetResult([], 0);
+                var merged = new List<SalesOrderFacetItem>();
+                foreach (var gid in matching)
+                {
+                    var part = await Api.GetAsync<SalesOrderFacetPage>(basePath + "&search=" + gid.ToString(CultureInfo.InvariantCulture));
+                    merged.AddRange(part.Items);
+                }
+                var ordered = merged.Where(x => x.Count > 0).OrderByDescending(x => x.Count).ThenBy(x => x.Id).ToList();
+                return new ErpFacetResult(ordered.Select(x => new ErpFacetItem(x.Id, FacetLabel(facetField, x), x.Count)).ToList(), ordered.Count);
+            }
+            var path = basePath;
+            if (!string.IsNullOrWhiteSpace(search)) path += "&search=" + Uri.EscapeDataString(ErpFilterWire.NormalizeDigits(search).Trim());
+            var result = await Api.GetAsync<SalesOrderFacetPage>(path);
+            return new ErpFacetResult(result.Items.Select(x => new ErpFacetItem(x.Id, FacetLabel(facetField, x), x.Count)).ToList(), result.Total);
+        }
+        catch (Exception e)
+        {
+            var message = ErpErrorText.UserMessage(e);
+            if (message is not null) error = message;
+            return null;
+        }
+    }
+
+    private string FacetLabel(string facetField, SalesOrderFacetItem item)
+    {
+        if (facetField == "group")
+        {
+            var match = groups.FirstOrDefault(x => x.Id == item.Id);
+            if (match is not null && !string.IsNullOrWhiteSpace(match.Title)) return LookupText(match);
+            if (!string.IsNullOrWhiteSpace(item.Label)) return item.Label;
+            return $"گروه {item.Id.ToString(CultureInfo.InvariantCulture)} — نام گروه در فهرست در دسترس نیست";
+        }
+        if (!string.IsNullOrWhiteSpace(item.Label)) return item.Label;
+        return facetField == "customer" ? $"مشتری {item.Id.ToString(CultureInfo.InvariantCulture)}" : $"وضعیت {item.Id.ToString(CultureInfo.InvariantCulture)}";
+    }
     private int? selectedId;
     private bool edit, copy;
     private SalesOrderListRow? pendingDelete;
@@ -316,6 +463,10 @@ else
     private IReadOnlyDictionary<string, string>? CaptureListViewFilters()
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        var wire = ErpFilterWire.ToWire(FilterValues);
+        // نسخهٔ جدید: سیم canonical کامل فیلترها (همهٔ ستون‌ها/عملگرها)
+        if (wire is not null) result["filters"] = wire;
+        // کلیدهای قدیمی برای سازگاری با نماها/کلاینت‌های قبلی
         if (!string.IsNullOrWhiteSpace(number)) result["orderNumber"] = SalesNumber.Normalize(number).Trim();
         if (customerId is { } c) result["customerId"] = c.ToString(CultureInfo.InvariantCulture);
         if (groupId is { } g) result["groupId"] = g.ToString(CultureInfo.InvariantCulture);
@@ -326,11 +477,43 @@ else
 
     private Task ApplyListViewFilters(IReadOnlyDictionary<string, string> filters)
     {
-        number = filters.TryGetValue("orderNumber", out var n) && !string.IsNullOrWhiteSpace(n) ? n : null;
-        customerId = filters.TryGetValue("customerId", out var c) && long.TryParse(c, NumberStyles.Integer, CultureInfo.InvariantCulture, out var cv) ? cv : null;
-        groupId = filters.TryGetValue("groupId", out var g) && long.TryParse(g, NumberStyles.Integer, CultureInfo.InvariantCulture, out var gv) ? gv : null;
-        from = filters.TryGetValue("dateFrom", out var f) && DateTime.TryParseExact(f, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fv) ? fv : null;
-        to = filters.TryGetValue("dateTo", out var t) && DateTime.TryParseExact(t, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var tv) ? tv : null;
+        ClearAllFilterState();
+        if (filters.TryGetValue("filters", out var wire) && !string.IsNullOrWhiteSpace(wire))
+        {
+            foreach (var f in ErpFilterWire.Parse(wire))
+            {
+                switch (f.Field)
+                {
+                    case "orderNumber":
+                        number = f.Value; numberOp = f.Operator; break;
+                    case "customerId":
+                        customerId = long.TryParse(f.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var cid) ? cid : null; break;
+                    case "groupId":
+                        groupId = long.TryParse(f.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var gid) ? gid : null; break;
+                    case "statusId":
+                        statusId = int.TryParse(f.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sid) ? sid : null; break;
+                    case "orderDate":
+                        dateOp = f.Operator;
+                        from = DateTime.TryParseExact(f.Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fdt) ? fdt : null;
+                        to = f.Operator == "between" && DateTime.TryParseExact(f.Value2, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var tdt) ? tdt : null;
+                        break;
+                    case "totalQuantity":
+                        qtyOp = f.Operator;
+                        qtyValue = decimal.TryParse(f.Value, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var q) ? q : null;
+                        qtyValue2 = decimal.TryParse(f.Value2, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var q2) ? q2 : null;
+                        break;
+                }
+            }
+        }
+        else
+        {
+            // سازگاری با نمای ذخیره‌شدهٔ قدیمی (بدون کلید filters)
+            number = filters.TryGetValue("orderNumber", out var n) && !string.IsNullOrWhiteSpace(n) ? n : null;
+            customerId = filters.TryGetValue("customerId", out var c) && long.TryParse(c, NumberStyles.Integer, CultureInfo.InvariantCulture, out var cv) ? cv : null;
+            groupId = filters.TryGetValue("groupId", out var g) && long.TryParse(g, NumberStyles.Integer, CultureInfo.InvariantCulture, out var gv) ? gv : null;
+            from = filters.TryGetValue("dateFrom", out var f) && DateTime.TryParseExact(f, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var fv) ? fv : null;
+            to = filters.TryGetValue("dateTo", out var t) && DateTime.TryParseExact(t, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var tv) ? tv : null;
+        }
         ResetFilterPickers();
         // Invoked by ErpDataGrid through a plain delegate (not an EventCallback): re-render so filter inputs show applied values.
         StateHasChanged();
@@ -354,6 +537,8 @@ else
             if (!string.IsNullOrWhiteSpace(number)) path += "&orderNumber=" + Uri.EscapeDataString(SalesNumber.Normalize(number));
             if (from is { } f) path += "&dateFrom=" + f.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             if (to is { } t) path += "&dateTo=" + t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            // قرارداد تایپ‌دار allowlist (همان state واحد فیلترها؛ خروجی/export هم از همین مسیر استفاده می‌کند)
+            if (ErpFilterWire.ToWire(FilterValues) is { } wire) path += "&filters=" + Uri.EscapeDataString(wire);
             var result = await Api.GetAsync<SalesOrderPage>(path, ct);
             return new() { Items = result.Items, TotalItems = result.TotalCount };
         }
@@ -372,7 +557,7 @@ else
         }
     }
     private async Task Filter() { if (grid?.Instance is { } g) { g.NavigateTo(Page.First); await g.ReloadServerData(); } }
-    private async Task Reset() { number = null; customerId = null; groupId = null; from = null; to = null; ResetFilterPickers(); await Filter(); }
+    private async Task Reset() { ClearAllFilterState(); ResetFilterPickers(); await Filter(); }
     private async Task ConfirmDeleteAsync(SalesOrderListRow row)
     {
         pendingDelete = null;
