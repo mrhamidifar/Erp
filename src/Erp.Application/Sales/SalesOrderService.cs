@@ -18,6 +18,8 @@ public sealed class SalesConflictException(string message) : Exception(message);
 public interface ISalesOrderStore
 {
     Task<SalesOrderPage> ListAsync(SalesOrderListRequest request, CancellationToken cancellationToken);
+    /// <summary>ERP-074: سرورساید facet مقادیر متمایز ستون از سفارش‌های مجاز (بدون حذف‌شده‌ها)، با اعمال سایر فیلترهای فعال.</summary>
+    Task<SalesOrderFacetPage> FacetsAsync(SalesOrderFacetRequest request, CancellationToken cancellationToken);
     Task<SalesConfiguration> GetConfigurationAsync(CancellationToken cancellationToken);
     Task<bool> OrderNumberExistsAsync(string number, CancellationToken cancellationToken);
     Task AddAsync(SalesOrder order, CancellationToken cancellationToken);

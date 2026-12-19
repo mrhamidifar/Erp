@@ -21,6 +21,8 @@ public sealed class SalesOrderStore(SalesDbContext db, IConfiguration configurat
         if (!string.IsNullOrWhiteSpace(request.OrderNumber)) query = query.Where(x => x.OrderNumber.Contains(request.OrderNumber.Trim()));
         if (request.DateFrom is { } from) query = query.Where(x => x.OrderDate >= from);
         if (request.DateTo is { } to) query = query.Where(x => x.OrderDate <= to);
+        var typedFilters = SalesOrderFilterContract.Parse(request.Filters);
+        query = ApplyFilters(query, typedFilters);
         var count = await query.CountAsync(cancellationToken);
         var sorted = (request.SortBy, request.Descending) switch
         {
@@ -39,6 +41,118 @@ public sealed class SalesOrderStore(SalesDbContext db, IConfiguration configurat
                 x.OrderDate, x.OrderStatusId, x.Items.Sum(i => i.Quantity))).ToListAsync(cancellationToken);
         return new(items, count, request.Page, request.PageSize);
     }
+
+    /// <summary>ERP-074: مقادیر متمایز ستون از همان جدول سفارش‌های مجاز (soft-deleted حذف شده)؛ فیلتر خود ستون کنار گذاشته می‌شود و سایر فیلترها اعمال می‌شوند.</summary>
+    public async Task<SalesOrderFacetPage> FacetsAsync(SalesOrderFacetRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Page < 1 || request.PageSize is < 1 or > 50 || request.Page > 100000)
+            throw new SalesValidationException("پارامترهای صفحه‌بندی facet نامعتبر است.");
+        var field = SalesOrderFilterContract.MapFacetField(request.Field);
+        var filters = SalesOrderFilterContract.WithoutField(SalesOrderFilterContract.Parse(request.Filters), field);
+        var query = ApplyFilters(db.Orders.AsNoTracking(), filters);
+        var search = SalesOrderFilterContract.NormalizeDigits(request.Search ?? "").Trim();
+        var hasSearch = search.Length > 0;
+        var skip = (request.Page - 1) * request.PageSize;
+        int total;
+        List<SalesOrderFacetItem> items;
+        if (field == SalesOrderFilterField.CustomerId)
+        {
+            var grouped = query.GroupBy(x => new { x.CustomerId, x.CustomerName }).Select(g => new { g.Key.CustomerId, g.Key.CustomerName, Count = g.Count() });
+            if (hasSearch)
+            {
+                var like = search;
+                grouped = grouped.Where(x => x.CustomerName.Contains(like) || x.CustomerId.ToString().Contains(like));
+            }
+            total = await grouped.CountAsync(cancellationToken);
+            var rows = await grouped.OrderByDescending(x => x.Count).ThenBy(x => x.CustomerName).ThenBy(x => x.CustomerId)
+                .Skip(skip).Take(request.PageSize).ToListAsync(cancellationToken);
+            items = rows.Select(x => new SalesOrderFacetItem(x.CustomerId, x.CustomerName, x.Count)).ToList();
+        }
+        else if (field == SalesOrderFilterField.GroupId)
+        {
+            var grouped = query.Where(x => x.HeaderProductGroupId != null).GroupBy(x => x.HeaderProductGroupId!.Value)
+                .Select(g => new { Id = g.Key, Count = g.Count() });
+            if (hasSearch)
+            {
+                if (!long.TryParse(search, out var searchId)) return new([], 0, request.Page, request.PageSize);
+                grouped = grouped.Where(x => x.Id == searchId);
+            }
+            total = await grouped.CountAsync(cancellationToken);
+            var rows = await grouped.OrderByDescending(x => x.Count).ThenBy(x => x.Id).Skip(skip).Take(request.PageSize).ToListAsync(cancellationToken);
+            items = rows.Select(x => new SalesOrderFacetItem(x.Id, "", x.Count)).ToList();
+        }
+        else
+        {
+            var grouped = query.GroupBy(x => x.OrderStatusId).Select(g => new { Id = (long)g.Key, Count = g.Count() });
+            var titles = await db.Statuses.AsNoTracking().ToDictionaryAsync(x => (long)x.Id, x => x.Title, cancellationToken);
+            var all = await grouped.ToListAsync(cancellationToken);
+            var joined = all.Select(x => new SalesOrderFacetItem(x.Id, titles.TryGetValue(x.Id, out var t) ? t : x.Id.ToString(CultureInfo.InvariantCulture), x.Count));
+            if (hasSearch) joined = joined.Where(x => x.Label.Contains(search) || x.Id.ToString(CultureInfo.InvariantCulture).Contains(search));
+            var ordered = joined.OrderByDescending(x => x.Count).ThenBy(x => x.Label).ToList();
+            total = ordered.Count;
+            items = ordered.Skip(skip).Take(request.PageSize).ToList();
+        }
+        return new(items, total, request.Page, request.PageSize);
+    }
+
+    private static IQueryable<SalesOrder> ApplyFilters(IQueryable<SalesOrder> query, IReadOnlyList<SalesOrderFilter> filters)
+    {
+        foreach (var f in filters)
+        {
+            switch (f.Field)
+            {
+                case SalesOrderFilterField.OrderNumber:
+                    query = f.Operator == SalesOrderFilterOperator.Equals
+                        ? query.Where(x => x.OrderNumber == f.Value)
+                        : query.Where(x => x.OrderNumber.Contains(f.Value));
+                    break;
+                case SalesOrderFilterField.CustomerId:
+                    var customerId = long.Parse(f.Value, CultureInfo.InvariantCulture);
+                    query = query.Where(x => x.CustomerId == customerId);
+                    break;
+                case SalesOrderFilterField.GroupId:
+                    var groupId = long.Parse(f.Value, CultureInfo.InvariantCulture);
+                    query = query.Where(x => x.HeaderProductGroupId == groupId);
+                    break;
+                case SalesOrderFilterField.StatusId:
+                    var statusId = int.Parse(f.Value, CultureInfo.InvariantCulture);
+                    query = query.Where(x => x.OrderStatusId == statusId);
+                    break;
+                case SalesOrderFilterField.OrderDate:
+                    var date = DateOnly.ParseExact(f.Value, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    query = f.Operator switch
+                    {
+                        SalesOrderFilterOperator.Equals => query.Where(x => x.OrderDate == date),
+                        SalesOrderFilterOperator.LessOrEqual => query.Where(x => x.OrderDate <= date),
+                        SalesOrderFilterOperator.GreaterOrEqual => query.Where(x => x.OrderDate >= date),
+                        SalesOrderFilterOperator.Between => BetweenDates(query, date, DateOnly.ParseExact(f.Value2!, "yyyy-MM-dd", CultureInfo.InvariantCulture)),
+                        _ => throw new SalesValidationException("فیلتر نامعتبر است.")
+                    };
+                    break;
+                case SalesOrderFilterField.TotalQuantity:
+                    var amount = decimal.Parse(f.Value, CultureInfo.InvariantCulture);
+                    query = f.Operator switch
+                    {
+                        SalesOrderFilterOperator.Equals => query.Where(x => x.Items.Sum(i => i.Quantity) == amount),
+                        SalesOrderFilterOperator.LessThan => query.Where(x => x.Items.Sum(i => i.Quantity) < amount),
+                        SalesOrderFilterOperator.LessOrEqual => query.Where(x => x.Items.Sum(i => i.Quantity) <= amount),
+                        SalesOrderFilterOperator.GreaterThan => query.Where(x => x.Items.Sum(i => i.Quantity) > amount),
+                        SalesOrderFilterOperator.GreaterOrEqual => query.Where(x => x.Items.Sum(i => i.Quantity) >= amount),
+                        SalesOrderFilterOperator.Between => BetweenQuantity(query, amount, decimal.Parse(f.Value2!, CultureInfo.InvariantCulture)),
+                        _ => throw new SalesValidationException("فیلتر نامعتبر است.")
+                    };
+                    break;
+                default:
+                    throw new SalesValidationException("فیلتر نامعتبر است.");
+            }
+        }
+        return query;
+
+    }
+
+    private static IQueryable<SalesOrder> BetweenDates(IQueryable<SalesOrder> q, DateOnly low, DateOnly high) => q.Where(x => x.OrderDate >= low && x.OrderDate <= high);
+    private static IQueryable<SalesOrder> BetweenQuantity(IQueryable<SalesOrder> q, decimal low, decimal high) =>
+        q.Where(x => x.Items.Sum(i => i.Quantity) >= low && x.Items.Sum(i => i.Quantity) <= high);
 
     public async Task<SalesConfiguration> GetConfigurationAsync(CancellationToken cancellationToken) => new(
         await db.SalesTypes.Select(x => new SalesLookup(x.Id, x.Title)).ToListAsync(cancellationToken),
