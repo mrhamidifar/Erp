@@ -189,13 +189,13 @@
         var succeeded = false;
         try
         {
-            customers = await Api.GetAsync<List<SalesLookup>>("/api/sales/customers?state=2");
-            groups = await Api.GetAsync<List<SalesLookup>>("/api/sales/product-groups?groupingId=576");
-            config = await Api.GetAsync<SalesConfiguration>("/api/sales/configuration");
+            customers = await Api.GetCustomersAsync();
+            groups = await Api.GetProductGroupsAsync();
+            config = await Api.GetConfigurationAsync();
             loaded = true;
             if (OrderId is { } id)
             {
-                await DisplayAsync(await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{id}"));
+                await DisplayAsync(await Api.GetOrderAsync(id));
                 if (CopyAsNew) ClearForCopy();
             }
             if (StartEditable && !CopyAsNew) editMode = true;
@@ -253,7 +253,7 @@
         if (value is null) return;
         try
         {
-            var result = await Api.GetAsync<List<SalesProductLookup>>($"/api/sales/product-groups/{value.Value}/products?groupingId=576");
+            var result = await Api.GetProductsInGroupAsync(value.Value);
             if (groupVersion == version) products = result;
         }
         catch (Exception e) { if (groupVersion == version) productsError = ErpErrorText.UserMessageOrTimeout(e); }
@@ -281,7 +281,7 @@
         if (editMode && OrderId is { } id)
         {
             busy = true; error = null;
-            try { await DisplayAsync(await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{id}")); editMode = false; }
+            try { await DisplayAsync(await Api.GetOrderAsync(id)); editMode = false; }
             catch (Exception e) { error = ErpErrorText.UserMessageOrTimeout(e); }
             finally { busy = false; }
             return;
@@ -305,7 +305,7 @@
             {
                 var updated = await Api.UpdateAsync(id, new(customer!.Id, DateOnly.FromDateTime(date!.Value), salesTypeId!.Value, notes,
                     rows.Select(x => new SalesOrderItemRequest(x.Product!.Id, x.Quantity, (int)x.Product.UnitId, x.Notes, x.ItemId)).ToList(), groupId!.Value));
-                var readback = await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{updated.Id}");
+                var readback = await Api.GetOrderAsync(updated.Id);
                 await DisplayAsync(readback);
                 editMode = false;
                 dirty = false;
@@ -317,7 +317,7 @@
                 var created = await Api.CreateAsync(new(number, customer!.Id, DateOnly.FromDateTime(date!.Value), salesTypeId!.Value, notes,
                     rows.Select(x => new SalesOrderItemRequest(x.Product!.Id, x.Quantity, (int)x.Product.UnitId, x.Notes)).ToList(), groupId!.Value));
                 saved = created; // A successful POST must never become resubmittable if subsequent GET fails.
-                var readback = await Api.GetAsync<SalesOrderResponse>($"/api/sales/orders/{created.Id}");
+                var readback = await Api.GetOrderAsync(created.Id);
                 await DisplayAsync(readback);
                 dirty = false;
                 success = $"سفارش {PersianDigits.Format(readback.OrderNumber)} — اطلاعات ثبت‌شده";

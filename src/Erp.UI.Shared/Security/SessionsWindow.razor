@@ -60,12 +60,12 @@
     private async Task Reload() { if (grid?.Instance is { } g) await g.ReloadServerData(); }
     private async Task Revoke(SessionResponse row)
     {
-        try { await Api.SendAsync(HttpMethod.Delete, "/api/security/sessions/" + row.Id); if (row.IsCurrent) Navigation.NavigateTo("/logout", true); else if (grid?.Instance is { } g) await g.ReloadServerData(); }
+        try { await Api.RevokeSessionAsync(row.Id); if (row.IsCurrent) Navigation.NavigateTo("/logout", true); else if (grid?.Instance is { } g) await g.ReloadServerData(); }
         catch (Exception ex) { error = ex.Message; }
     }
     private async Task LogoutAll()
     {
-        try { await Api.SendAsync(HttpMethod.Post, "/api/auth/logout-all"); Navigation.NavigateTo("/logout", true); }
+        try { await Api.LogoutAllAsync(); Navigation.NavigateTo("/logout", true); }
         catch (Exception ex) { error = ex.Message; }
     }
 }

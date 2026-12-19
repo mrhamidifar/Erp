@@ -4,6 +4,7 @@
 @using Erp.UI.Shared.Export
 @using Erp.UI.Shared.Forms
 @using System.Globalization
+@using Erp.Contracts.Formatting
 @inject IJSRuntime JS
 @inject IServiceProvider Services
 @using Microsoft.Extensions.DependencyInjection
@@ -273,7 +274,7 @@
     /// <summary>پاک‌کردن همهٔ فیلترهای ستونی (میزبان state واحد را پاک می‌کند).</summary>
     [Parameter] public EventCallback ClearAllFiltersRequested { get; set; }
     /// <summary>بارگذاری facet سمت سرور: (facetField, search, currentWire, page) — فیلتر خود ستون در سرور حذف می‌شود.</summary>
-    [Parameter] public Func<string, string?, string?, int, Task<ErpFacetResult?>>? FacetLoader { get; set; }
+    [Parameter] public Func<string, string?, string?, int, CancellationToken, Task<ErpFacetResult?>>? FacetLoader { get; set; }
     /// <summary>پین/علاقه‌مندی رکورد (ERP-074 / QC07).</summary>
     [Parameter] public Func<T, bool>? IsPinned { get; set; }
     [Parameter] public Func<T, Task>? TogglePinRequested { get; set; }
@@ -869,6 +870,8 @@
     private int facetPage = 1;
     private string facetSearch = "";
     private string? facetError, filterError;
+    private CancellationTokenSource? facetCts;
+    private int facetVersion;
     private bool headersDirty, headersApplied;
     private string? _lastHeaderWire;
     private string lastSortSignature = "";
@@ -1020,16 +1023,30 @@
 
     private void CloseFilterPopup()
     {
+        CancelFacetSearch();
         openFilter = null;
         filterError = null;
         facetError = null;
         StateHasChanged();
     }
 
+    private void CancelFacetSearch()
+    {
+        facetCts?.Cancel();
+        facetCts?.Dispose();
+        facetCts = null;
+        facetVersion++;
+    }
+
     private async Task SearchFacetsAsync(string? search)
     {
         if (openFilter is not { } def || def.Kind != ErpFilterKind.Lookup || def.FacetField is null) return;
         facetSearch = search ?? "";
+        CancelFacetSearch();
+        var cts = new CancellationTokenSource();
+        facetCts = cts;
+        var version = ++facetVersion;
+        var token = cts.Token;
         facetLoading = true;
         facetError = null;
         StateHasChanged();
@@ -1042,7 +1059,8 @@
                 return;
             }
             facetPage = 1;
-            var result = await FacetLoader(def.FacetField, facetSearch, ErpFilterWire.ToWire(FilterValues), facetPage);
+            var result = await FacetLoader(def.FacetField, facetSearch, ErpFilterWire.ToWire(FilterValues), facetPage, token);
+            if (version != facetVersion || token.IsCancellationRequested) return;
             if (result is null)
             {
                 facetError = "دریافت مقادیر فیلتر انجام نشد.";
@@ -1054,15 +1072,23 @@
             if (editFacetId is { } id)
                 editFacetLabel = facetItems.FirstOrDefault(x => x.Id == id)?.Label ?? editFacetLabel;
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return;
+        }
         catch (Exception)
         {
+            if (version != facetVersion) return;
             facetError = "دریافت مقادیر فیلتر انجام نشد.";
             facetItems = []; facetTotal = 0;
         }
         finally
         {
-            facetLoading = false;
-            StateHasChanged();
+            if (version == facetVersion)
+            {
+                facetLoading = false;
+                StateHasChanged();
+            }
         }
     }
 
@@ -1073,16 +1099,23 @@
         facetLoadingMore = true;
         facetError = null;
         StateHasChanged();
+        var token = facetCts?.Token ?? CancellationToken.None;
+        var version = facetVersion;
         try
         {
             var next = facetPage + 1;
-            var result = await FacetLoader(def.FacetField, facetSearch, ErpFilterWire.ToWire(FilterValues), next);
+            var result = await FacetLoader(def.FacetField, facetSearch, ErpFilterWire.ToWire(FilterValues), next, token);
+            if (version != facetVersion || token.IsCancellationRequested) return;
             if (result is null) { facetError = "دریافت مقادیر فیلتر انجام نشد."; return; }
             facetPage = next;
             facetTotal = result.Total;
             facetItems = [.. facetItems, .. result.Items.Where(x => facetItems.All(y => y.Id != x.Id))];
         }
-        catch (Exception) { facetError = "دریافت مقادیر فیلتر انجام نشد."; }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception) { if (version == facetVersion) facetError = "دریافت مقادیر فیلتر انجام نشد."; }
         finally { facetLoadingMore = false; StateHasChanged(); }
     }
 
@@ -1189,5 +1222,5 @@
         }
     }
 
-    public void Dispose() => objectRef?.Dispose();
+    public void Dispose() { facetCts?.Cancel(); facetCts?.Dispose(); objectRef?.Dispose(); }
 }

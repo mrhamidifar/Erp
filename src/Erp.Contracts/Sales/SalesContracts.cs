@@ -12,7 +12,22 @@ public sealed record SalesOrderItemResponse(int Id, long ProductId, decimal Quan
 public sealed record SalesOrderResponse(int Id, string OrderNumber, long CustomerId, DateOnly OrderDate, int SalesTypeId, int OrderStatusId, long? RahkaranProformaId, string? Notes, IReadOnlyList<SalesOrderItemResponse> Items, long? HeaderProductGroupId = null);
 public interface ISalesApi
 {
+    /// <summary>Low-level transport used by typed methods/tests; UI pages must call typed methods below.</summary>
     Task<T> GetAsync<T>(string path, CancellationToken cancellationToken = default);
+    Task<SalesOrderResponse> GetOrderAsync(int id, CancellationToken cancellationToken = default) =>
+        GetAsync<SalesOrderResponse>(SalesApiRoutes.Order(id), cancellationToken);
+    Task<SalesOrderPage> GetOrdersAsync(SalesOrderListRequest request, CancellationToken cancellationToken = default) =>
+        GetAsync<SalesOrderPage>(SalesApiRoutes.Orders(request), cancellationToken);
+    Task<SalesOrderFacetPage> GetFacetsAsync(SalesOrderFacetRequest request, CancellationToken cancellationToken = default) =>
+        GetAsync<SalesOrderFacetPage>(SalesApiRoutes.Facets(request), cancellationToken);
+    Task<IReadOnlyList<SalesLookup>> GetCustomersAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<IReadOnlyList<SalesLookup>>(SalesApiRoutes.Customers(), cancellationToken);
+    Task<IReadOnlyList<SalesLookup>> GetProductGroupsAsync(int groupingId = SalesApiRoutes.DefaultGroupingId, CancellationToken cancellationToken = default) =>
+        GetAsync<IReadOnlyList<SalesLookup>>(SalesApiRoutes.ProductGroups(groupingId), cancellationToken);
+    Task<IReadOnlyList<SalesProductLookup>> GetProductsInGroupAsync(long groupId, int groupingId = SalesApiRoutes.DefaultGroupingId, CancellationToken cancellationToken = default) =>
+        GetAsync<IReadOnlyList<SalesProductLookup>>(SalesApiRoutes.ProductsInGroup(groupId, groupingId), cancellationToken);
+    Task<SalesConfiguration> GetConfigurationAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<SalesConfiguration>(SalesApiRoutes.Configuration, cancellationToken);
     Task<SalesOrderResponse> CreateAsync(CreateSalesOrderRequest request, CancellationToken cancellationToken = default);
     Task<SalesOrderResponse> UpdateAsync(int id, UpdateSalesOrderRequest request, CancellationToken cancellationToken = default);
     Task DeleteAsync(int id, CancellationToken cancellationToken = default);

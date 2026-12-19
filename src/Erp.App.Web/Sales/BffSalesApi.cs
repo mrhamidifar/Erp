@@ -10,6 +10,21 @@ public sealed class BffSalesApi(BffApiClient api) : ISalesApi
         if (!result.Success || result.Value is null) throw Failure("دریافت اطلاعات", result.StatusCode, result.ErrorCode);
         return result.Value;
     }
+    public Task<SalesOrderResponse> GetOrderAsync(int id, CancellationToken cancellationToken = default) =>
+        GetAsync<SalesOrderResponse>(SalesApiRoutes.Order(id), cancellationToken);
+    public Task<SalesOrderPage> GetOrdersAsync(SalesOrderListRequest request, CancellationToken cancellationToken = default) =>
+        GetAsync<SalesOrderPage>(SalesApiRoutes.Orders(request), cancellationToken);
+    public Task<SalesOrderFacetPage> GetFacetsAsync(SalesOrderFacetRequest request, CancellationToken cancellationToken = default) =>
+        GetAsync<SalesOrderFacetPage>(SalesApiRoutes.Facets(request), cancellationToken);
+    public Task<IReadOnlyList<SalesLookup>> GetCustomersAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<IReadOnlyList<SalesLookup>>(SalesApiRoutes.Customers(), cancellationToken);
+    public Task<IReadOnlyList<SalesLookup>> GetProductGroupsAsync(int groupingId = SalesApiRoutes.DefaultGroupingId, CancellationToken cancellationToken = default) =>
+        GetAsync<IReadOnlyList<SalesLookup>>(SalesApiRoutes.ProductGroups(groupingId), cancellationToken);
+    public Task<IReadOnlyList<SalesProductLookup>> GetProductsInGroupAsync(long groupId, int groupingId = SalesApiRoutes.DefaultGroupingId, CancellationToken cancellationToken = default) =>
+        GetAsync<IReadOnlyList<SalesProductLookup>>(SalesApiRoutes.ProductsInGroup(groupId, groupingId), cancellationToken);
+    public Task<SalesConfiguration> GetConfigurationAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<SalesConfiguration>(SalesApiRoutes.Configuration, cancellationToken);
+
     public async Task<SalesOrderResponse> CreateAsync(CreateSalesOrderRequest request, CancellationToken cancellationToken = default)
     {
         var result = await api.SendAsync<SalesOrderResponse>(HttpMethod.Post, "/api/sales/orders", request, cancellationToken);

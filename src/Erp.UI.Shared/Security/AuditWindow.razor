@@ -45,15 +45,20 @@
     private string userName = "", status = "all";
     private string? error, csv;
     private bool CanExport => CurrentUser.HasPermission("security.audit.login_audit.main.export");
-    private string Query => "?userName=" + Uri.EscapeDataString(userName) + (status == "all" ? "" : "&succeeded=" + status) + (from is null ? "" : "&from=" + Uri.EscapeDataString(new DateTimeOffset(from.Value).ToString("O"))) + (to is null ? "" : "&to=" + Uri.EscapeDataString(new DateTimeOffset(to.Value.Date.AddDays(1).AddTicks(-1)).ToString("O")));
+    private AuditQuery Audit(int page, int pageSize) => new(
+        from is null ? null : new DateTimeOffset(from.Value),
+        to is null ? null : new DateTimeOffset(to.Value.Date.AddDays(1).AddTicks(-1)),
+        userName,
+        status switch { "true" => true, "false" => false, _ => null },
+        page,
+        pageSize);
     protected override Task OnInitializedAsync() => Task.CompletedTask;
     private async Task<GridData<LoginAuditDto>> LoadAudit(GridState<LoginAuditDto> state, CancellationToken ct)
     {
         try
         {
             error = null;
-            var path = "/api/security/audit" + Query + "&page=" + (state.Page + 1) + "&pageSize=" + state.PageSize;
-            var result = await Api.GetAsync<PagedResult<LoginAuditDto>>(path, ct);
+            var result = await Api.GetAuditAsync(Audit(state.Page + 1, state.PageSize), ct);
             return new() { Items = result.Items, TotalItems = result.Total };
         }
         catch (Exception ex) { error = ex.Message; return new() { Items = [], TotalItems = 0 }; }
@@ -61,7 +66,7 @@
     private async Task Search() { if (grid?.Instance is { } g) { g.NavigateTo(Page.First); await g.ReloadServerData(); } }
     private async Task Export()
     {
-        try { csv = await Api.ExportAuditAsync(Query); }
+        try { csv = await Api.ExportAuditAsync(Audit(1, 25)); }
         catch (Exception ex) { error = ex.Message; }
     }
 }

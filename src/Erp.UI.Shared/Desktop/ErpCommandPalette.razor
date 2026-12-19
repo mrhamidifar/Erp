@@ -94,19 +94,19 @@
         if (!windows.Any(d => d.Code == "sales-order")) return;
         try
         {
-            var latin = new string(term.Select(c => c is >= '۰' and <= '۹' ? (char)('0' + (c - '۰')) : c).ToArray());
+            var latin = Erp.Contracts.Formatting.ErpTextNormalizer.NormalizeDigits(term);
             if (latin.All(char.IsDigit))
             {
-                var page = await api.GetAsync<SalesOrderPage>($"/api/sales/orders?orderNumber={Uri.EscapeDataString(latin)}&page=1&pageSize=5");
+                var page = await api.GetOrdersAsync(new SalesOrderListRequest(Page: 1, PageSize: 5, OrderNumber: latin));
                 AddHits(page);
             }
             else
             {
-                customerCache ??= await api.GetAsync<List<SalesLookup>>("/api/sales/customers?state=2");
+                customerCache ??= (await api.GetCustomersAsync()).ToList();
                 var matches = customerCache.Where(c => (c.Title ?? "").Contains(term, StringComparison.CurrentCultureIgnoreCase) || (c.Code ?? "").Contains(term, StringComparison.OrdinalIgnoreCase)).Take(3).ToList();
                 foreach (var customer in matches)
                 {
-                    var page = await api.GetAsync<SalesOrderPage>($"/api/sales/orders?customerId={customer.Id}&page=1&pageSize=5");
+                    var page = await api.GetOrdersAsync(new SalesOrderListRequest(Page: 1, PageSize: 5, CustomerId: customer.Id));
                     AddHits(page);
                 }
             }

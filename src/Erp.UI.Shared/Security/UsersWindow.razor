@@ -80,15 +80,13 @@
     private bool active = true, mustChange = true, busy;
     private string? error;
     private bool Can(string action) => CurrentUser.HasPermission("security.users.user_list.main." + action);
-    protected override async Task OnInitializedAsync() { await Search(); if (Can("create") || Can("edit")) { try { roles = await Api.GetAsync<List<RoleListItem>>("/api/security/roles"); } catch (Exception ex) { error = ex.Message; } } }
+    protected override async Task OnInitializedAsync() { await Search(); if (Can("create") || Can("edit")) { try { roles = (await Api.GetRolesAsync()).ToList(); } catch (Exception ex) { error = ex.Message; } } }
     private async Task<GridData<UserListItem>> LoadUsers(GridState<UserListItem> state, CancellationToken ct)
     {
         try
         {
             error = null;
-            var page = state.Page + 1;
-            var path = page == 1 && search.Length == 0 ? "/api/security/users" : $"/api/security/users?page={page}&pageSize={state.PageSize}&search={Uri.EscapeDataString(search)}";
-            var result = await Api.GetAsync<PagedResult<UserListItem>>(path, ct);
+            var result = await Api.GetUsersAsync(search, state.Page + 1, state.PageSize, ct);
             return new() { Items = result.Items, TotalItems = result.Total };
         }
         catch (Exception ex) { error = ex.Message; return new() { Items = [], TotalItems = 0 }; }
@@ -100,23 +98,23 @@
     private async Task Save()
     {
         busy = true; error = null;
-        try { if (editing is { } id) await Api.SendAsync(HttpMethod.Put, "/api/security/users/" + id, new UpdateUserRequest(displayName, active, selectedRoles.ToArray())); else await Api.SendAsync(HttpMethod.Post, "/api/security/users", new CreateUserRequest(userName, displayName, password, selectedRoles.ToArray(), mustChange)); Clear(); if (grid?.Instance is { } g) await g.ReloadServerData(); }
+        try { if (editing is { } id) await Api.UpdateUserAsync(id, new UpdateUserRequest(displayName, active, selectedRoles.ToArray())); else await Api.CreateUserAsync(new CreateUserRequest(userName, displayName, password, selectedRoles.ToArray(), mustChange)); Clear(); if (grid?.Instance is { } g) await g.ReloadServerData(); }
         catch (Exception ex) { error = ex.Message; } finally { password = ""; busy = false; }
     }
     private async Task Reset()
     {
         busy = true; error = null;
-        try { await Api.SendAsync(HttpMethod.Post, $"/api/security/users/{resetId}/reset-password", new ResetPasswordRequest(password, mustChange)); Clear(); if (grid?.Instance is { } g) await g.ReloadServerData(); }
+        try { await Api.ResetUserPasswordAsync(resetId!.Value, new ResetPasswordRequest(password, mustChange)); Clear(); if (grid?.Instance is { } g) await g.ReloadServerData(); }
         catch (Exception ex) { error = ex.Message; } finally { password = ""; busy = false; }
     }
     private async Task Toggle(UserListItem row)
     {
-        try { await Api.SendAsync(HttpMethod.Post, $"/api/security/users/{row.Id}/toggle-active"); if (grid?.Instance is { } g) await g.ReloadServerData(); }
+        try { await Api.ToggleUserActiveAsync(row.Id); if (grid?.Instance is { } g) await g.ReloadServerData(); }
         catch (Exception ex) { error = ex.Message; }
     }
     private async Task Delete(UserListItem row)
     {
-        try { await Api.SendAsync(HttpMethod.Delete, "/api/security/users/" + row.Id); if (grid?.Instance is { } g) await g.ReloadServerData(); }
+        try { await Api.DeleteUserAsync(row.Id); if (grid?.Instance is { } g) await g.ReloadServerData(); }
         catch (Exception ex) { error = ex.Message; }
     }
 }

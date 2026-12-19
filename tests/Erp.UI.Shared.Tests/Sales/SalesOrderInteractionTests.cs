@@ -574,13 +574,18 @@ public sealed class SalesOrderInteractionTests
             new(67891, "052680001", 20001, "مشتری آزمایشی", 997, new(2026, 12, 13), 1, 2)
         ];
         public List<SalesProductLookup> Products { get; } = Enumerable.Range(1, 25).Select(i => new SalesProductLookup(410000 + i, $"کالای آزمایشی {i}", $"SKU-{i:000}", UnitId: 2, UnitName: "کیلوگرم")).ToList();
+        public List<SalesLookup> ProductGroups { get; set; } = [new(997, "گروه اصلی", "G-01"), new(998, "گروه دوم", "G-02")];
+        public List<SalesOrderFacetItem>? GroupFacetRows { get; set; }
+        public Func<string, CancellationToken, Task<SalesOrderFacetPage>>? FacetOverride { get; set; }
         public async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken = default)
         {
             Paths.Add(path);
+            if (FacetOverride is not null && path.StartsWith("/api/sales/orders/facets?", StringComparison.Ordinal))
+                return (T)(object)await FacetOverride(path, cancellationToken);
             object result = path switch
             {
                 "/api/sales/customers?state=2" => new List<SalesLookup> { new(20001, "مشتری آزمایشی", "C-01") },
-                "/api/sales/product-groups?groupingId=576" => new List<SalesLookup> { new(997, "گروه اصلی", "G-01"), new(998, "گروه دوم", "G-02") },
+                "/api/sales/product-groups?groupingId=576" => ProductGroups,
                 "/api/sales/configuration" => new SalesConfiguration([new(1, "داخلی")], [new(2, "کیلوگرم")], [new(1, "ثبت شده")]),
                 _ when path.Contains("/products", StringComparison.Ordinal) => ProductLoader is null ? Products : await ProductLoader(path),
                 _ when path.StartsWith("/api/sales/orders?", StringComparison.Ordinal) => OrdersPage(path),
@@ -624,6 +629,7 @@ public sealed class SalesOrderInteractionTests
                 "group" => OrderRows.Where(x => x.HeaderProductGroupId != null).GroupBy(x => x.HeaderProductGroupId!.Value).Select(g => new SalesOrderFacetItem(g.Key, "", g.Count())).ToList(),
                 _ => OrderRows.GroupBy(x => (long)x.OrderStatusId).Select(g => new SalesOrderFacetItem(g.Key, g.Key == 1 ? "ثبت شده" : "تأیید شده", g.Count())).ToList()
             };
+            if (field == "group" && GroupFacetRows is not null) all = GroupFacetRows.ToList();
             if (field == "group" && !string.IsNullOrWhiteSpace(search))
             {
                 all = long.TryParse(search, out var sid) ? all.Where(x => x.Id == sid).ToList() : [];

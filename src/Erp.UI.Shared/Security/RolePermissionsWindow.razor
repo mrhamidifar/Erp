@@ -25,10 +25,10 @@
     private bool CanEdit => CurrentUser.HasPermission("security.roles.role_permissions.tree.edit");
     protected override async Task OnInitializedAsync()
     {
-        try { roles = await Api.GetAsync<List<RoleListItem>>("/api/security/roles"); nodes = await Api.GetAsync<List<PermissionNodeDto>>("/api/security/permissions/nodes"); }
+        try { roles = (await Api.GetRolesAsync()).ToList(); nodes = (await Api.GetNodesAsync()).ToList(); }
         catch (Exception ex) { error = ex.Message; }
     }
-    private async Task SelectRole(int id) { roleId = id; try { var grants = await Api.GetAsync<RolePermissionsResponse>($"/api/security/roles/{id}/permissions"); tree = new(nodes, grants.NodeIds); } catch (Exception ex) { error = ex.Message; } }
+    private async Task SelectRole(int id) { roleId = id; try { var grants = await Api.GetRolePermissionsAsync(id); tree = new(nodes, grants.NodeIds); } catch (Exception ex) { error = ex.Message; } }
     private void Toggle(int id, bool? value) => tree?.Toggle(id, value != false);
-    private async Task Save() { try { await Api.SendAsync(HttpMethod.Put, $"/api/security/roles/{roleId}/permissions", new UpdateRolePermissionsRequest(tree!.Grants.ToArray())); error = "ذخیره شد."; } catch (Exception ex) { error = ex.Message; } }
+    private async Task Save() { try { await Api.SetRolePermissionsAsync(roleId, tree!.Grants); error = "ذخیره شد."; } catch (Exception ex) { error = ex.Message; } }
 }

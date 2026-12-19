@@ -46,11 +46,11 @@
     private int Depth => parentId is null ? 1 : (nodes.FirstOrDefault(x => x.Id == parentId)?.Depth ?? 0) + 1;
     private string KindTitle => kinds.FirstOrDefault(x => x.Depth == Depth)?.Title ?? Depth.ToString(System.Globalization.CultureInfo.InvariantCulture);
     private bool Can(string action) => CurrentUser.HasPermission("security.permissions.node_tree.main." + action);
-    protected override async Task OnInitializedAsync() { await Load(); if (Can("create") || Can("edit")) try { actions = await Api.GetAsync<List<ActionCatalogDto>>("/api/security/permissions/actions"); kinds = await Api.GetAsync<List<NodeKindDto>>("/api/security/permissions/kinds"); } catch (Exception ex) { error = ex.Message; } }
-    private async Task Load() { try { nodes = await Api.GetAsync<List<PermissionNodeDto>>("/api/security/permissions/nodes"); } catch (Exception ex) { error = ex.Message; } }
+    protected override async Task OnInitializedAsync() { await Load(); if (Can("create") || Can("edit")) try { actions = (await Api.GetActionsAsync()).ToList(); kinds = (await Api.GetKindsAsync()).ToList(); } catch (Exception ex) { error = ex.Message; } }
+    private async Task Load() { try { nodes = (await Api.GetNodesAsync()).ToList(); } catch (Exception ex) { error = ex.Message; } }
     private void Clear() { editing = parentId = null; code = title = ""; }
     private void Edit(PermissionNodeDto n) { editing = n.Id; parentId = n.ParentId; code = n.Code; title = n.Title; }
-    private async Task Save() { if (!System.Text.RegularExpressions.Regex.IsMatch(code, "^[a-z][a-z0-9_]*$")) { error = "کد باید lowercase snake_case باشد."; return; } try { await Api.SendAsync(editing is null ? HttpMethod.Post : HttpMethod.Put, "/api/security/permissions/nodes" + (editing is null ? "" : "/" + editing), editing is null ? new CreateNodeRequest(parentId, code, title) : new UpdateNodeRequest(code, title)); Clear(); await Load(); } catch (Exception ex) { error = ex.Message; } }
-    private async Task Move() { try { await Api.SendAsync(HttpMethod.Post, $"/api/security/permissions/nodes/{editing}/move", new MoveNodeRequest(parentId)); await Load(); } catch (Exception ex) { error = ex.Message; } }
-    private async Task Deactivate(PermissionNodeDto n) { try { await Api.SendAsync(HttpMethod.Delete, "/api/security/permissions/nodes/" + n.Id); await Load(); } catch (Exception ex) { error = ex.Message; } }
+    private async Task Save() { if (!System.Text.RegularExpressions.Regex.IsMatch(code, "^[a-z][a-z0-9_]*$")) { error = "کد باید lowercase snake_case باشد."; return; } try { if (editing is { } nodeId) await Api.UpdateNodeAsync(nodeId, code, title); else await Api.CreateNodeAsync(parentId, code, title); Clear(); await Load(); } catch (Exception ex) { error = ex.Message; } }
+    private async Task Move() { try { await Api.MoveNodeAsync(editing!.Value, parentId); await Load(); } catch (Exception ex) { error = ex.Message; } }
+    private async Task Deactivate(PermissionNodeDto n) { try { await Api.DeactivateNodeAsync(n.Id); await Load(); } catch (Exception ex) { error = ex.Message; } }
 }

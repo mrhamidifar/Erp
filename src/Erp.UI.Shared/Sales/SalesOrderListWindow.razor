@@ -1,3 +1,4 @@
+@using Erp.Contracts.Formatting
 @using Erp.Contracts.Sales
 @using Erp.Contracts.Ui
 @using Erp.UI.Shared.Forms
@@ -231,36 +232,43 @@ else
         if (grid?.Instance is { } g) { g.NavigateTo(Page.First); await g.ReloadServerData(); }
     }
 
-    private async Task<ErpFacetResult?> LoadFacetAsync(string facetField, string? search, string? currentWire, int page)
+    private async Task<ErpFacetResult?> LoadFacetAsync(string facetField, string? search, string? currentWire, int page, CancellationToken ct)
     {
+        const int pageSize = 30;
         try
         {
-            const int pageSize = 30;
-            var basePath = $"/api/sales/orders/facets?field={Uri.EscapeDataString(facetField)}&page={page}&pageSize={pageSize}";
-            if (!string.IsNullOrWhiteSpace(currentWire)) basePath += "&filters=" + Uri.EscapeDataString(currentWire);
             if (facetField == "group" && !string.IsNullOrWhiteSpace(search))
             {
-                // Orders keep only the group id (no name snapshot); search names/codes against the group lookup,
-                // then fetch the distinct counts of the matching ids from the server facet (never the whole master as options).
-                var term = SalesNumber.Normalize(search).Trim();
-                var matching = groups.Where(x => SalesNumber.Normalize(x.Title).Contains(term, StringComparison.CurrentCultureIgnoreCase)
-                    || SalesNumber.Normalize(x.Code ?? "").Contains(term, StringComparison.OrdinalIgnoreCase)
-                    || x.Id.ToString(CultureInfo.InvariantCulture).Contains(term, StringComparison.Ordinal)).Select(x => x.Id).Take(40).ToList();
+                // Orders keep only the group id (no name snapshot); resolve matching ids from the full group lookup,
+                // then read the distinct counts of ALL order groups through the existing paginated facet endpoint
+                // (max 50/page) instead of one request per id. No truncation; zero-leading codes preserved.
+                var term = ErpTextNormalizer.Normalize(search).Trim();
+                var matching = groups.Where(x => ErpTextNormalizer.Normalize(x.Title).Contains(term, StringComparison.CurrentCultureIgnoreCase)
+                    || ErpTextNormalizer.Normalize(x.Code ?? "").Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || x.Id.ToString(CultureInfo.InvariantCulture).Contains(term, StringComparison.Ordinal)).Select(x => x.Id).ToHashSet();
                 if (matching.Count == 0) return new ErpFacetResult([], 0);
-                var merged = new List<SalesOrderFacetItem>();
-                foreach (var gid in matching)
+
+                const int fetchSize = 50;
+                var all = new List<SalesOrderFacetItem>();
+                for (var fetchPage = 1; ; fetchPage++)
                 {
-                    var part = await Api.GetAsync<SalesOrderFacetPage>(basePath + "&search=" + gid.ToString(CultureInfo.InvariantCulture));
-                    merged.AddRange(part.Items);
+                    ct.ThrowIfCancellationRequested();
+                    var part = await Api.GetFacetsAsync(new SalesOrderFacetRequest("group", null, fetchPage, fetchSize, currentWire), ct);
+                    all.AddRange(part.Items);
+                    if (part.Items.Count == 0 || all.Count >= part.Total || fetchPage >= 100000) break;
                 }
-                var ordered = merged.Where(x => x.Count > 0).OrderByDescending(x => x.Count).ThenBy(x => x.Id).ToList();
-                return new ErpFacetResult(ordered.Select(x => new ErpFacetItem(x.Id, FacetLabel(facetField, x), x.Count)).ToList(), ordered.Count);
+
+                var matched = all.Where(x => matching.Contains(x.Id) && x.Count > 0)
+                    .OrderByDescending(x => x.Count).ThenBy(x => x.Id).ToList();
+                var skip = (Math.Max(1, page) - 1) * pageSize;
+                return new ErpFacetResult(matched.Skip(skip).Take(pageSize)
+                    .Select(x => new ErpFacetItem(x.Id, FacetLabel(facetField, x), x.Count)).ToList(), matched.Count);
             }
-            var path = basePath;
-            if (!string.IsNullOrWhiteSpace(search)) path += "&search=" + Uri.EscapeDataString(ErpFilterWire.NormalizeDigits(search).Trim());
-            var result = await Api.GetAsync<SalesOrderFacetPage>(path);
+
+            var result = await Api.GetFacetsAsync(new SalesOrderFacetRequest(facetField, search, page, pageSize, currentWire), ct);
             return new ErpFacetResult(result.Items.Select(x => new ErpFacetItem(x.Id, FacetLabel(facetField, x), x.Count)).ToList(), result.Total);
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception e)
         {
             var message = ErpErrorText.UserMessage(e);
@@ -447,8 +455,8 @@ else
     {
         try
         {
-            groups = await Api.GetAsync<List<SalesLookup>>("/api/sales/product-groups?groupingId=576");
-            config = await Api.GetAsync<SalesConfiguration>("/api/sales/configuration");
+            groups = await Api.GetProductGroupsAsync();
+            config = await Api.GetConfigurationAsync();
         }
         catch (Exception e) { var message = ErpErrorText.UserMessage(e); if (message is not null) error = message; }
         SubscribeNotifier();
@@ -557,15 +565,19 @@ else
             loadError = null;
             var sort = state.SortDefinitions.FirstOrDefault();
             var key = sort?.SortBy switch { nameof(SalesOrderListRow.OrderNumber) => "orderNumber", nameof(SalesOrderListRow.OrderDate) => "orderDate", nameof(SalesOrderListRow.CustomerName) => "customerName", _ => "id" };
-            var path = $"/api/sales/orders?page={state.Page + 1}&pageSize={state.PageSize}&sortBy={key}&descending={(sort?.Descending ?? true).ToString().ToLowerInvariant()}";
-            if (customerId is { } c) path += $"&customerId={c}";
-            if (groupId is { } g) path += $"&headerProductGroupId={g}";
-            if (!string.IsNullOrWhiteSpace(number)) path += "&orderNumber=" + Uri.EscapeDataString(SalesNumber.Normalize(number));
-            if (from is { } f) path += "&dateFrom=" + f.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            if (to is { } t) path += "&dateTo=" + t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            // قرارداد تایپ‌دار allowlist (همان state واحد فیلترها؛ خروجی/export هم از همین مسیر استفاده می‌کند)
-            if (ErpFilterWire.ToWire(FilterValues) is { } wire) path += "&filters=" + Uri.EscapeDataString(wire);
-            var result = await Api.GetAsync<SalesOrderPage>(path, ct);
+            var request = new SalesOrderListRequest(
+                Page: state.Page + 1,
+                PageSize: state.PageSize,
+                CustomerId: customerId,
+                HeaderProductGroupId: groupId,
+                OrderNumber: number,
+                DateFrom: from is { } f ? DateOnly.FromDateTime(f) : null,
+                DateTo: to is { } t ? DateOnly.FromDateTime(t) : null,
+                SortBy: key,
+                Descending: sort?.Descending ?? true,
+                // قرارداد تایپ‌دار allowlist (همان state واحد فیلترها؛ خروجی/export هم از همین مسیر استفاده می‌کند)
+                Filters: ErpFilterWire.ToWire(FilterValues));
+            var result = await Api.GetOrdersAsync(request, ct);
             return new() { Items = result.Items, TotalItems = result.TotalCount };
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

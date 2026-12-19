@@ -16,6 +16,6 @@
     private Dictionary<string, string> values = [];
     private string? message;
     private bool CanEdit => CurrentUser.HasPermission("security.settings.security_settings.main.edit");
-    protected override async Task OnInitializedAsync() { try { rows = await Api.GetAsync<List<SecuritySettingDto>>("/api/security/settings"); values = rows.ToDictionary(x => x.Key, x => x.Value); } catch (Exception ex) { message = ex.Message; } }
-    private async Task Save(string key) { try { await Api.SendAsync(HttpMethod.Put, "/api/security/settings/" + Uri.EscapeDataString(key), new UpdateSecuritySettingRequest(values[key])); message = "ذخیره شد."; } catch (Exception ex) { message = ex.Message; } }
+    protected override async Task OnInitializedAsync() { try { rows = (await Api.GetSettingsAsync()).ToList(); values = rows.ToDictionary(x => x.Key, x => x.Value); } catch (Exception ex) { message = ex.Message; } }
+    private async Task Save(string key) { try { await Api.UpdateSettingAsync(key, values[key]); message = "ذخیره شد."; } catch (Exception ex) { message = ex.Message; } }
 }

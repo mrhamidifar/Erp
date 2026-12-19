@@ -51,7 +51,7 @@
         try
         {
             error = null;
-            var rows = await Api.GetAsync<List<RoleListItem>>("/api/security/roles", ct);
+            var rows = (await Api.GetRolesAsync(ct)).ToList();
             return new() { Items = rows, TotalItems = rows.Count };
         }
         catch (Exception ex) { error = ex.Message; return new() { Items = [], TotalItems = 0 }; }
@@ -61,12 +61,12 @@
     private async Task Save()
     {
         busy = true; error = null;
-        try { await Api.SendAsync(editing is null ? HttpMethod.Post : HttpMethod.Put, "/api/security/roles" + (editing is null ? "" : "/" + editing), new RoleRequest(name, description)); Clear(); if (grid?.Instance is { } g) await g.ReloadServerData(); }
+        try { if (editing is { } roleId) await Api.UpdateRoleAsync(roleId, name, description); else await Api.CreateRoleAsync(name, description); Clear(); if (grid?.Instance is { } g) await g.ReloadServerData(); }
         catch (Exception ex) { error = ex.Message; } finally { busy = false; }
     }
     private async Task Delete(RoleListItem row)
     {
-        try { await Api.SendAsync(HttpMethod.Delete, "/api/security/roles/" + row.Id); if (grid?.Instance is { } g) await g.ReloadServerData(); }
+        try { await Api.DeleteRoleAsync(row.Id); if (grid?.Instance is { } g) await g.ReloadServerData(); }
         catch (Exception ex) { error = ex.Message; }
     }
 }
