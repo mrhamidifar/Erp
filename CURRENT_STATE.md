@@ -1,17 +1,17 @@
 # CURRENT STATE — ERP
 
-آخرین به‌روزرسانی: 2026-12-18
+آخرین به‌روزرسانی: 2026-12-19
 
 ## Git
-- Branch: feature/ui-components
-- HEAD: 9e4881c (docs(ui): design-system standard ERP-074؛ والد: 6947ec4 fix(ui): anchor grid context menu — ERP-074-12)
+- Branch: fix/qc-acceptance (base: main@bc4fe46)
+- HEAD: شامل رفع QC01..QC07 و بازآزمون روی شاخه fix/qc-acceptance (جزئیات و هش‌ها در docs/qc-acceptance-remediation.md)
 - Worktree: پاک (بدون تغییر commit‌نشده)
-- Merge به main: در حال انجام (merge --no-ff feature/ui-components → main) | Push: در انتظار credential مالک
+- Merge: انجام نشده | Push: انجام نشده (نیاز credential مالک)
 
 ## Build / Test (آخرین تأیید)
 - Build: 0 خطا / 0 هشدار
-- Test: 209 پاس / 0 شکست / 1 skip (تست SQL ایزوله)
-  - Application 18, Domain 23, App.Web 22, Infrastructure 22, UI.Shared 94, Api 30
+- Test: 243 پاس / 0 شکست / 1 skip (تست SQL ایزوله)
+  - Application 18, Domain 23, App.Web 22, Infrastructure 25 (+1 skip), UI.Shared 121, Api 34
 
 ## وضعیت تأییدشده ماژول‌ها
 - Security: کامل (ERP-042..052)، merge‌شده روی main (70272bd)، فعلاً با flag غیرفعال (Security:Enabled=false). کد حذف نشده.
@@ -23,6 +23,7 @@
 - ERP-071 (Orchestrator v2.0 / AGENTS.md / CURRENT_STATE) — 8446c27
 - ERP-073 (کامپوننت‌های مشترک)
 - ERP-074 (استاندارد Design System/UX؛ زیرکارها: ERP-074-6..15 از جمله ERP-074-12 fix context menu — 6947ec4، ERP-074-13 selection/bulk، ERP-074-14 recycle bin، ERP-074-15 palette/snackbar/tooltips)
+- رفع QC تحویل‌گیری ERP-074 (QC01..QC08) روی fix/qc-acceptance — گزارش: docs/qc-acceptance-remediation.md
 
 ## Taskهای منسوخ / معوق
 - ERP-072: منسوخ — فقط روی شاخهٔ bench-kimi است و به این شاخه/main منتقل نمی‌شود.
