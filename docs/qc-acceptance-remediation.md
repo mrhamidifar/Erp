@@ -243,3 +243,30 @@ Branch: `fix/qc-acceptance` (from `main` @ `bc4fe46`). Scope: QC01..QC08 + compo
 ### وضعیت
 - این بسته (backend facets + UI هدر + state واحد + saved view/version + export + بومی‌سازی + ماتریس مرورگر) **انجام و روی نسخهٔ قابل‌مشاهدهٔ مالک (5088) مستقر و اثبات شد**؛ بدون merge/push و بدون هیچ mutation روی Erp2/راهکاران (فقط خواندن؛ ذخیره/حذف نما فقط روی DB ایزوله انجام شد).
 - موارد خارج از این بسته همچنان باز است: UI امنیت (نیاز ورود تعاملی/vault مالک)، push (credential مالک)، تصمیم‌های باز bulk-status و autosave (معوق).
+
+## بازخورد مالک پس از header filters: خطای نماهای ذخیره‌شده روی Erp2 و ساده‌سازی پنل فیلتر — 2026-12-19
+
+### ریشه‌یابی واقعی (فقط read-only)
+- پیامUI: «دریافت نماهای ذخیره‌شده انجام نشد: خطای سرور؛ لطفاً دوباره تلاش کنید.» از `GET /api/ui/grid-views?gridKey=sales-order-list` (BFF → API 5091) روی Erp2 می‌آید.
+- لاگ API (`scratch/main-api-restart.log`): `Microsoft.Data.SqlClient.SqlException … Invalid object name 'ui.UserGridView'` برای GET/POST `/api/ui/grid-views` و `Invalid object name 'ui.UserPinnedRecord'` برای `/api/ui/pins`. لاگ Web: `GET/POST http://127.0.0.1:5091/api/ui/grid-views`.
+- schema واقعی Erp2 (probe فقط‌خواندنی `scratch/ui-schema-probe`): schemas موجود فقط `sales`، `security`؛ **schema `ui` وجود ندارد**؛ `ui.__EFMigrationsHistory` وجود ندارد؛ `ui.UserGridView` ستون/جدول ندارد؛ تاریخچهٔ `dbo.__EFMigrationsHistory` فقط دو migration امنیت (آخرین `20261213055042_ERP052IntegerKeysAndAudit`) را دارد.
+- کد: migration موردنیاز `src/Erp.Infrastructure/Migrations/UiPreferencesDb/20261219065158_CreateUiPreferences.cs` (context `UiPreferencesDbContext`، history table `ui.__EFMigrationsHistory`) است اما هیچ‌جا Apply خودکار نمی‌شود (`Security:ApplyMigrationsOnStartup` فقط bootstrapper امنیت را صدا می‌زند) و روی Erp2 اعمال نشده است.
+- **Blocker واقعی:** برای کارکرد نماها روی Erp2 اعمال migration `UiPreferencesDbContext` روی Erp2 لازم است. طبق قید، هیچ migration روی Erp2 اجرا نشد و اجرای remote برای approval متوقف شد. دستور پیشنهادی پس از تأیید (بدون secret در سند):
+  `dotnet ef database update --project src/Erp.Infrastructure --startup-project src/Erp.Api --context UiPreferencesDbContext`
+- خطا swallow/جعل لیست خالی نشد؛ API همچنان 500 صادق برمی‌گرداند و UI خطا را تنها در همان بخش نشان می‌دهد.
+
+### تغییرات UI طبق تصمیم مالک (commit `81b0bce` — «feat(ui): header-only list filters and contained compact saved-views tool (ERP-074)»)
+- پنل فیلتر بیرونی لیست (شماره/مشتری/گروه/از تاریخ/تا تاریخ/جستجو/پاک‌کردن) **حذف شد**؛ تنها منبع فیلتر، آیکن‌های سرستون (state واحد canonical) + چیپ «N فیلتر فعال» و «پاک‌کردن فیلترها» در toolbar است. این تصمیم همگامی external controls brief قبلی را supersede می‌کند.
+- سازگاری saved view حفظ شد: کلید `filters` + کلیدهای legacy (`orderNumber`/`customerId`/`groupId`/`dateFrom`/`dateTo`) همچنان خوانده/نوشته می‌شوند و Load همان پارامترهای legacy را نیز می‌فرستد (سازگاری با نماها/تست‌های قدیمی).
+- قابلیت نما تبدیل شد به ابزار اختیاری جمع‌وجور: دکمهٔ toolbar با عنوان «تنظیمات ذخیره‌شدهٔ جدول» (data-grid-save-view) که پنل `data-saved-views-panel` را باز/بسته می‌کند (پیش‌فرض بسته). داخل پنل: عنوان روشن + توضیح، فهرست نماها (اعمال/حذف)، فرم ذخیرهٔ نما، و در صورت خطا **فقط همان‌جا** `data-views-error` + دکمهٔ «تلاش دوباره» (`data-views-retry`).
+- بنر دائمی `data-view-error` بالای گرید حذف شد؛ خطای بارگذاری نما (GET) نه reload گرید را مختل می‌کند نه فیلتر/خروجی؛ با بستن پنل هیچ خطای نامرتبطی روی جدول نمی‌ماند.
+- نکته: `/api/ui/pins` نیز روی Erp2 به علت نبود `ui.UserPinnedRecord` خطا می‌دهد؛ بارگذاری پین‌ها silent است ولی عمل Pin/Unpin هم همچنان به همان migration نیاز دارد (جزو همین blocker).
+
+### آزمون‌ها و شواهد
+- build 0 warning/0 error؛ `dotnet test Erp.sln --no-build`: **269 passed + 1 skipped** (UI.Shared 135).
+- تست‌های جدید/به‌روزرسانی‌شده: `Outer_duplicate_filter_panel_is_removed_and_clear_all_lives_in_toolbar_only`، `Saved_views_tool_is_closed_by_default_and_its_failure_stays_inside_the_tool_with_retry` (store خطا‌دهنده → گرید/فیلتر سالم، خطا+retry داخل پنل)، به‌روزرسانی تست‌های saved-view/legacy/export برای باز کردن پنل جمع‌وجور؛ `Qc09SalesOrderListFilterTests` (مربوط به پنل بیرونی حذف‌شده) حذف شد.
+- مرورگر روی نسخهٔ مالک 5088 (build جدید، API pid 179764 / Web pid 179897): `.sales-list-filters`=0 و هیچ فیلد بیرونی؛ toolbar «EXCEL | PDF | چاپ | ستون‌ها | تنظیمات ذخیره‌شدهٔ جدول»؛ ۶ آیکن هدر؛ بدون هیچ بنر خطا؛ اعمال facet مشتری → ۳ ردیف و chip=۱؛ باز کردن «تنظیمات ذخیره‌شدهٔ جدول» → `data-views-error` «دریافت نماهای ذخیره‌شده انجام نشد: خطای سرور؛ لطفاً دوباره تلاش کنید.» + «تلاش دوباره»؛ retry همچنان صادقانه خطا (schema مفقود) ولی گرید/فیلتر سالم (۳ ردیف، chip=۱)؛ بستن پنل → صفر بنر؛ clear-all → ۷ ردیف. اسکرین‌شات‌ها: `main-no-outer-panel.png`، `main-views-error-contained.png`.
+- مرورگر روی ایزولهٔ 5188: پنل نماها پیش‌فرض بسته، خطا=0؛ اعمال نمای legacy «نمای QC» → orderNumber active، ۹ ردیف (و ستون وضعیت مخفی طبق نما)؛ فیلتر facet مشتری، ذخیرهٔ «Saved Tool QC» → اعمال → chip=۱ و active؛ حذف → فقط «نمای QC» ماند؛ بستن پنل → ۰ خطا. اسکرین‌شات: `isolated-views-tool.png`.
+
+### وضعیت
+- رفع ظاهری/UX طبق تصمیم مالک انجام و روی 5088/5188 اثبات شد؛ **خطای نماها روی Erp2 تا اجرای migration با تأیید مالک/معمار باز است** (بدون migration روی Erp2). بدون merge/push؛ فقط commit محلی.
