@@ -19,6 +19,7 @@ public sealed class UiPreferencesClientTests
         public List<int> DeletedViewIds { get; } = [];
         public List<int> UnpinnedIds { get; } = [];
         public Exception? Error { get; set; }
+        public Exception? PinError { get; set; }
         private int nextViewId = 1, nextPinId = 1;
 
         public Task<IReadOnlyList<UiGridViewDto>> GetGridViewsAsync(string? gridKey = null, CancellationToken cancellationToken = default)
@@ -57,7 +58,7 @@ public sealed class UiPreferencesClientTests
 
         public Task<UiPinnedRecordDto> PinAsync(PinUiRecordRequest request, CancellationToken cancellationToken = default)
         {
-            if (Error is not null) return Task.FromException<UiPinnedRecordDto>(Error);
+            if ((PinError ?? Error) is { } pinError) return Task.FromException<UiPinnedRecordDto>(pinError);
             var existing = Pins.FindIndex(p => p.RecordType == request.RecordType && p.RecordId == request.RecordId);
             var dto = new UiPinnedRecordDto(existing >= 0 ? Pins[existing].Id : nextPinId++, request.RecordType, request.RecordId, request.Title, request.Subtitle);
             if (existing >= 0) Pins[existing] = dto; else Pins.Add(dto);

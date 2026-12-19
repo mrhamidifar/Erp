@@ -1,30 +1,72 @@
-@* ErpRowActionButtons — ستون اقدامات استاندارد ردیف: دو دکمهٔ مجزا و مشخص «ویرایش» و «حذف» (نه آیکون ریز).
+@* ErpRowActionButtons — ستون اقدامات استاندارد ردیف: در حالت Compact یک منوی جمع‌وجور (⋮) با همهٔ اقدامات قبلی؛
    برای جلوگیری از شکستن استنتاج نوع رازور، فقط EventCallback ساده (بدون T) دارد؛ پنجره ردیف را در closure می‌گیرد. *@
-<span class="erp-grid-actions" @onclick:stopPropagation>
-    @if (Edit.HasDelegate)
+@inject IJSRuntime JS
+
+<span class="erp-grid-actions @(Compact ? "erp-grid-actions-compact" : "")" @onclick:stopPropagation>
+    @if (!Compact)
     {
-        <MudButton data-edit Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
-                   StartIcon="@Icons.Material.Outlined.Edit" OnClick="@Edit">ویرایش</MudButton>
+        @if (Edit.HasDelegate)
+        {
+            <MudButton data-edit Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Outlined.Edit" OnClick="@Edit">ویرایش</MudButton>
+        }
+        @if (Copy.HasDelegate)
+        {
+            <MudButton data-copy Size="Size.Small" Variant="Variant.Outlined"
+                       StartIcon="@Icons.Material.Outlined.ContentCopy" OnClick="@Copy">کپی</MudButton>
+        }
+        @if (Delete.HasDelegate)
+        {
+            <MudButton data-delete Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
+                       StartIcon="@Icons.Material.Outlined.DeleteOutline" OnClick="@Delete">حذف</MudButton>
+        }
+        @if (History.HasDelegate)
+        {
+            <MudButton data-history Size="Size.Small" Variant="Variant.Outlined"
+                       StartIcon="@Icons.Material.Outlined.History" OnClick="@History">تاریخچه</MudButton>
+        }
+        @if (Pin.HasDelegate)
+        {
+            <MudButton data-pin Size="Size.Small" Variant="Variant.Outlined"
+                       StartIcon="@(Pinned ? Icons.Material.Filled.Star : Icons.Material.Outlined.StarBorder)" OnClick="@Pin">@(Pinned ? "حذف پین" : "پین")</MudButton>
+        }
     }
-    @if (Copy.HasDelegate)
+    else
     {
-        <MudButton data-copy Size="Size.Small" Variant="Variant.Outlined"
-                   StartIcon="@Icons.Material.Outlined.ContentCopy" OnClick="@Copy">کپی</MudButton>
-    }
-    @if (Delete.HasDelegate)
-    {
-        <MudButton data-delete Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
-                   StartIcon="@Icons.Material.Outlined.DeleteOutline" OnClick="@Delete">حذف</MudButton>
-    }
-    @if (History.HasDelegate)
-    {
-        <MudButton data-history Size="Size.Small" Variant="Variant.Outlined"
-                   StartIcon="@Icons.Material.Outlined.History" OnClick="@History">تاریخچه</MudButton>
-    }
-    @if (Pin.HasDelegate)
-    {
-        <MudButton data-pin Size="Size.Small" Variant="Variant.Outlined"
-                   StartIcon="@(Pinned ? Icons.Material.Filled.Star : Icons.Material.Outlined.StarBorder)" OnClick="@Pin">@(Pinned ? "حذف پین" : "پین")</MudButton>
+        <button type="button" class="erp-row-menu-toggle" data-row-menu-toggle @ref="toggleButton"
+                aria-label="اقدامات ردیف" aria-haspopup="menu" aria-expanded="@(menuOpen ? "true" : "false")"
+                @onclick="ToggleMenuAsync">⋮</button>
+        @if (menuOpen)
+        {
+            <div class="erp-row-menu-backdrop" @onclick="CloseMenu" @oncontextmenu:preventDefault="true" @oncontextmenu="CloseMenu"></div>
+        }
+        <div class="erp-row-menu @(menuOpen ? "open" : "")" role="menu" data-row-menu style="@MenuStyle">
+            @if (Edit.HasDelegate)
+            {
+                <MudButton data-edit Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Outlined.Edit" OnClick="@(() => RunAsync(Edit))">ویرایش</MudButton>
+            }
+            @if (Copy.HasDelegate)
+            {
+                <MudButton data-copy Size="Size.Small" Variant="Variant.Text"
+                           StartIcon="@Icons.Material.Outlined.ContentCopy" OnClick="@(() => RunAsync(Copy))">کپی</MudButton>
+            }
+            @if (Delete.HasDelegate)
+            {
+                <MudButton data-delete Size="Size.Small" Variant="Variant.Text" Color="Color.Error"
+                           StartIcon="@Icons.Material.Outlined.DeleteOutline" OnClick="@(() => RunAsync(Delete))">حذف</MudButton>
+            }
+            @if (History.HasDelegate)
+            {
+                <MudButton data-history Size="Size.Small" Variant="Variant.Text"
+                           StartIcon="@Icons.Material.Outlined.History" OnClick="@(() => RunAsync(History))">تاریخچه</MudButton>
+            }
+            @if (Pin.HasDelegate)
+            {
+                <MudButton data-pin Size="Size.Small" Variant="Variant.Text"
+                           StartIcon="@(Pinned ? Icons.Material.Filled.Star : Icons.Material.Outlined.StarBorder)" OnClick="@(() => RunAsync(Pin))">@(Pinned ? "حذف پین" : "پین")</MudButton>
+            }
+        </div>
     }
 </span>
 
@@ -38,4 +80,46 @@
     /// <summary>پین/علاقه‌مندی رکورد (QC07).</summary>
     [Parameter] public EventCallback Pin { get; set; }
     [Parameter] public bool Pinned { get; set; }
+    /// <summary>نمایش actions به‌صورت منوی جمع‌وجور (⋮) برای جلوگیری از پهن‌شدن بی‌مورد ستون.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    private bool menuOpen;
+    private double menuLeft, menuTop;
+    private ElementReference toggleButton;
+    private IJSObjectReference? module;
+
+    private string MenuStyle => FormattableString.Invariant($"left:{menuLeft:0}px;top:{menuTop:0}px");
+
+    private async Task ToggleMenuAsync()
+    {
+        menuOpen = !menuOpen;
+        if (menuOpen)
+        {
+            try
+            {
+                module ??= await JS.InvokeAsync<IJSObjectReference>("import", "/_content/Erp.UI.Shared/js/erp-desktop.js");
+                if (module is not null)
+                {
+                    var anchor = await module.InvokeAsync<Anchor?>("rowMenuAnchor", toggleButton);
+                    if (anchor is not null) { menuLeft = anchor.Left; menuTop = anchor.Top; }
+                }
+            }
+            catch (Exception) { menuLeft = 0; menuTop = 0; }
+        }
+        StateHasChanged();
+    }
+
+    private void CloseMenu()
+    {
+        menuOpen = false;
+        StateHasChanged();
+    }
+
+    private async Task RunAsync(EventCallback callback)
+    {
+        menuOpen = false;
+        await callback.InvokeAsync();
+    }
+
+    private sealed class Anchor { public double Left { get; set; } public double Top { get; set; } }
 }

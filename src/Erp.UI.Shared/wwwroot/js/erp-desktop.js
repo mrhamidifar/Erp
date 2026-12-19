@@ -309,3 +309,23 @@ export function filterAnchor(element, field) {
     }
     return { left: Math.round(left), top: Math.round(top), maxHeight: Math.round(maxHeight) };
 }
+
+// ERP-074: anchor the compact row actions menu to its toggle button inside the transformed window.
+export function rowMenuAnchor(button) {
+    if (!button) return null;
+    const r = button.getBoundingClientRect();
+    const win = button.closest('.erp-window');
+    const wr = win ? win.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    const borderLeft = win ? win.clientLeft : 0;
+    const borderTop = win ? win.clientTop : 0;
+    const width = 176, height = 220;
+    let left = r.right - wr.left - borderLeft - width;
+    if (left < 8) left = 8;
+    if (left + width > wr.width - 8) left = Math.max(8, wr.width - width - 8);
+    let top = r.bottom - wr.top - borderTop + 4;
+    if (top + height > wr.height - 8) {
+        const above = r.top - wr.top - borderTop - height - 4;
+        top = above > 8 ? above : Math.max(8, wr.height - height - 8);
+    }
+    return { left: Math.round(left), top: Math.round(top) };
+}

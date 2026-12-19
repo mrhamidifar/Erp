@@ -590,9 +590,11 @@ public sealed class SalesOrderInteractionTests
             };
             return (T)result;
         }
+        public Func<string, SalesOrderPage?>? OrdersOverride { get; set; }
         private SalesOrderPage OrdersPage(string path)
         {
             if (OrdersError is not null) throw OrdersError;
+            if (OrdersOverride?.Invoke(path) is { } custom) return custom;
             var values = path.Contains('?')
                 ? path[(path.IndexOf('?') + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries)
                     .Select(pair => pair.Split('=', 2))

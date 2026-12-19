@@ -51,6 +51,9 @@ public sealed class BffUiPreferencesApi(BffApiClient api) : IUiPreferencesApi
         if (errorCode == "ui_preference_validation" && !string.IsNullOrWhiteSpace(errorMessage) &&
             errorMessage.Any(c => c is >= '\u0600' and <= '\u06FF'))
             return new InvalidOperationException(errorMessage);
+        if (errorCode == "ui_preferences_unavailable" && !string.IsNullOrWhiteSpace(errorMessage) &&
+            errorMessage.Any(c => c is >= '\u0600' and <= '\u06FF'))
+            return new InvalidOperationException($"{action} انجام نشد: {errorMessage}");
         var reason = statusCode switch
         {
             400 => "اطلاعات درخواست معتبر نیست.",

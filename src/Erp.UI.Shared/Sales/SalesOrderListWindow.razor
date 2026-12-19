@@ -8,7 +8,7 @@
 @using Microsoft.Extensions.DependencyInjection
 
 <MudRTLProvider RightToLeft="true">
-<div dir="rtl" class="pa-4" data-testid="sales-order-list">
+<div dir="rtl" class="@(selectedId is null ? "sales-list-page" : "pa-4")" data-testid="sales-order-list">
 @if (selectedId is { } id)
 {
     <MudButton data-back-to-list OnClick="BackAsync" StartIcon="@Icons.Material.Filled.ArrowRight">بازگشت به لیست سفارشات</MudButton>
@@ -22,9 +22,28 @@ else
             <MudText Typo="Typo.body2" Class="text-secondary">سفارش‌های ثبت‌شده مشتریان؛ کلیک روی ردیف برای مشاهده، ویرایش یا حذف.</MudText>
         </div>
     </div>
-    @if (error is not null) { <MudAlert Severity="Severity.Error" data-list-error>@PersianDigits.Format(error)</MudAlert> }
+    @if (error is not null)
+    {
+        <div class="sales-alert-row" data-list-error-row>
+            <MudAlert Severity="Severity.Error" data-list-error>@PersianDigits.Format(error)</MudAlert>
+            <button type="button" class="sales-alert-close" data-error-close aria-label="بستن خطا" @onclick="DismissError">×</button>
+        </div>
+    }
+    @if (pinError is not null)
+    {
+        <div class="sales-alert-row" data-pin-error-row>
+            <MudAlert Severity="Severity.Error" data-pin-error>@PersianDigits.Format(pinError)</MudAlert>
+            <button type="button" class="sales-alert-close" data-pin-error-close aria-label="بستن خطای پین" @onclick="DismissPinError">×</button>
+        </div>
+    }
     @if (loadError is not null) { <MudAlert Severity="Severity.Error" data-load-error>@PersianDigits.Format(loadError)</MudAlert> }
-    @if (bulkNotice is not null) { <MudAlert Severity="Severity.Success" Dense="true" data-bulk-result>@PersianDigits.Format(bulkNotice)</MudAlert> }
+    @if (bulkNotice is not null)
+    {
+        <div class="sales-alert-row" data-bulk-result-row>
+            <MudAlert Severity="Severity.Success" Dense="true" data-bulk-result>@PersianDigits.Format(bulkNotice)</MudAlert>
+            <button type="button" class="sales-alert-close" data-notice-close aria-label="بستن اعلان" @onclick="DismissNotice">×</button>
+        </div>
+    }
     @if (pendingDelete is { } target)
     {
         <div class="sales-confirm" data-confirm-delete>
@@ -68,7 +87,7 @@ else
             </div>
         </div>
     }
-    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" LoadErrorProvider="() => lastLoadError" RowClicked="row => OpenRow(row)" EditRequested="OpenEditRow" CopyRequested="RequestCopyRow" DeleteRequested="RequestDeleteRow" Selectable="true" BulkDeleteRequested="RequestBulkDelete" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols"
+    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" FillHeight="true" ServerData="Load" LoadErrorProvider="() => lastLoadError" RowClicked="row => OpenRow(row)" EditRequested="OpenEditRow" CopyRequested="RequestCopyRow" DeleteRequested="RequestDeleteRow" Selectable="true" BulkDeleteRequested="RequestBulkDelete" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols"
                  GridKey="sales-order-list" CaptureFilters="CaptureListViewFilters" ApplyFilters="ApplyListViewFilters" IsPinned="@IsPinned" TogglePinRequested="TogglePinRowAsync"
                  ColumnFilters="ColumnFilterDefs" FilterValues="FilterValues" FilterApplied="HandleFilterApplied" ClearAllFiltersRequested="HandleClearAllFilters" FacetLoader="LoadFacetAsync">        <Columns>
             <PropertyColumn T="SalesOrderListRow" TProperty="string" Property="x => x.OrderNumber" Title="شماره سفارش" SortBy="x => x.OrderNumber">
@@ -91,7 +110,7 @@ else
             </TemplateColumn>
             <TemplateColumn T="SalesOrderListRow" Title="اقدامات" Sortable="false" CellClass="erp-grid-actions-cell">
                 <CellTemplate>
-                    <ErpRowActionButtons Edit="() => OpenEditRow(context.Item)" Copy="() => OpenCopyRow(context.Item)" Delete="() => RequestDelete(context.Item)" History="() => OpenHistory(context.Item)" Pin="() => TogglePinRowAsync(context.Item)" Pinned="@IsPinned(context.Item)" />
+                    <ErpRowActionButtons Compact="true" Edit="() => OpenEditRow(context.Item)" Copy="() => OpenCopyRow(context.Item)" Delete="() => RequestDelete(context.Item)" History="() => OpenHistory(context.Item)" Pin="() => TogglePinRowAsync(context.Item)" Pinned="@IsPinned(context.Item)" />
                 </CellTemplate>
             </TemplateColumn>
         </Columns>
@@ -116,7 +135,8 @@ else
     private SalesConfiguration config = new([], [], []);
     private long? customerId, groupId;
     private int? statusId;
-    private string? number, error, loadError, lastLoadError;
+    private string? number, error, pinError, loadError, lastLoadError;
+    private CancellationTokenSource? noticeCts;
     private string numberOp = "contains";
     private string dateOp = "";
     private string? qtyOp;
@@ -312,6 +332,7 @@ else
             do
             {
                 reloadAgain = false;
+                grid?.RequestClampOnNextLoad();
                 await panel.ReloadServerData();
             } while (reloadAgain);
         }
@@ -375,7 +396,7 @@ else
         if (succeeded > 0)
         {
             grid?.ClearSelection();
-            bulkNotice = $"حذف گروهی انجام شد: {PersianDigits.Format(succeeded.ToString(CultureInfo.InvariantCulture))} از {PersianDigits.Format(targets.Count.ToString(CultureInfo.InvariantCulture))} سفارش حذف شد.";
+            ShowNotice($"حذف گروهی انجام شد: {PersianDigits.Format(succeeded.ToString(CultureInfo.InvariantCulture))} از {PersianDigits.Format(targets.Count.ToString(CultureInfo.InvariantCulture))} سفارش حذف شد.");
         }
         if (failures.Count == 0)
         {
@@ -391,7 +412,35 @@ else
     private Task RequestCopyRow(SalesOrderListRow row) { OpenCopyRow(row); StateHasChanged(); return Task.CompletedTask; }
     private Task RequestDeleteRow(SalesOrderListRow row) { RequestDelete(row); StateHasChanged(); return Task.CompletedTask; }
 
-    public void Dispose() { if (notifier is not null) notifier.Changed -= OnSalesChanged; }
+    public void Dispose() { if (notifier is not null) notifier.Changed -= OnSalesChanged; noticeCts?.Cancel(); noticeCts?.Dispose(); }
+
+    private void DismissError() { error = null; StateHasChanged(); }
+    private void DismissPinError() { pinError = null; StateHasChanged(); }
+    private void DismissNotice() { noticeCts?.Cancel(); bulkNotice = null; StateHasChanged(); }
+
+    private void ShowNotice(string message)
+    {
+        noticeCts?.Cancel();
+        noticeCts?.Dispose();
+        noticeCts = new CancellationTokenSource();
+        bulkNotice = message;
+        var token = noticeCts.Token;
+        _ = ClearNoticeLaterAsync(token);
+    }
+
+    private async Task ClearNoticeLaterAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(8), token);
+            await InvokeAsync(() =>
+            {
+                if (!token.IsCancellationRequested) { bulkNotice = null; StateHasChanged(); }
+            });
+        }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+    }
     private void RequestDelete(SalesOrderListRow row) => pendingDelete = row;
     private Task OpenRow(SalesOrderListRow row) { (selectedId, edit, copy) = (row.Id, false, false); StateHasChanged(); return Task.CompletedTask; }
     protected override async Task OnInitializedAsync()
@@ -426,7 +475,7 @@ else
         if (preferences is null) return;
         try
         {
-            error = null;
+            pinError = null;
             var existing = pins.FirstOrDefault(p => p.RecordType == "sales-order" && p.RecordId == row.Id);
             if (existing is not null) await preferences.UnpinAsync(existing.Id);
             else await preferences.PinAsync(new PinUiRecordRequest("sales-order", row.Id, $"سفارش {row.OrderNumber}", row.CustomerName));
@@ -435,7 +484,7 @@ else
         catch (Exception ex)
         {
             var message = ErpErrorText.UserMessage(ex);
-            if (message is not null) error = message;
+            if (message is not null) pinError = message;
         }
         StateHasChanged();
     }

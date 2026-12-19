@@ -8,7 +8,7 @@
 @inject IServiceProvider Services
 @using Microsoft.Extensions.DependencyInjection
 
-<div class="erp-grid-shell @Class" @ref="shell" @onkeydown="ContainerKeyDown">
+<div class="erp-grid-shell @Class @(FillHeight ? "erp-fill-height" : "")" @ref="shell" @onkeydown="ContainerKeyDown">
     <div class="erp-grid-toolbar" data-grid-toolbar>
         <MudButton data-export-excel Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success"
                    StartIcon="@Icons.Material.Outlined.FileDownload" OnClick="ExportExcelAsync"
@@ -101,7 +101,7 @@
     <MudDataGrid T="T" @ref="grid" Class="erp-data-grid"
                  ServerData="@HandleServerData" RowClick="@HandleRowClick"
                  Dense="@Dense" Hover="@Hover" Striped="@Striped" SortMode="SortMode.Single"
-                 RowsPerPage="@RowsPerPage" Elevation="0">
+                 RowsPerPage="@RowsPerPage" Elevation="0" FixedHeader="@FillHeight" Breakpoint="Breakpoint.None">
         <Columns>
             @if (Selectable)
             {
@@ -234,6 +234,8 @@
     [Parameter] public bool Hover { get; set; } = true;
     [Parameter] public bool Striped { get; set; } = true;
     [Parameter] public string Class { get; set; } = "";
+    /// <summary>گرید ارتفاع موجود را پر می‌کند، جدول داخل خودش اسکرول عمودی می‌شود و فوتر صفحه‌بندی همیشه قابل مشاهده می‌ماند.</summary>
+    [Parameter] public bool FillHeight { get; set; }
     [Parameter] public RenderFragment? NoRecords { get; set; }
     [Parameter] public RenderFragment? Loading { get; set; }
     [Parameter] public RenderFragment? Pager { get; set; }
@@ -289,16 +291,65 @@
     private GridState<T>? lastState;
     private int lastTotal;
 
+    private bool clampOnNextLoad;
+
     private async Task<GridData<T>> HandleServerData(GridState<T> state, CancellationToken ct)
     {
         if (ServerData is null) return new() { Items = [], TotalItems = 0 };
         var data = await ServerData(state, ct);
+        if (clampOnNextLoad)
+        {
+            clampOnNextLoad = false;
+            if (state.Page > 0 && data.TotalItems > 0 && state.Page * state.PageSize >= data.TotalItems)
+            {
+                // صفحهٔ جاری پس از حذف خالی شده؛ به آخرین صفحهٔ معتبر برگرد (نه پرش به صفحهٔ اول).
+                var target = (data.TotalItems - 1) / state.PageSize;
+                if (grid is not null) SetGridPage(target); // setter در MudDataGrid v9 بارگذاری صفحهٔ جدید را آغاز می‌کند
+                return data;
+            }
+        }
         lastState = state;
         lastTotal = data.TotalItems;
         lastItems = data.Items?.ToList() ?? [];
         selectedItems.RemoveAll(item => !lastItems.Contains(item));
+        var sort = state.SortDefinitions.FirstOrDefault();
+        var signature = sort is null ? "" : $"{sort.SortBy}:{sort.Descending}";
+        if (!string.Equals(signature, lastSortSignature, StringComparison.Ordinal))
+        {
+            lastSortSignature = signature;
+            lastSortBy = sort?.SortBy;
+            lastSortDescending = sort?.Descending ?? false;
+            headersDirty = true;
+            _ = InvokeAsync(StateHasChanged);
+        }
         return data;
     }
+
+    /// <summary>پس از حذف، در صورت خالی‌شدن صفحهٔ جاری روی بارگذاری بعدی صفحه را به آخرین صفحهٔ معتبر clamp می‌کند.</summary>
+    public void RequestClampOnNextLoad() => clampOnNextLoad = true;
+
+    private int CurrentPageSize => lastState?.PageSize ?? grid?.RowsPerPage ?? RowsPerPage;
+    private int CurrentPageIndex => lastState?.Page ?? grid?.CurrentPage ?? 0;
+
+    /// <summary>رفتن به صفحهٔ صفرمبنا (از فوتر صفحه‌بندی).</summary>
+    public async Task GoToPageAsync(int pageIndex)
+    {
+        if (grid is null) return;
+        var totalPages = lastTotal <= 0 ? 0 : (int)Math.Ceiling(lastTotal / (double)Math.Max(1, CurrentPageSize));
+        var target = totalPages == 0 ? 0 : Math.Clamp(pageIndex, 0, totalPages - 1);
+        if (grid.CurrentPage == target) { await grid.ReloadServerData(); return; }
+        SetGridPage(target); // MudDataGrid v9 با ServerData بارگذاری صفحهٔ جدید را آغاز می‌کند
+    }
+
+    // BL0005: CurrentPage is a component parameter; ErpDataGrid owns MudDataGrid and drives paging from its footer,
+    // so the setter is invoked through reflection (same behaviour as the component's own pager).
+    private void SetGridPage(int pageIndex)
+    {
+        if (grid is null) return;
+        typeof(MudDataGrid<T>).GetProperty(nameof(MudDataGrid<T>.CurrentPage))?.SetValue(grid, pageIndex);
+    }
+
+    public Task SetPageSizeAsync(int size) => grid is null ? Task.CompletedTask : grid.SetRowsPerPageAsync(size);
 
     private T? contextItem;
     private double contextX, contextY;
@@ -416,7 +467,11 @@
         </div>
     };
 
-    private RenderFragment DefaultPager => __builder => { <MudDataGridPager T="T" PageSizeSelector="false" ShowPageNumber="false" /> };
+    private RenderFragment DefaultPager => __builder =>
+    {
+        <ErpGridPager TotalItems="@lastTotal" PageIndex="@CurrentPageIndex" PageSize="@CurrentPageSize"
+                      PageChanged="@GoToPageAsync" PageSizeChanged="@SetPageSizeAsync" />
+    };
 
     /// <summary>Exposed for windows that need to reload/refresh the grid (filters, deletes).</summary>
     public MudDataGrid<T>? Instance => grid;
@@ -816,6 +871,9 @@
     private string? facetError, filterError;
     private bool headersDirty, headersApplied;
     private string? _lastHeaderWire;
+    private string lastSortSignature = "";
+    private string? lastSortBy;
+    private bool lastSortDescending;
 
     private sealed class FilterAnchor { public double Left { get; set; } public double Top { get; set; } public double MaxHeight { get; set; } = 420; }
 
@@ -865,16 +923,19 @@
             {
                 var column = RenderedColumns().FirstOrDefault(c => string.Equals(ColumnTitle(c), def.Title, StringComparison.Ordinal));
                 if (column is null) continue;
-                var fragment = BuildHeaderTemplate(def);
+                var propertyName = column.GetType().GetProperty("PropertyName")?.GetValue(column) as string;
+                var hasSort = propertyName is { Length: > 0 } && column.GetType().GetProperty("SortBy")?.GetValue(column) is Func<T, object>;
+                var fragment = BuildHeaderTemplate(def, hasSort ? propertyName : null);
                 await column.SetParametersAsync(ParameterView.FromDictionary(new Dictionary<string, object?> { ["HeaderTemplate"] = fragment }));
             }
         }
         catch (Exception) { }
     }
 
-    private RenderFragment<HeaderContext<T>> BuildHeaderTemplate(ErpGridColumnFilter def) => _ => builder =>
+    private RenderFragment<HeaderContext<T>> BuildHeaderTemplate(ErpGridColumnFilter def, string? sortProperty) => _ => builder =>
     {
         var active = FilterValues?.Any(v => string.Equals(v.Field, def.Field, StringComparison.Ordinal)) == true;
+        var sorted = sortProperty is { Length: > 0 } && string.Equals(lastSortBy, sortProperty, StringComparison.Ordinal);
         var seq = 0;
         builder.OpenElement(seq++, "span");
         builder.AddAttribute(seq++, "class", "erp-col-head");
@@ -893,8 +954,8 @@
         builder.AddEventStopPropagationAttribute(seq++, "onclick", true);
         builder.OpenElement(seq++, "svg");
         builder.AddAttribute(seq++, "viewBox", "0 0 24 24");
-        builder.AddAttribute(seq++, "width", "14");
-        builder.AddAttribute(seq++, "height", "14");
+        builder.AddAttribute(seq++, "width", "12");
+        builder.AddAttribute(seq++, "height", "12");
         builder.AddAttribute(seq++, "aria-hidden", "true");
         builder.OpenElement(seq++, "path");
         builder.AddAttribute(seq++, "d", "M3 5h18l-7 8v6l-4-2v-4z");
@@ -902,8 +963,33 @@
         builder.CloseElement();
         builder.CloseElement();
         builder.CloseElement();
+        if (sortProperty is { Length: > 0 })
+        {
+            builder.OpenElement(seq++, "button");
+            builder.AddAttribute(seq++, "type", "button");
+            builder.AddAttribute(seq++, "class", sorted ? "erp-col-sort-btn active" : "erp-col-sort-btn");
+            builder.AddAttribute(seq++, "data-col-sort", def.Field);
+            builder.AddAttribute(seq++, "data-sort-active", sorted ? "true" : "false");
+            builder.AddAttribute(seq++, "aria-label", "مرتب‌سازی " + def.Title);
+            builder.AddAttribute(seq++, "title", "مرتب‌سازی " + def.Title);
+            builder.AddAttribute(seq++, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, () => ToggleSortAsync(def.Title, sortProperty)));
+            builder.AddEventStopPropagationAttribute(seq++, "onclick", true);
+            builder.AddContent(seq++, sorted ? (lastSortDescending ? "▼" : "▲") : "↕");
+            builder.CloseElement();
+        }
         builder.CloseElement();
     };
+
+    private async Task ToggleSortAsync(string title, string propertyName)
+    {
+        if (grid is null || string.IsNullOrEmpty(propertyName)) return;
+        var column = RenderedColumns().FirstOrDefault(c => string.Equals(ColumnTitle(c), title, StringComparison.Ordinal));
+        var sortBy = column?.GetType().GetProperty("SortBy")?.GetValue(column);
+        if (sortBy is not Func<T, object> sortFunc) return;
+        var descending = string.Equals(lastSortBy, propertyName, StringComparison.Ordinal) && !lastSortDescending;
+        grid.NavigateTo(Page.First);
+        await grid.SetSortAsync(propertyName, descending ? SortDirection.Descending : SortDirection.Ascending, sortFunc);
+    }
 
     private async Task OpenFilterPopupAsync(ErpGridColumnFilter def)
     {
