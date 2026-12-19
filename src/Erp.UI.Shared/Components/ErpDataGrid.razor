@@ -38,6 +38,10 @@
         }
         @if (Toolbar is not null) { @Toolbar }
     </div>
+    @if (exportError is not null)
+    {
+        <MudAlert Severity="Severity.Error" Dense="true" data-export-error>@PersianDigits.Format(exportError)</MudAlert>
+    }
     <MudDataGrid T="T" @ref="grid" Class="erp-data-grid"
                  ServerData="@HandleServerData" RowClick="@HandleRowClick"
                  Dense="@Dense" Hover="@Hover" Striped="@Striped" SortMode="SortMode.Single"
@@ -114,7 +118,14 @@
     /// <summary>ستون‌های خروجی صریح (هم‌شکل با سلول‌های نمایشی). در نبود آن، از PropertyColumn‌های گرید استفاده می‌شود.</summary>
     [Parameter] public IReadOnlyList<ErpExportColumn<T>>? ExportColumns { get; set; }
 
+    /// <summary>خطای آخرین بارگذاری داده (اگر باشد خروجی به‌جای فایل ناقص/خالی صریحاً شکست می‌خورد).</summary>
+    [Parameter] public Func<string?>? LoadErrorProvider { get; set; }
+
+    /// <summary>حداکثر اندازهٔ هر صفحه در خواندن همه‌ردیفی خروجی (سقف قرارداد API).</summary>
+    public const int MaxExportPageSize = 100;
+
     private bool exporting;
+    private string? exportError;
     private GridState<T>? lastState;
     private int lastTotal;
 
@@ -223,21 +234,38 @@
     public async Task<IReadOnlyList<T>> LoadAllRowsAsync(CancellationToken ct = default)
     {
         if (ServerData is null) return [];
-        var probe = await ServerData(ExportState(0, Math.Max(RowsPerPage, 1)), ct);
-        var total = Math.Max(probe.TotalItems, probe.Items.Count());
+        const int chunk = MaxExportPageSize;
+        var probe = await ServerData(ExportState(0, chunk), ct);
+        ThrowIfLoadFailed();
+        var first = probe.Items?.ToList() ?? [];
+        var total = Math.Max(probe.TotalItems, first.Count);
         if (total == 0) return [];
         var all = new List<T>(total);
-        var pageSize = Math.Max(total, 1);
-        for (var page = 0; page < 1000 && all.Count < total; page++)
+        all.AddRange(first);
+        var page = 1;
+        while (all.Count < total)
         {
-            var data = await ServerData(ExportState(page, pageSize), ct);
+            if (page > 100000) throw new InvalidOperationException("تعداد صفحات خروجی بیش از حد مجاز است.");
+            var data = await ServerData(ExportState(page, chunk), ct);
+            ThrowIfLoadFailed();
             var items = data.Items?.ToList() ?? [];
-            if (items.Count == 0) break;
+            if (items.Count == 0)
+                throw new InvalidOperationException(IncompleteMessage(all.Count, total));
             all.AddRange(items);
-            if (items.Count < pageSize) break;
+            page++;
         }
-        return all;
+        if (all.Count < total) throw new InvalidOperationException(IncompleteMessage(all.Count, total));
+        return all.Count == total ? all : all.Take(total).ToList();
     }
+
+    private void ThrowIfLoadFailed()
+    {
+        var error = LoadErrorProvider?.Invoke();
+        if (!string.IsNullOrWhiteSpace(error)) throw new InvalidOperationException(error);
+    }
+
+    private static string IncompleteMessage(int received, int total) =>
+        $"خروجی کامل دریافت نشد؛ {PersianDigits.Format(received.ToString(System.Globalization.CultureInfo.InvariantCulture))} از {PersianDigits.Format(total.ToString(System.Globalization.CultureInfo.InvariantCulture))} ردیف.".Replace("؛", ": ", StringComparison.Ordinal);
 
     private GridState<T> ExportState(int page, int pageSize) => new()
     {
@@ -263,12 +291,15 @@
     {
         if (exporting || ServerData is null) return;
         exporting = true;
+        exportError = null;
         try
         {
             var file = await BuildExcelAsync();
             await ErpBrowserIo.DownloadAsync(JS, file);
         }
-        finally { exporting = false; }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { exportError = ErpErrorText.UserMessageOrTimeout(ex); }
+        finally { exporting = false; StateHasChanged(); }
     }
 
     /// <summary>ساخت فایل PDF (QuestPDF + فونت Vazirmatn) از همهٔ ردیف‌های فیلتر/سورت‌شده.</summary>
@@ -288,12 +319,15 @@
     {
         if (exporting || ServerData is null) return;
         exporting = true;
+        exportError = null;
         try
         {
             var file = await BuildPdfAsync();
             await ErpBrowserIo.DownloadAsync(JS, file);
         }
-        finally { exporting = false; }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { exportError = ErpErrorText.UserMessageOrTimeout(ex); }
+        finally { exporting = false; StateHasChanged(); }
     }
 
     /// <summary>دکمهٔ «چاپ»: نمای چاپی مرورگر برای همین گرید (CSS @media print).</summary>

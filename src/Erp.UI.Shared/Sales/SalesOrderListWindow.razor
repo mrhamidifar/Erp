@@ -78,7 +78,7 @@ else
             </div>
         </div>
     }
-    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" RowClicked="row => OpenRow(row)" EditRequested="OpenEditRow" CopyRequested="RequestCopyRow" DeleteRequested="RequestDeleteRow" Selectable="true" BulkDeleteRequested="RequestBulkDelete" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols">        <Columns>
+    <ErpDataGrid T="SalesOrderListRow" @ref="grid" Class="sales-orders-grid" ServerData="Load" LoadErrorProvider="() => lastLoadError" RowClicked="row => OpenRow(row)" EditRequested="OpenEditRow" CopyRequested="RequestCopyRow" DeleteRequested="RequestDeleteRow" Selectable="true" BulkDeleteRequested="RequestBulkDelete" RowsPerPage="20" ExportTitle="لیست سفارشات" ExportColumns="@ExportCols">        <Columns>
             <PropertyColumn T="SalesOrderListRow" TProperty="string" Property="x => x.OrderNumber" Title="شماره سفارش" SortBy="x => x.OrderNumber">
                 <CellTemplate><bdi class="sales-order-number">@PersianDigits.Format(context.Item.OrderNumber)</bdi></CellTemplate>
             </PropertyColumn>
@@ -122,7 +122,7 @@ else
     private IReadOnlyList<SalesLookup> customers = [], groups = [];
     private SalesConfiguration config = new([], [], []);
     private long? customerId, groupId;
-    private string? number, error;
+    private string? number, error, lastLoadError;
     private DateTime? from, to;
     private int? selectedId;
     private bool edit, copy;
@@ -222,6 +222,7 @@ else
     private string GroupText(long? id) => LookupText(groups.FirstOrDefault(x => x.Id == id));
     private async Task<GridData<SalesOrderListRow>> Load(GridState<SalesOrderListRow> state, CancellationToken ct)
     {
+        lastLoadError = null;
         try
         {
             error = null;
@@ -236,7 +237,18 @@ else
             var result = await Api.GetAsync<SalesOrderPage>(path, ct);
             return new() { Items = result.Items, TotalItems = result.TotalCount };
         }
-        catch (Exception e) { error = e.Message; return new() { Items = [], TotalItems = 0 }; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // بارگذاری مجدد عادی (تغییر فیلتر/رویداد تغییر) لغو خطا نیست.
+            return new() { Items = [], TotalItems = 0 };
+        }
+        catch (Exception e)
+        {
+            var message = ErpErrorText.UserMessageOrTimeout(e);
+            error = message;
+            lastLoadError = message;
+            return new() { Items = [], TotalItems = 0 };
+        }
     }
     private async Task Filter() { if (grid?.Instance is { } g) { g.NavigateTo(Page.First); await g.ReloadServerData(); } }
     private async Task Reset() { number = null; customerId = null; groupId = null; from = null; to = null; await Filter(); }

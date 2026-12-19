@@ -143,6 +143,95 @@ public sealed class DataGridExportTests
         Assert.Equal("%PDF-", System.Text.Encoding.ASCII.GetString(file.Bytes, 0, 5));
     }
 
+    [Theory]
+    [InlineData(101)]
+    [InlineData(201)]
+    public async Task Export_chunks_requests_into_pages_of_at_most_100_and_returns_all_rows(int count)
+    {
+        var rows = Enumerable.Range(1, count).Select(i => new Row(i, $"نام {i}", i)).ToList();
+        var requested = new List<(int Page, int PageSize)>();
+        await using var ctx = Context();
+        var cut = ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.RowsPerPage, 20)
+            .Add(x => x.ExportTitle, "گزارش بزرگ")
+            .Add(x => x.ExportColumns, ExplicitColumns)
+            .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
+            {
+                if (state.PageSize > ErpDataGrid<Row>.MaxExportPageSize)
+                    throw new InvalidOperationException("اندازه صفحه از سقف 100 بیشتر است.");
+                requested.Add((state.Page, state.PageSize));
+                var page = rows.Skip(state.Page * state.PageSize).Take(state.PageSize).ToList();
+                return Task.FromResult(new GridData<Row> { Items = page, TotalItems = rows.Count });
+            }));
+
+        var file = await cut.Instance.BuildExcelAsync();
+        using var book = new XLWorkbook(new MemoryStream(file.Bytes));
+        var sheet = book.Worksheets.First();
+        Assert.Equal(count + 1, sheet.RangeUsed()!.RowCount());
+        Assert.Equal(Erp.UI.Shared.Desktop.State.PersianDigits.Format($"نام {count}"), sheet.Cell(count + 1, 1).GetString());
+        Assert.All(requested, r => Assert.InRange(r.PageSize, 1, 100));
+        Assert.Contains(requested, r => r.Page == 1 && r.PageSize == 100);
+    }
+
+    [Fact]
+    public async Task Export_failure_is_reported_and_no_incomplete_file_is_downloaded()
+    {
+        var rows = Enumerable.Range(1, 150).Select(i => new Row(i, $"نام {i}", i)).ToList();
+        await using var ctx = Context();
+        var cut = ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.RowsPerPage, 20)
+            .Add(x => x.ExportTitle, "گزارش خطا")
+            .Add(x => x.ExportColumns, ExplicitColumns)
+            .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
+            {
+                if (state.PageSize == 100 && state.Page == 1)
+                    throw new InvalidOperationException("خطای شبکه در صفحه دوم");
+                var page = rows.Skip(state.Page * state.PageSize).Take(state.PageSize).ToList();
+                return Task.FromResult(new GridData<Row> { Items = page, TotalItems = rows.Count });
+            }));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cut.InvokeAsync(() => cut.Instance.BuildExcelAsync()));
+        await cut.InvokeAsync(() => cut.Instance.ExportExcelAsync());
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-export-error]")));
+        Assert.Contains("خطای شبکه", cut.Find("[data-export-error]").TextContent);
+        Assert.DoesNotContain(ctx.JSInterop.Invocations, i => i.Identifier == "downloadFile");
+    }
+
+    [Fact]
+    public async Task Export_rejects_an_incomplete_server_response_instead_of_silent_truncation()
+    {
+        var rows = Enumerable.Range(1, 150).Select(i => new Row(i, $"نام {i}", i)).ToList();
+        await using var ctx = Context();
+        var cut = ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.RowsPerPage, 20)
+            .Add(x => x.ExportTitle, "ناقص")
+            .Add(x => x.ExportColumns, ExplicitColumns)
+            .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
+            {
+                // Only the first page is returned even though total says 150.
+                var items = state.Page == 0 ? rows.Take(state.PageSize).ToList() : [];
+                return Task.FromResult(new GridData<Row> { Items = items, TotalItems = rows.Count });
+            }));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => cut.InvokeAsync(() => cut.Instance.BuildExcelAsync()));
+        Assert.Contains("خروجی کامل دریافت نشد", ex.Message);
+    }
+
+    [Fact]
+    public async Task Export_fails_explicitly_when_load_error_provider_is_set()
+    {
+        var rows = new[] { new Row(1, "الف", 1m) };
+        await using var ctx = Context();
+        string? loadError = "سرویس در دسترس نیست";
+        var cut = ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.ExportColumns, ExplicitColumns)
+            .Add(x => x.LoadErrorProvider, () => loadError)
+            .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
+                Task.FromResult(new GridData<Row> { Items = [], TotalItems = 0 })));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cut.InvokeAsync(() => cut.Instance.BuildExcelAsync()));
+    }
+
     [Fact]
     public async Task Toolbar_shows_pdf_and_print_buttons_and_handlers_run()
     {
