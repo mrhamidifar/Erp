@@ -45,7 +45,7 @@ public sealed class SalesFacetLookupTests
         Assert.Equal(30, cut.FindAll("[data-facet-item]").Count);
         Assert.DoesNotContain(api.Paths, p => p.Contains("/facets?field=group", StringComparison.Ordinal) && p.Contains("search=", StringComparison.Ordinal));
         var groupFacetRequests = api.Paths.Count(p => p.Contains("/facets?field=group", StringComparison.Ordinal));
-        Assert.InRange(groupFacetRequests, 3, 5); // initial open (1) + full page reads (2 x 50/page); far below the old 40 per-id loop
+        Assert.Equal(3, groupFacetRequests); // initial open (1) + full page reads (50 + 10); not the old 40 per-id loop
 
         await cut.InvokeAsync(() => cut.Find("[data-facet-more]").Click());
         cut.WaitForState(() => cut.FindAll("[data-facet-item]").Count == 45);
@@ -112,4 +112,122 @@ public sealed class SalesFacetLookupTests
         Assert.Equal("/api/sales/orders/42", SalesApiRoutes.Order(42));
         Assert.Equal("/api/sales/product-groups/997/products?groupingId=576", SalesApiRoutes.ProductsInGroup(997));
     }
+    [Fact]
+    public async Task Group_facet_search_reads_every_paginated_facet_page_without_truncation_and_call_count_is_exact()
+    {
+        var api = new SalesOrderInteractionTests.FakeSalesApi();
+        var groups = new List<SalesLookup>();
+        var facetRows = new List<SalesOrderFacetItem>();
+        for (var i = 1; i <= 120; i++)
+        {
+            var id = 1000L + i;
+            groups.Add(new(id, $"گروه هدف {i}", i.ToString("0000")));
+            facetRows.Add(new SalesOrderFacetItem(id, "", 300 - i));
+        }
+        api.ProductGroups = groups;
+        api.GroupFacetRows = facetRows;
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderListWindow>();
+        cut.WaitForState(() => cut.FindAll("[data-col-filter='groupId']").Count == 1);
+        await cut.InvokeAsync(() => cut.Find("[data-col-filter='groupId']").Click());
+        cut.WaitForState(() => cut.FindAll("[data-facet-item]").Count == 30 && cut.Find("[data-facet-total]").TextContent.Contains("۳۰ از ۱۲۰"));
+        var initialCalls = api.Paths.Count(p => p.Contains("/facets?field=group", StringComparison.Ordinal));
+        Assert.Equal(1, initialCalls);
+
+        cut.Find("[data-filter-search]").Input("هدف");
+        await cut.InvokeAsync(() => cut.Find("[data-filter-search-go]").Click());
+        cut.WaitForAssertion(() => Assert.Equal(4, api.Paths.Count(p => p.Contains("/facets?field=group", StringComparison.Ordinal))));
+        cut.WaitForAssertion(() => Assert.Contains("۳۰ از ۱۲۰", cut.Find("[data-facet-total]").TextContent));
+        var pages = api.Paths.Where(p => p.Contains("/facets?field=group", StringComparison.Ordinal)).Select(Query).ToList();
+        Assert.Equal(["1", "1", "2", "3"], pages.Select(q => q["page"]).ToArray());
+        Assert.All(pages.Skip(1), q => Assert.Equal("50", q["pageSize"]));
+        Assert.All(pages, q => Assert.False(q.ContainsKey("search")));
+
+        for (var expected = 60; expected <= 120; expected += 30)
+        {
+            await cut.InvokeAsync(() => cut.Find("[data-facet-more]").Click());
+            var target = expected;
+            cut.WaitForAssertion(() => Assert.Equal(target, cut.FindAll("[data-facet-item]").Count));
+        }
+        Assert.Single(cut.FindAll("[data-facet-item='1120']"));
+        cut.WaitForAssertion(() => Assert.Equal(13, api.Paths.Count(p => p.Contains("/facets?field=group", StringComparison.Ordinal))));
+    }
+
+    [Fact]
+    public async Task Group_facet_search_cancels_in_flight_later_page_and_never_applies_stale_response()
+    {
+        var api = new SalesOrderInteractionTests.FakeSalesApi();
+        var groups = new List<SalesLookup> { new(1001, "گروه ویژه", "0001") };
+        var facetRows = new List<SalesOrderFacetItem> { new(1001, "", 5) };
+        for (var i = 2; i <= 60; i++)
+        {
+            var id = 1000L + i;
+            groups.Add(new(id, $"گروه هدف {i}", i.ToString("0000")));
+            facetRows.Add(new SalesOrderFacetItem(id, "", 100 - i));
+        }
+        api.ProductGroups = groups;
+        api.GroupFacetRows = facetRows;
+        await using var ctx = Context(api);
+        var cut = ctx.Render<SalesOrderListWindow>();
+        cut.WaitForState(() => cut.FindAll("[data-col-filter='groupId']").Count == 1);
+        await cut.InvokeAsync(() => cut.Find("[data-col-filter='groupId']").Click());
+        cut.WaitForState(() => !cut.FindAll("[data-facet-loading]").Any());
+
+        var secondPageEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseSecondPage = new TaskCompletionSource<SalesOrderFacetPage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken firstToken = default;
+        var oldSearchCalls = 0;
+        var newSearchStarted = false;
+        api.FacetOverride = async (path, ct) =>
+        {
+            var query = Query(path);
+            var page = int.Parse(query["page"]);
+            var size = int.Parse(query["pageSize"]);
+            if (size == 30)
+                return new SalesOrderFacetPage(facetRows.Take(30).ToList(), facetRows.Count, page, size);
+            if (!newSearchStarted)
+            {
+                oldSearchCalls++;
+                if (page == 1) return new SalesOrderFacetPage(facetRows.Take(50).ToList(), facetRows.Count, page, size);
+                if (page == 2)
+                {
+                    firstToken = ct;
+                    secondPageEntered.SetResult();
+                    return await releaseSecondPage.Task; // simulates a late provider response that ignores cancellation
+                }
+            }
+            var fresh = facetRows.Select(x => x.Id == 1001 ? new SalesOrderFacetItem(1001, "", 900) : x).ToList();
+            return new SalesOrderFacetPage(fresh.Skip((page - 1) * size).Take(size).ToList(), fresh.Count, page, size);
+        };
+
+        cut.Find("[data-filter-search]").Input("هدف");
+        var oldSearch = cut.InvokeAsync(() => cut.Find("[data-filter-search-go]").Click());
+        await secondPageEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        cut.Find("[data-filter-search]").Input("ویژه");
+        newSearchStarted = true;
+        await cut.InvokeAsync(() => cut.Find("[data-filter-search-go]").Click());
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-facet-item='1001']")));
+        Assert.Equal("۹۰۰", cut.Find("[data-facet-item='1001'] .erp-filter-facet-count").TextContent);
+        Assert.Contains("۱ از ۱", cut.Find("[data-facet-total]").TextContent);
+        Assert.True(firstToken.IsCancellationRequested);
+
+        releaseSecondPage.SetResult(new SalesOrderFacetPage(facetRows.Skip(50).ToList(), facetRows.Count, 2, 50));
+        await oldSearch;
+        await Task.Delay(50);
+        Assert.Equal("۹۰۰", cut.Find("[data-facet-item='1001'] .erp-filter-facet-count").TextContent);
+        Assert.Contains("۱ از ۱", cut.Find("[data-facet-total]").TextContent);
+        Assert.Equal(2, oldSearchCalls); // page 1 + blocked page 2; cancellation stops a stale page 3 request
+        Assert.Equal(5, api.Paths.Count(p => p.Contains("/facets?field=group", StringComparison.Ordinal)));
+    }
+
+    private static Dictionary<string, string> Query(string path)
+    {
+        var start = path.IndexOf('?');
+        if (start < 0) return [];
+        return path[(start + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(pair => pair.Split('=', 2))
+            .Where(pair => pair.Length == 2)
+            .ToDictionary(pair => pair[0], pair => Uri.UnescapeDataString(pair[1]), StringComparer.Ordinal);
+    }
+
 }

@@ -128,9 +128,56 @@ public sealed class GridViewTests
         Assert.Equal(["prop:Qty", "prop:Name"], ErpGridColumnKeys.MapSavedEntries(["مقدار", "prop:Name", "ناموجود"], columns));
         Assert.Empty(ErpGridColumnKeys.MapSavedEntries(["تکراری"], columns));
         Assert.Equal(["prop:Qty"], ErpGridColumnKeys.MapSavedEntries(["prop:Qty", "prop:Qty"], columns));
+        // Mixed old titles + new stable keys: stable key wins, duplicate/unknown legacy titles never guess a column.
+        Assert.Equal(["prop:Name", "tpl:dup2", "prop:Qty"], ErpGridColumnKeys.MapSavedEntries(["نام", "تکراری", "tpl:dup2", "title:تکراری", "prop:Qty"], columns));
         Assert.Equal("prop:OrderNumber", ErpGridColumnKeys.Resolve("شماره سفارش", "OrderNumber", null));
         Assert.Equal("stable-actions", ErpGridColumnKeys.Resolve("عملیات", Guid.NewGuid().ToString(), null,
             new Dictionary<string, string> { ["عملیات"] = "stable-actions" }));
+        Assert.Equal("title:فاقد‌شناسه", ErpGridColumnKeys.Resolve("فاقد‌شناسه", Guid.NewGuid().ToString(), null));
+    }
+
+    [Fact]
+    public async Task Saved_view_state_is_isolated_between_grids_sharing_the_same_store()
+    {
+        var store = new InMemoryGridViewStore();
+        var rows = new[] { new Row(1, "الف", 7m) };
+        RenderFragment columns = builder =>
+        {
+            builder.OpenComponent<PropertyColumn<Row, string>>(0);
+            builder.AddAttribute(1, "Property", (Expression<Func<Row, string>>)(r => r.Name));
+            builder.AddAttribute(2, "Title", "نام");
+            builder.CloseComponent();
+            builder.OpenComponent<PropertyColumn<Row, decimal>>(3);
+            builder.AddAttribute(4, "Property", (Expression<Func<Row, decimal>>)(r => r.Qty));
+            builder.AddAttribute(5, "Title", "مقدار");
+            builder.CloseComponent();
+        };
+        await using var ctx = Context(store);
+        var first = ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.GridKey, "grid-a")
+            .Add(x => x.Columns, columns)
+            .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
+                Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length })));
+        var second = ctx.Render<ErpDataGrid<Row>>(p => p
+            .Add(x => x.GridKey, "grid-b")
+            .Add(x => x.Columns, columns)
+            .Add(x => x.ServerData, (GridState<Row> state, CancellationToken _) =>
+                Task.FromResult(new GridData<Row> { Items = rows, TotalItems = rows.Length })));
+        first.WaitForAssertion(() => Assert.NotEmpty(first.FindAll("tbody tr")));
+        second.WaitForAssertion(() => Assert.NotEmpty(second.FindAll("tbody tr")));
+
+        first.Find("[data-grid-save-view]").Click();
+        first.Find("[data-save-view-panel] input").Input("نمای الف");
+        await first.InvokeAsync(() => first.Find("[data-view-save-confirm]").Click());
+        var saved = (await store.GetAsync("grid-a")).Single();
+        Assert.Empty(await store.GetAsync("grid-b"));
+
+        second.Find("[data-grid-save-view]").Click();
+        second.WaitForAssertion(() => Assert.NotNull(second.Find("[data-views-empty]")));
+        Assert.DoesNotContain(second.FindAll("[data-grid-view]"), x => x.GetAttribute("data-grid-view") == "نمای الف");
+
+        await store.DeleteAsync(saved.Id);
+        Assert.Empty(await store.GetAsync("grid-a"));
     }
 
     [Fact]

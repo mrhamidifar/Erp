@@ -9,6 +9,7 @@ namespace Erp.UI.Shared.Components.Grid;
 /// Small documented adapter for the MudDataGrid v9 limitations used by ErpDataGrid:
 /// column list enumeration (RenderedColumns is not exposed publicly) and column Hide/Show helpers.
 /// Everything else uses MudBlazor's public API/properties. Keep MudBlazor reflection confined to this class.
+/// Covered by MudDataGridAdapterTests; ErpDataGrid must not use reflection directly.
 /// </summary>
 internal static class MudDataGridAdapter
 {
