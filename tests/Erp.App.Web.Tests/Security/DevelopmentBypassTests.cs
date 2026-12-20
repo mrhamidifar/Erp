@@ -30,6 +30,46 @@ public sealed class DevelopmentBypassTests
         }
     }
 
+
+    [Theory]
+    [InlineData("/w/sales-order-list")]
+    [InlineData("/w/sales-order")]
+    public async Task DisabledSecurityServesDeepLinksWithoutSession(string path)
+    {
+        await using var factory = new Factory(false);
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        using var response = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Development administrator", html);
+        Assert.DoesNotContain("name=\"password\"", html);
+    }
+
+    [Fact]
+    public async Task LoginRedirectsToShellWhenDisabledButRemainsSecureFormWhenEnabled()
+    {
+        await using (var disabled = new Factory(false))
+        {
+            using var client = disabled.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+            using var response = await client.GetAsync("/login?returnUrl=%2Fw%2Fsales-order-list");
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.Equal("/", response.Headers.Location?.ToString());
+            using var posted = await client.PostAsync("/account/login", new FormUrlEncodedContent([]));
+            Assert.Equal(HttpStatusCode.Redirect, posted.StatusCode);
+            Assert.Equal("/", posted.Headers.Location?.ToString());
+        }
+
+        await using (var enabled = new Factory(true))
+        {
+            using var client = enabled.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+            using var response = await client.GetAsync("/login");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var html = await response.Content.ReadAsStringAsync();
+            Assert.Contains("name=\"password\"", html);
+            Assert.Contains("name=\"userName\"", html);
+        }
+    }
+
     private sealed class Factory(bool enabled) : WebApplicationFactory<BffApiClient>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)

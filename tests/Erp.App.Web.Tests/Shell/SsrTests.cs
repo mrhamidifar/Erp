@@ -2,6 +2,7 @@ using System.Net;
 using Erp.App.Web.Security;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 
 namespace Erp.App.Web.Tests;
 
@@ -25,6 +26,12 @@ public sealed class SsrTests
 
     private sealed class Factory : WebApplicationFactory<BffApiClient>
     {
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.UseEnvironment("Development");
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment("Development");
+            // The login page is intentionally disabled in the ERP-054 development bypass; test SSR with security enabled.
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
+                new Dictionary<string, string?> { ["Security:Enabled"] = "true" }));
+        }
     }
 }

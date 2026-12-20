@@ -1,4 +1,4 @@
-using Erp.App.Web.Components;
+﻿using Erp.App.Web.Components;
 using Erp.App.Web.Security;
 using Erp.Contracts;
 using Erp.UI.Shared.Desktop.State;
@@ -104,6 +104,21 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+if (!app.Configuration.GetValue("Security:Enabled", true))
+{
+    // ERP-054 development mode: the login page is disabled; send any /login request straight to the shell.
+    app.Use(async (context, next) =>
+    {
+        if (HttpMethods.IsGet(context.Request.Method)
+            && string.Equals(context.Request.Path.Value?.TrimEnd('/'), "/login", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.Redirect("/");
+            return;
+        }
+
+        await next(context);
+    });
+}
 app.UseRequestLocalization();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -116,6 +131,11 @@ app.MapStaticAssets();
 // ---------------------------------------------------------------------------
 app.MapPost("/account/login", async (HttpContext http, IAntiforgery antiforgery, BffAccountService accounts) =>
 {
+    if (!app.Configuration.GetValue("Security:Enabled", true))
+    {
+        return Results.Redirect("/");
+    }
+
     if (!await ValidateAntiforgeryAsync(antiforgery, http))
     {
         return Results.BadRequest("درخواست معتبر نیست.");
