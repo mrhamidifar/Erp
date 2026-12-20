@@ -1,22 +1,22 @@
 # CURRENT STATE — ERP
 
-آخرین به‌روزرسانی: 2026-12-19 (پایان بستهٔ پاک‌سازی معماری/توسعه‌پذیری — مراحل ۰ تا ۵ روی `main` لوکال)
+آخرین به‌روزرسانی: 2026-12-20 (بازبینی معمار و بستن وب — ادامه از `f573747`؛ Android معوق/Windows untracked مالک خارج commit‌های وب)
 
 ## Git
 - **Branch policy (مالک، 2026-12-19): کار مستقیم روی `main` مجاز و پیش‌فرض است؛ ساخت هیچ شاخهٔ جدید محلی/remote ممنوع (no new branches).** جزئیات در `AGENTS.md` بخش 3.5.1.
 - Current Branch: `main`
-- HEAD: زنجیرهٔ پاک‌سازی معماری روی `main` (از مبنا `1649ddc`): `53a90bc` (phase 0) → `1e3f9ec` (phase 1) → `836d7ec` (phase 2) → `97d00e7` (phase 3) → `3444f82` (phase 4) → commit مستندات/کاتالوگ phase 5 (همین فایل و `docs/architecture-cleanup.md`). merge قبلی `bf5d6c5` جدّ بالاتر است؛ هیچ branch/worktree جدیدی ساخته نشد و هیچ push/migration/تغییر DB/config انجام نشد.
+- HEAD/commits وب این دور: پس از `f573747` → `b05956c` (همکاران واقعی Security + تراکنش‌ها) → `e996e25` (تست‌های adapter/کلید/facet/registry) → commit مستندات بستن وب. `Erp.Windows.sln` و `src/Erp.App.Windows/` untracked و متعلق به مالک حفظ شدند و خارج commit‌های وب‌اند. جزئیات و ماتریس بستن وب: `docs/architecture-cleanup.md` بخش «بستن وب و بازبینی معمار».
 - شاخهٔ `fix/qc-acceptance`: remote = `83705fef8d23649c438517253eb8583ec5e19a78`، محلی هنوز موجود (حذف فقط پس از موفقیت push main طبق دستور مالک).
 - Worktree: پاک (بدون تغییر commit‌نشده پس از commit مرحله ۵)
 - Merge: انجام‌شده روی main لوکال | Push main: BLOCKED (403 — توکن fine-grained حساب sanagitadmin فاقد Contents: Read and write است؛ remote main هنوز `a1d554ccaf9b960444b98e843ba6cd4e60755f72`).
 
 ## Build / Test (آخرین تأیید — پس از پاک‌سازی معماری مراحل ۰ تا ۵)
 - Build: 0 خطا / 0 هشدار (`dotnet build Erp.sln`)
-- Test: **289 پاس / 0 شکست / 1 skip** (تست SQL opt-in): Application 28, Domain 23, App.Web 22, Infrastructure 27 (+1 skip), UI.Shared 155, Api 34
+- Test: **296 پاس / 0 شکست / 1 skip** (تست SQL opt-in): Application 28, Domain 23, App.Web 22, Infrastructure 29 (+1 skip), UI.Shared 160, Api 34 — تأیید نهایی در انتهای گزارش همین دور
 - JS tests: `node tests/bff-idle.test.mjs` PASS؛ `node tests/shell-gridnav.test.mjs` PASS
 - EF pending model (هر سه context): «No changes have been made to the model since the last migration.»
 - Secret scan خروجی public: صفر تطابق مقادیر حساس واقعی config؛ فقط placeholder/identifierهای کد (گزارش در scratch، بدون مقدار).
-- شواهد مرورگر: owner 5088 read-only + isolated 5188 fixture (CRUD create/edit/delete + readback، view save/delete، pin/cleanup) در `scratch/architecture-cleanup-evidence/`؛ UI امنیت مرورگر blocked (نیاز ورود امن مالک/vault؛ Security:Enabled=false).
+- شواهد مرورگر این دور: `scratch/web-closure-evidence/` (owner-regression.json، isolated-grid.json، isolated-crud.json، api-5091-regression.txt، ef-model-drift.txt، runtime-stale-check.txt، post-restart-smoke.json، screenshotها)؛ owner 5088 read-only regression کامل و isolated 5188 CRUD/cleanup/readback موفق؛ UI امنیت مرورگر با SecurityEnabled=true در QA ایزوله blocked است چون vault برای localhost:5088/5188/5091/5195 ورودی ندارد (نیازمند افزودن login QA به vault یا ورود تعاملی مالک؛ بدون bypass/رمز در ابزار).
 
 ## وضعیت تأییدشده ماژول‌ها
 - Security: کامل (ERP-042..052)، merge‌شده روی main (70272bd)، فعلاً با flag غیرفعال (Security:Enabled=false). کد حذف نشده.
@@ -31,6 +31,13 @@
 - رفع QC تحویل‌گیری ERP-074 (QC01..QC09) روی fix/qc-acceptance — گزارش: docs/qc-acceptance-remediation.md
 - چک‌پوینت ۲: QC02 ترتیب ستون ذخیره‌شده (`0126d36`) + خروجی Excel/PDF مطابق نمای اعمال‌شده/ستون مخفی/بدون checkbox-actions (`bee7615`) با regression واقعی XLSX و PDF؛ بازآزمون مرورگری QC01/03/04/05/06/07 و فیلتر نمونه؛ ماتریس ۱۳ پنجره ثبت شد. UI امنیت (۷ پنجره + login/cookie/session) blocked: نیاز به ورود واقعی مالک/vault با Security:Enabled=true (vault ورودی localhost:5188/5195/5088/5091 ندارد؛ admin ایزوله MustChangePassword=1).
 - چک‌پوینت ۳: بازیابی سطل زباله با fixture خودم (شماره/آیتم‌ها/لیست/اعلان) و cleanup readback؛ ماتریس پوسته (light/dark، ۵ پنجره، ۸ جهت resize، snap چپ/راست/بالا=Maximized، min/max/restore/close، Ctrl+K/S/F، F2، Tab/arrows، refresh/deeplink، موبایل 390×844) با شواهد؛ دو باگ واقعی کشف و رفع شد: clamp اشتباه resize لبهٔ چپ/بالا (`b6bfc4e`) و گیر کردن پیمایش کیبورد در thead که F2 را غیرقابل‌استفاده می‌کرد (`0eda376` + تست JS `504d8bf`). bulk status فقط تحلیل+پیشنهاد (transition مصوب وجود ندارد: تنها وضعیت `registered/ثبت شده`). UI امنیت همچنان blocked (بدون ورود امن مالک/vault).
+
+## بستن وب (2026-12-20 — checkpoint، نه completion کلی)
+- `b05956c`: جداسازی واقعی `SecurityAdminService` به پنج همکار محدود + `SecurityAdminDb` با تراکنش مالک‌دار؛ `PermissionNodeService.UpdateAsync` اتمیک؛ تست‌های rollback/atomic سبز.
+- `e996e25`: تست مستقیم `MudDataGridAdapter` (تنها محل reflection)، تست‌های key migration/duplicate title/state isolation، facet full/call-count/cancel-stale، و حفظ ۱۳ پنجره registry.
+- شواهد مرورگر owner 5088/API 5091 و fixture ایزوله 5188 در `scratch/web-closure-evidence/` (owner-regression.json، isolated-grid.json، isolated-crud.json، api-5091-regression.txt، ef-model-drift.txt، screenshots)؛ EF pending-model-changes هر سه context با اتصال unreachable بدون تغییر مدل.
+- تنها بند باز وب: Security browser با `Security:Enabled=true` در QA ایزوله و ورود امن vault/مالک — vault برای localhost:5088/5188/5091/5195 ورودی ندارد؛ نیازمند افزودن login QA به vault یا ورود تعاملی مالک؛ auth bypass/رمز در ابزار استفاده نشد.
+- Windows/Android جزو blocker وب نیستند؛ GitHub sync/QC branch در انتهای گزارش ثبت می‌شود.
 
 ## پاک‌سازی معماری/توسعه‌پذیری (2026-12-19 — تکمیل‌شده روی main لوکال)
 - مراحل ۰ تا ۵ کامل شد: audit مشترک (`Common/Auditing`)، Configurationهای EF برای Security/Ui با snapshot بدون تغییر، تفکیک Entities/SecurityAdminService، قراردادهای تایپ‌دار Sales/Security + routes/adapterها، حذف truncation ۴۰تایی facet با pagination کامل و cancellation، ترکیب‌پذیری ErpDataGrid (toolbar/settings/column-header/export runner/column keys/adapter)، `ErpTextNormalizer` عمومی و decouple کردن `ErpLookupPicker`، استفادهٔ `ErpCrudPage`/`ErpRowActionButtons`/`IErpNotifier` در Roles/Users، چیدمان `Components/{Inputs,Grid,Forms,Feedback}` و `Formatting`.
