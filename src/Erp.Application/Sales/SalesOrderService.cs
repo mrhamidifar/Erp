@@ -51,7 +51,7 @@ public sealed class SalesOrderService(ISalesOrderStore store, IRahkaranGateway g
         {
             HeaderProductGroupId = request.HeaderProductGroupId, CustomerId = request.CustomerId, CustomerNumber = customer.Code ?? "", CustomerName = customer.Title,
             OrderDate = request.OrderDate, SalesTypeId = request.SalesTypeId, OrderStatusId = (int)initialStatus.Id,
-            Notes = request.Notes, Items = request.Items.Select(x => SalesOrderItem.Create(x.ProductId, x.Quantity, unitMap[products[x.ProductId].UnitId], x.Notes)).ToList()
+            Notes = request.Notes, Items = request.Items.Select(x => SalesOrderItem.Create(x.ProductId, x.Quantity, unitMap[products[x.ProductId].UnitId], x.Notes, x.SalesRequestedShipByDate, x.IsPriority)).ToList()
         };
         ApplyProductSnapshots(order.Items, products);
         await store.AddAsync(order, cancellationToken);
@@ -87,6 +87,7 @@ public sealed class SalesOrderService(ISalesOrderStore store, IRahkaranGateway g
                 throw new SalesValidationException("شناسه قلم سفارش معتبر نیست.");
             item.ProductId = requested.ProductId; item.Quantity = requested.Quantity;
             item.UnitId = unitMap[products[requested.ProductId].UnitId]; item.Notes = requested.Notes;
+            item.SalesRequestedShipByDate = requested.SalesRequestedShipByDate; item.IsPriority = requested.IsPriority;
         }
         foreach (var removed in existing.Values) order.Items.Remove(removed);
 
@@ -94,7 +95,7 @@ public sealed class SalesOrderService(ISalesOrderStore store, IRahkaranGateway g
         {
             var ordinal = Enumerable.Range(1, 99).FirstOrDefault(o => used.Add(o));
             if (ordinal == 0) throw new SalesValidationException("شماره قلم جدید در دسترس نیست.");
-            var added = SalesOrderItem.Create(requested.ProductId, requested.Quantity, unitMap[products[requested.ProductId].UnitId], requested.Notes);
+            var added = SalesOrderItem.Create(requested.ProductId, requested.Quantity, unitMap[products[requested.ProductId].UnitId], requested.Notes, requested.SalesRequestedShipByDate, requested.IsPriority);
             added.ItemNumber = SalesOrderNumber.Item(order.OrderNumber, ordinal);
             order.Items.Add(added);
         }
@@ -163,5 +164,5 @@ public sealed class SalesOrderService(ISalesOrderStore store, IRahkaranGateway g
 
     private static SalesOrderResponse Map(SalesOrder order) => new(order.Id, order.OrderNumber, order.CustomerId, order.OrderDate,
         order.SalesTypeId, order.OrderStatusId, order.RahkaranProformaId, order.Notes,
-        order.Items.Select(x => new SalesOrderItemResponse(x.Id, x.ProductId, x.Quantity, x.UnitId, x.Notes, x.ItemNumber)).ToList(), order.HeaderProductGroupId);
+        order.Items.Select(x => new SalesOrderItemResponse(x.Id, x.ProductId, x.Quantity, x.UnitId, x.Notes, x.ItemNumber, x.SalesRequestedShipByDate, x.IsPriority)).ToList(), order.HeaderProductGroupId);
 }

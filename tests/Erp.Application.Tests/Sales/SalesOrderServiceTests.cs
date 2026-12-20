@@ -159,6 +159,65 @@ public sealed class SalesOrderServiceTests
     }
 
     [Fact]
+    public async Task Create_reads_back_independent_row_ship_dates_and_priorities_and_accepts_past_dates()
+    {
+        var store = new Store();
+        var service = new SalesOrderService(store, new Gateway());
+        var created = await service.CreateAsync(new("SO-1", 12, new DateOnly(2026, 12, 13), 1, null,
+            [
+                new(41, 1, 1, "ردیف اول", SalesRequestedShipByDate: new DateOnly(2019, 5, 6), IsPriority: true),
+                new(41, 2, 1, "ردیف دوم", SalesRequestedShipByDate: null, IsPriority: false),
+                new(41, 3, 1, "ردیف سوم", SalesRequestedShipByDate: new DateOnly(2027, 1, 2), IsPriority: true)
+            ], 8));
+        var items = created.Items.OrderBy(x => x.Id).ToList();
+        Assert.Equal(new DateOnly(2019, 5, 6), items[0].SalesRequestedShipByDate);
+        Assert.True(items[0].IsPriority);
+        Assert.Null(items[1].SalesRequestedShipByDate);
+        Assert.False(items[1].IsPriority);
+        Assert.Equal(new DateOnly(2027, 1, 2), items[2].SalesRequestedShipByDate);
+        Assert.True(items[2].IsPriority);
+
+        var read = await service.GetAsync(created.Id);
+        var readItems = read!.Items.OrderBy(x => x.Id).ToList();
+        Assert.Equal(items.Select(x => (x.SalesRequestedShipByDate, x.IsPriority)),
+            readItems.Select(x => (x.SalesRequestedShipByDate, x.IsPriority)));
+    }
+
+    [Fact]
+    public async Task Update_sets_clears_and_toggles_item_fields_independently()
+    {
+        var store = new Store();
+        store.SeedOrder();
+        store.Order!.Items[0].SalesRequestedShipByDate = new DateOnly(2026, 5, 1);
+        store.Order.Items[0].IsPriority = true;
+        var service = new SalesOrderService(store, new Gateway());
+        var updated = await service.UpdateAsync(1, new(12, new DateOnly(2026, 12, 14), 1, null,
+            [
+                new(41, 2, 1, "اول", ItemId: 1, SalesRequestedShipByDate: null, IsPriority: false),
+                new(41, 4, 1, "دوم", ItemId: 2, SalesRequestedShipByDate: new DateOnly(2026, 6, 1), IsPriority: true),
+                new(41, 5, 1, "سوم", SalesRequestedShipByDate: new DateOnly(2020, 1, 1), IsPriority: true)
+            ], 8));
+        Assert.NotNull(updated);
+        var first = updated!.Items.Single(x => x.Id == 1);
+        Assert.Null(first.SalesRequestedShipByDate);
+        Assert.False(first.IsPriority);
+        var second = updated.Items.Single(x => x.Id == 2);
+        Assert.Equal(new DateOnly(2026, 6, 1), second.SalesRequestedShipByDate);
+        Assert.True(second.IsPriority);
+        var third = updated.Items.Single(x => x.Id != 1 && x.Id != 2);
+        Assert.Equal(new DateOnly(2020, 1, 1), third.SalesRequestedShipByDate);
+        Assert.True(third.IsPriority);
+
+        // Persisted store entities mirror the response, including an explicit null/false clear.
+        var stored = store.Order.Items.Single(x => x.Id == 1);
+        Assert.Null(stored.SalesRequestedShipByDate);
+        Assert.False(stored.IsPriority);
+        var read = await service.GetAsync(1);
+        Assert.Equal(new DateOnly(2026, 6, 1), read!.Items.Single(x => x.Id == 2).SalesRequestedShipByDate);
+        Assert.True(read.Items.Single(x => x.Id == 2).IsPriority);
+    }
+
+    [Fact]
     public async Task Invalid_order_is_rejected_before_store_access()
     {
         var service = new SalesOrderService(null!, null!);

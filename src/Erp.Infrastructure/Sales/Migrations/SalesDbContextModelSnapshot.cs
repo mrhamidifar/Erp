@@ -187,6 +187,11 @@ namespace Erp.Infrastructure.Sales.Migrations
                     b.Property<int?>("DeletedBy")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsPriority")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("ItemNumber")
                         .HasMaxLength(11)
                         .IsUnicode(false)
@@ -221,6 +226,9 @@ namespace Erp.Infrastructure.Sales.Migrations
 
                     b.Property<int>("SalesOrderId")
                         .HasColumnType("int");
+
+                    b.Property<DateOnly?>("SalesRequestedShipByDate")
+                        .HasColumnType("date");
 
                     b.Property<int>("UnitId")
                         .HasColumnType("int");

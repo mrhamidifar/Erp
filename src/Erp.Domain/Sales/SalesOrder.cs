@@ -30,13 +30,19 @@ public sealed class SalesOrderItem : AuditedEntity
     public decimal Quantity { get; set; }
     public int UnitId { get; set; }
     public string? Notes { get; set; }
+    /// <summary>آخرین روز مطلوب ارسال از کارخانه؛ تاریخ اختیاری (نه تاریخ رسیدن مشتری/تعهد قطعی/تاریخ تولید).</summary>
+    public DateOnly? SalesRequestedShipByDate { get; set; }
+    /// <summary>اقلام اولویت‌دار (بدون سطوح اولویت).</summary>
+    public bool IsPriority { get; set; }
 
-    public static SalesOrderItem Create(long productId, decimal quantity, int unitId, string? notes)
+    public static SalesOrderItem Create(long productId, decimal quantity, int unitId, string? notes,
+        DateOnly? salesRequestedShipByDate = null, bool isPriority = false)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(productId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(unitId);
-        return new() { ProductId = productId, Quantity = quantity, UnitId = unitId, Notes = notes };
+        return new() { ProductId = productId, Quantity = quantity, UnitId = unitId, Notes = notes,
+            SalesRequestedShipByDate = salesRequestedShipByDate, IsPriority = isPriority };
     }
 }
 
