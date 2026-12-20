@@ -1,18 +1,18 @@
 # CURRENT STATE — ERP
 
-آخرین به‌روزرسانی: 2026-12-20 (بازبینی معمار و بستن وب — ادامه از `f573747`؛ Android معوق/Windows untracked مالک خارج commit‌های وب)
+آخرین به‌روزرسانی: 2026-12-20 (افزودن دو فیلد قلم سفارش Sales: تاریخ ارسال ترجیحی و اولویت‌دار + migration تأییدشده روی QA و Erp2؛ Android معوق)
 
 ## Git
 - **Branch policy (مالک، 2026-12-19): کار مستقیم روی `main` مجاز و پیش‌فرض است؛ ساخت هیچ شاخهٔ جدید محلی/remote ممنوع (no new branches).** جزئیات در `AGENTS.md` بخش 3.5.1.
 - Current Branch: `main`
-- HEAD/commits وب این دور: پس از `f573747` → `b05956c` (همکاران واقعی Security + تراکنش‌ها) → `e996e25` (تست‌های adapter/کلید/facet/registry) → commit مستندات بستن وب. `Erp.Windows.sln` و `src/Erp.App.Windows/` untracked و متعلق به مالک حفظ شدند و خارج commit‌های وب‌اند. جزئیات و ماتریس بستن وب: `docs/architecture-cleanup.md` بخش «بستن وب و بازبینی معمار».
-- شاخهٔ `fix/qc-acceptance`: remote = `83705fef8d23649c438517253eb8583ec5e19a78`، محلی هنوز موجود (حذف فقط پس از موفقیت push main طبق دستور مالک).
-- Worktree: پاک (بدون تغییر commit‌نشده پس از commit مرحله ۵)
-- Merge: انجام‌شده روی main لوکال | Push main: BLOCKED (403 — توکن fine-grained حساب sanagitadmin فاقد Contents: Read and write است؛ remote main هنوز `a1d554ccaf9b960444b98e843ba6cd4e60755f72`).
+- HEAD/commits اخیر: `532b54f` (redirect صفحه login در حالت SecurityEnabled=false) → `7f0ff04` (فیلدهای Domain/Contracts/EF/Service/Migration + تست‌ها) → `c3dd66d` (فرم اقلام Sales + PDF + تست‌های UI) → commit مستندات/AGENTS همین بسته. `Erp.Windows.sln` و `src/Erp.App.Windows/` متعلق به مالک حفظ شده‌اند و خارج commit‌های این بسته‌اند.
+- sync قبلی موفق: remote `origin/main` = `8e70733` و شاخهٔ `fix/qc-acceptance` محلی/remote حذف شد؛ تغییرات جدید **ahead از remote** هستند (نه blocker تاریخی 403). push این بسته طبق دستور مالک انجام نمی‌شود.
+- Worktree: پاک پس از commitهای کد/تست/مستندات؛ فقط فایل‌های untracked مالک (Windows) حفظ می‌شوند.
 
-## Build / Test (آخرین تأیید — پس از پاک‌سازی معماری مراحل ۰ تا ۵)
-- Build: 0 خطا / 0 هشدار (`dotnet build Erp.sln`)
-- Test: **296 پاس / 0 شکست / 1 skip** (تست SQL opt-in): Application 28, Domain 23, App.Web 22, Infrastructure 29 (+1 skip), UI.Shared 160, Api 34 — تأیید نهایی در انتهای گزارش همین دور
+## Build / Test (آخرین تأیید — پس از افزودن فیلدهای قلم Sales و migration)
+- Build: 0 خطا / 0 هشدار (`dotnet build Erp.sln --no-restore`)
+- Test: **311 پاس / 0 شکست / 1 skip** (تست SQL opt-in): Application 32, Domain 24, App.Web 25, Infrastructure 30 (+1 skip), UI.Shared 166, Api 34
+- EF pending model (هر سه context): «No changes have been made to the model since the last migration.»
 - JS tests: `node tests/bff-idle.test.mjs` PASS؛ `node tests/shell-gridnav.test.mjs` PASS
 - EF pending model (هر سه context): «No changes have been made to the model since the last migration.»
 - Secret scan خروجی public: صفر تطابق مقادیر حساس واقعی config؛ فقط placeholder/identifierهای کد (گزارش در scratch، بدون مقدار).
@@ -20,7 +20,7 @@
 
 ## وضعیت تأییدشده ماژول‌ها
 - Security: کامل (ERP-042..052)، merge‌شده روی main (70272bd)، فعلاً با flag غیرفعال (Security:Enabled=false). کد حذف نشده.
-- Sales: فرم ثبت سفارش مشتری کامل (ERP-056 تا 070): گروه در هدر، شماره‌ساز ۹/۱۱ رقمی، واحد خودکار از راهکاران، لیست با فیلتر/سورت/پیجینگ، CRUD کامل.
+- Sales: فرم ثبت سفارش مشتری کامل (ERP-056 تا 070): گروه در هدر، شماره‌ساز ۹/۱۱ رقمی، واحد خودکار از راهکاران، لیست با فیلتر/سورت/پیجینگ، CRUD کامل. افزودهٔ 2026-12-20: هر قلم `SalesRequestedShipByDate` (date nullable، برچسب «ارسال ترجیحی تا») و `IsPriority` (bit NOT NULL default 0، checkbox «اولویت‌دار») در Domain/EF/Contracts/Service/Store/فرم/PDF + migration افزایشی `20261220080741_AddSalesItemShipDateAndPriority`؛ تست‌ها: 1 Domain + 2 Contract JSON + 2 Service + 1 Model + 1 SQLite persistence + 6 UI + تکمیل 2 تست موجود.
 - UI Shared (ERP-073/074): کامپوننت‌های مشترک (ErpDataGrid، ErpCrudPage، ErpWindowContent، ErpRowActionButtons، ...)، استاندارد UX/Design System، خروجی Excel/PDF/چاپ، کلیک راست گرید، انتخاب گروهی، نمای ذخیره‌شده، جستجوی سراسری، پالت فرمان، میان‌برها، سبد بازیافت، نوتیفیکیشن سراسری.
 
 ## Taskهای تکمیل‌شده (روی feature/ui-components)
@@ -31,6 +31,13 @@
 - رفع QC تحویل‌گیری ERP-074 (QC01..QC09) روی fix/qc-acceptance — گزارش: docs/qc-acceptance-remediation.md
 - چک‌پوینت ۲: QC02 ترتیب ستون ذخیره‌شده (`0126d36`) + خروجی Excel/PDF مطابق نمای اعمال‌شده/ستون مخفی/بدون checkbox-actions (`bee7615`) با regression واقعی XLSX و PDF؛ بازآزمون مرورگری QC01/03/04/05/06/07 و فیلتر نمونه؛ ماتریس ۱۳ پنجره ثبت شد. UI امنیت (۷ پنجره + login/cookie/session) blocked: نیاز به ورود واقعی مالک/vault با Security:Enabled=true (vault ورودی localhost:5188/5195/5088/5091 ندارد؛ admin ایزوله MustChangePassword=1).
 - چک‌پوینت ۳: بازیابی سطل زباله با fixture خودم (شماره/آیتم‌ها/لیست/اعلان) و cleanup readback؛ ماتریس پوسته (light/dark، ۵ پنجره، ۸ جهت resize، snap چپ/راست/بالا=Maximized، min/max/restore/close، Ctrl+K/S/F، F2، Tab/arrows، refresh/deeplink، موبایل 390×844) با شواهد؛ دو باگ واقعی کشف و رفع شد: clamp اشتباه resize لبهٔ چپ/بالا (`b6bfc4e`) و گیر کردن پیمایش کیبورد در thead که F2 را غیرقابل‌استفاده می‌کرد (`0eda376` + تست JS `504d8bf`). bulk status فقط تحلیل+پیشنهاد (transition مصوب وجود ندارد: تنها وضعیت `registered/ثبت شده`). UI امنیت همچنان blocked (بدون ورود امن مالک/vault).
+
+## افزودن فیلدهای قلم سفارش Sales (2026-12-20)
+- **قرارداد داده:** فقط دو ستون جدید در `sales.SalesOrderItem`: `SalesRequestedShipByDate date NULL` و `IsPriority bit NOT NULL DEFAULT (CONVERT([bit],(0)))`؛ بدون جدول/enum/سطوح اولویت، بدون validation تاریخ گذشته/الگوریتم برنامه‌ریزی، بدون aggregate جدید در گرید هدر.
+- **کد/تست:** commitهای `7f0ff04` و `c3dd66d`؛ تست‌های RED قبل از اصلاح service/UI اجرا شد (2 service failed + 6 UI failed) و سپس GREEN. build 0/0، تست‌ها 311 پاس + 1 skip، node tests PASS.
+- **Migration QA ایزوله (`ERP_QC_Fix_5371d35f26`):** قبل: 15 ستون، تاریخچه 3 ردیف، `orders_active=106`, `items_all=4`, `items_live=1`, checksum ستون‌های قبلی `-437202848`؛ اعمال فقط همان migration → 17 ستون، تاریخچه 4 ردیف، ستون‌ها `date NULL` و `bit NOT NULL default CONVERT([bit],(0))`؛ checksum/شمارش‌ها یکسان و همهٔ ردیف‌های قبلی `NULL/0`. شواهد: `scratch/sales-item-fields-evidence/qa-pre-migration.txt`، `qa-migration-apply.log`، `qa-post-migration.txt`.
+- **Migration Erp2 (`192.168.11.82/Erp2`):** پیش‌بررسی فقط‌خواندنی: `server=9b118142cfcb db=Erp2`، تاریخچه 3 ردیف، 15 ستون، `orders_all=16 orders_active=6 items_all=27 items_live=9`, checksum `1580037479`. backup: `BACKUP DATABASE [Erp2] ... WITH COPY_ONLY, INIT, CHECKSUM` → فایل `/var/opt/mssql/data/Erp2_sales_item_pre_20261220_092520.bak` (Full، ۱۴٬۷۷۰٬۱۷۶ bytes، `damaged=False`, `has_backup_checksums=True`)، سپس `RESTORE VERIFYONLY ... WITH CHECKSUM` موفق. اعمال فقط `20261220080741_AddSalesItemShipDateAndPriority` → تاریخچه 4 ردیف، 17 ستون، `IsPriority bit NOT NULL default CONVERT([bit],(0))` و `SalesRequestedShipByDate date NULL`؛ `orders_all=16 orders_active=6 items_all=27 items_live=9` و checksum `1580037479` بدون تغییر؛ همهٔ 27 ردیف قبلی `NULL/0`. شواهد: `scratch/sales-item-fields-evidence/erp2-{pre-migration,backup-verify,post-migration}.txt`، `erp2-backup-handle.txt`، `erp2-migration-apply.log`.
+- **Browser:** QA 5188 CRUD با دو قلم مستقل: ایجاد `052750113` (date `2026-12-30` + priority true؛ قلم دوم NULL/false)، ویرایش true→false/date→NULL و false→true/date→`2027-01-15`، readback API/UI/DB، حذف و cleanup (orders_active=106، GET سفارش 404، دادهٔ fixture قبلی دست‌نخورده)؛ layout normal/max/mobile صفحه بدون overflow افقی و کنترل‌ها داخل سلول‌ها (`qa-layout.json`). owner 5088 با نسخهٔ جدید فقط read-only: `/login` هنوز 302 به `/`، 6 سفارش دست‌نخورده، فرم سفارش `052690010` ستون‌های جدید را با مقادیر disabled NULL/false نشان می‌دهد (`owner-readonly-fields.png`). شواهد/screenshots در `scratch/sales-item-fields-evidence/` (`qa-created-readback.png`، `qa-updated-readback.png`، `qa-deleted-cleanup.png`، `qa-form-{normal,maximized,mobile}.png`، `owner-readonly-fields.png`، `qa-cleanup-readback.txt`).
 
 ## بستن وب (2026-12-20 — checkpoint، نه completion کلی)
 - `b05956c`: جداسازی واقعی `SecurityAdminService` به پنج همکار محدود + `SecurityAdminDb` با تراکنش مالک‌دار؛ `PermissionNodeService.UpdateAsync` اتمیک؛ تست‌های rollback/atomic سبز.
@@ -48,8 +55,8 @@
 - ERP-072: منسوخ — فقط روی شاخهٔ bench-kimi است و به این شاخه/main منتقل نمی‌شود.
 - ERP-075 (Autosave پیش‌نویس فرم‌های طولانی): معوق — در این مرحله پیاده‌سازی نمی‌شود.
 
-## Taskهای مسدود
-- push به GitHub: `main` لوکال `bf5d6c5` آماده است، اما `git push origin main` با 403 `Permission to mrhamidifar/Erp.git denied to sanagitadmin` رد می‌شود؛ نیاز به توکن دارای Contents: Read and write یا push توسط مالک. (fetch/ls-remote روی مخزن public کار می‌کند؛ remote main=a1d554c).
+## وضعیت sync
+- sync قبلی با موفقیت انجام شد: `origin/main` = `8e70733` و شاخهٔ `fix/qc-acceptance` محلی/remote حذف شد. commitهای جدید این بسته (`532b54f`, `7f0ff04`, `c3dd66d` و commit مستندات) ahead از remote هستند؛ push در این بسته انجام نشد و blocker تاریخی 403 موضوعیت ندارد. همگام‌سازی بعدی با مجوز/مسیر امن مالک انجام می‌شود.
 
 ## تصمیمات تأییدشدهٔ کلیدی (خلاصه؛ جزئیات در Hindsight bank `erp`)
 - ERP-049: secretها تا release در appsettings.Development.json (gitignored)؛ قبل از release برگشت به user-secrets/env + چرخش.
@@ -74,6 +81,6 @@
 - Migrationها روی Erp2 اعمال‌شده (Security: InitialSecurity+ERP052؛ Sales: InitialSales+Snapshots+HeaderGroupAndYearNumbering؛ UI: `20261219065158_CreateUiPreferences` در 2026-12-19 با backup تأییدشده اعمال شد — جزئیات در docs/qc-acceptance-remediation.md)
 
 ## قدم بعدی
-- پس از تأمین write access (توکن با Contents: Read and write برای sanagitadmin یا push مالک): `git push origin main`؛ سپس تأیید `ls-remote refs/heads/main == main` و upstream 0/0؛ سپس حذف `fix/qc-acceptance` (محلی با `-d` و remote با `push --delete`) و readback نبود آن — فقط طبق دستور مالک و پس از تایید sync.
-- پس از sync موفق: ادامهٔ کار مستقیماً روی `main` با رعایت policy بخش 3.5.1 `AGENTS.md` (بدون شاخهٔ جدید).
-- باقی‌مانده‌های معلق: ورود امن مالک/vault برای UI امنیت، تصمیم کاتالوگ وضعیت/transition bulk status، و موارد معوق ERP-075 (Autosave)، event-log کامل، AI/proforma.
+- commitهای جدید main (از `532b54f` تا HEAD) برای sync بعدی آماده‌اند؛ طبق دستور مالک push نشد و همگام‌سازی با مسیر امن مورد تأیید مالک انجام می‌شود.
+- ادامهٔ کار مستقیماً روی `main` با رعایت policy بخش 3.5.1 `AGENTS.md` (بدون شاخهٔ جدید) و قاعده ضد‌لوپ بخش 8.
+- باقی‌مانده‌های معلق خارج این بسته: ورود امن مالک/vault برای UI امنیت، تصمیم کاتالوگ وضعیت/transition bulk status، و موارد معوق ERP-075 (Autosave)، event-log کامل، AI/proforma؛ Android/Firebase و Windows خارج دامنه/معوق.
