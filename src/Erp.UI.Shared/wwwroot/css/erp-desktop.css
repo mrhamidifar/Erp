@@ -45,7 +45,7 @@
 .sales-items-title{display:flex;align-items:center;gap:10px}
 .sales-row-count{display:inline-flex;align-items:center;min-height:26px;padding:2px 10px;border:1px solid var(--erp-line);border-radius:20px;background:var(--erp-input);color:var(--erp-muted);font-size:11px;white-space:nowrap}
 .sales-table-scroll{overflow-x:auto;border:1px solid var(--erp-line);border-radius:10px}
-.sales-items{width:100%;min-width:880px;border-collapse:separate;border-spacing:0;table-layout:fixed}
+.sales-items{width:100%;min-width:1120px;border-collapse:separate;border-spacing:0;table-layout:fixed}
 .sales-items th,.sales-items td{text-align:start;border-bottom:1px solid var(--erp-line)}
 .sales-items th{padding:12px 10px;background:var(--erp-input);color:var(--erp-muted);font-size:11px;font-weight:600;white-space:nowrap}
 .sales-items td{padding:12px 8px;vertical-align:top}
@@ -56,10 +56,14 @@
 .sales-items th.col-qty{width:130px}
 .sales-items th.col-unit{width:150px}
 .sales-items th.col-item{width:110px;text-align:center}
+.sales-items th.col-ship-date{width:172px}
+.sales-items th.col-priority{width:128px}
 .sales-items th.col-remove{width:56px;text-align:center}
 .sales-items td.sales-row-number{padding-top:25px;text-align:center;color:var(--erp-muted);font-variant-numeric:tabular-nums}
 .sales-items td.sales-item-number{padding-top:25px;text-align:center;color:var(--erp-text);font-variant-numeric:tabular-nums;unicode-bidi:isolate;white-space:nowrap}
 .sales-items td:last-child{text-align:center;padding-top:18px}
+.sales-items td.col-ship-date,.sales-items td.col-priority{padding-top:8px}
+.sales-items td.col-priority .mud-checkbox{margin:0;height:var(--sales-control-height)}
 .sales-items [data-remove-row]{color:var(--erp-muted)}
 .sales-items [data-remove-row]:hover{color:var(--erp-danger);background:var(--erp-danger-bg)}
 .sales-items .sales-quantity{min-width:0}

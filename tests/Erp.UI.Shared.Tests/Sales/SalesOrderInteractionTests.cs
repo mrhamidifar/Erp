@@ -644,13 +644,15 @@ public sealed class SalesOrderInteractionTests
         {
             if (CreateError is not null) return Task.FromException<SalesOrderResponse>(CreateError);
             Created = request;
-            return Task.FromResult(Response(request));
+            Existing = Response(request);
+            return Task.FromResult(Existing);
         }
         public Task<SalesOrderResponse> UpdateAsync(int id, UpdateSalesOrderRequest request, CancellationToken cancellationToken = default)
         {
             if (UpdateError is not null) return Task.FromException<SalesOrderResponse>(UpdateError);
             Updated = request;
-            return Task.FromResult(Response(request));
+            Existing = Response(request);
+            return Task.FromResult(Existing);
         }
         public Task DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
@@ -675,7 +677,7 @@ public sealed class SalesOrderInteractionTests
                 new("ایجاد", 1, null, new DateTimeOffset(2026, 12, 13, 8, 0, 0, TimeSpan.Zero)),
                 new("اصلاح", 2, null, new DateTimeOffset(2026, 12, 14, 10, 15, 0, TimeSpan.Zero))
             ]);
-        private static SalesOrderResponse Response(CreateSalesOrderRequest request) => new(67891, "052680001", request.CustomerId, request.OrderDate, request.SalesTypeId, 1, null, request.Notes, request.Items.Select((x, i) => new SalesOrderItemResponse(i + 1, x.ProductId, x.Quantity, x.UnitId, x.Notes, "052680001" + (i + 1).ToString("D2"))).ToList(), request.HeaderProductGroupId);
-        private static SalesOrderResponse Response(UpdateSalesOrderRequest request) => new(67891, "052680001", request.CustomerId, request.OrderDate, request.SalesTypeId, 1, null, request.Notes, request.Items.Select((x, i) => new SalesOrderItemResponse(x.ItemId ?? i + 1, x.ProductId, x.Quantity, x.UnitId, x.Notes, "052680001" + (i + 1).ToString("D2"))).ToList(), request.HeaderProductGroupId);
+        private static SalesOrderResponse Response(CreateSalesOrderRequest request) => new(67891, "052680001", request.CustomerId, request.OrderDate, request.SalesTypeId, 1, null, request.Notes, request.Items.Select((x, i) => new SalesOrderItemResponse(i + 1, x.ProductId, x.Quantity, x.UnitId, x.Notes, "052680001" + (i + 1).ToString("D2"), x.SalesRequestedShipByDate, x.IsPriority)).ToList(), request.HeaderProductGroupId);
+        private static SalesOrderResponse Response(UpdateSalesOrderRequest request) => new(67891, "052680001", request.CustomerId, request.OrderDate, request.SalesTypeId, 1, null, request.Notes, request.Items.Select((x, i) => new SalesOrderItemResponse(x.ItemId ?? i + 1, x.ProductId, x.Quantity, x.UnitId, x.Notes, "052680001" + (i + 1).ToString("D2"), x.SalesRequestedShipByDate, x.IsPriority)).ToList(), request.HeaderProductGroupId);
     }
 }
