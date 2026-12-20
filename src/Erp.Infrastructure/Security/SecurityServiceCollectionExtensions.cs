@@ -64,6 +64,11 @@ public static class SecurityServiceCollectionExtensions
         services.AddScoped<IMeService, MeService>();
         services.AddScoped<IDevelopmentAdminResolver, DevelopmentAdminResolver>();
         services.AddScoped<ISessionService, SessionService>();
+        services.AddScoped<SecurityUserAdmin>();
+        services.AddScoped<SecurityRoleAdmin>();
+        services.AddScoped<SecurityPermissionAdmin>();
+        services.AddScoped<SecuritySettingsAdmin>();
+        services.AddScoped<SecurityAuditAdmin>();
         services.AddScoped<ISecurityAdminService, SecurityAdminService>();
         services.AddScoped<SecurityBootstrapper>();
         return services;

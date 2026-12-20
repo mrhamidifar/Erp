@@ -44,19 +44,58 @@ public sealed class PermissionNodeService(IPermissionNodeStore store)
 
     public Task RenameAsync(int id, string code, CancellationToken ct = default) => store.ExecuteAsync(async token =>
     {
+        var nodes = await store.LoadAsync(token);
+        var node = nodes.Single(x => x.Id == id);
+        RenameNode(nodes, node, code, await IsActionAsync(node, code, token));
+        await store.SaveAsync(token);
+    }, ct);
+
+    /// <summary>
+    /// Updates code (with subtree rekeying when changed) and title in one owned serializable transaction.
+    /// Validation happens before any key/title mutation so a rejected title cannot leave a partial rename.
+    /// </summary>
+    public async Task<PermissionNode> UpdateAsync(int id, string code, string title, CancellationToken ct = default)
+    {
+        PermissionNode? result = null;
+        await store.ExecuteAsync(async token =>
+        {
+            var nextTitle = title?.Trim() ?? "";
+            if (nextTitle.Length == 0)
+            {
+                throw new ArgumentException("Title is required.", nameof(title));
+            }
+
+            var nodes = await store.LoadAsync(token);
+            var node = nodes.SingleOrDefault(x => x.Id == id) ?? throw new KeyNotFoundException("Permission node not found.");
+            if (!string.Equals(node.Code, code, StringComparison.Ordinal))
+            {
+                var isAction = await IsActionAsync(node, code, token);
+                RenameNode(nodes, node, code, isAction);
+            }
+
+            node.Title = nextTitle;
+            await store.SaveAsync(token);
+            result = node;
+        }, ct);
+        return result!;
+    }
+
+    private async Task<bool> IsActionAsync(PermissionNode node, string code, CancellationToken token) =>
+        node.Depth != NodeKindIds.Action || await store.IsActionAsync(code, token);
+
+    private static void RenameNode(IReadOnlyList<PermissionNode> nodes, PermissionNode node, string code, bool actionExists)
+    {
         if (!PermissionKey.IsValidCode(code))
         {
             throw new ArgumentException("Codes must be lowercase snake_case using [a-z0-9_].", nameof(code));
         }
 
-        var nodes = await store.LoadAsync(token);
-        var node = nodes.Single(x => x.Id == id);
-        if (nodes.Any(x => x.Id != id && x.ParentId == node.ParentId && x.Code == code))
+        if (nodes.Any(x => x.Id != node.Id && x.ParentId == node.ParentId && x.Code == code))
         {
             throw new ArgumentException("A sibling with the same code already exists.", nameof(code));
         }
 
-        if (node.Depth == NodeKindIds.Action && !await store.IsActionAsync(code, token))
+        if (node.Depth == NodeKindIds.Action && !actionExists)
         {
             throw new ArgumentException("Action nodes must use a code from the action catalog.", nameof(code));
         }
@@ -64,8 +103,7 @@ public sealed class PermissionNodeService(IPermissionNodeStore store)
         var parent = node.ParentId is null ? null : nodes.Single(x => x.Id == node.ParentId);
         Rekey(nodes, node, parent is null ? code : parent.Key + "." + code);
         node.Code = code;
-        await store.SaveAsync(token);
-    }, ct);
+    }
 
     public async Task<PermissionNode> CreateAsync(int? parentId, string code, string title, CancellationToken ct = default)
     {
