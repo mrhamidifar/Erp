@@ -10,10 +10,10 @@
 
 <MudRTLProvider RightToLeft="true">
 <div dir="rtl" class="@(selectedId is null ? "sales-list-page" : "pa-4")" data-testid="sales-order-list">
-@if (selectedId is { } id)
+@if (selectedId is not null || creatingNew)
 {
     <MudButton data-back-to-list OnClick="BackAsync" StartIcon="@Icons.Material.Filled.ArrowRight">بازگشت به لیست سفارشات</MudButton>
-    <SalesOrderWindow @key="(id, edit, copy)" @ref="orderForm" OrderId="id" StartEditable="edit" CopyAsNew="copy" />
+    <SalesOrderWindow @key="formInstanceKey" @ref="orderForm" OrderId="@(creatingNew ? null : selectedId)" StartEditable="@(!creatingNew && edit)" CopyAsNew="@(!creatingNew && copy)" NewRequested="HandleNewRequested" />
 }
 else
 {
@@ -133,6 +133,15 @@ else
         ["اقدامات"] = "actions"
     };
     private SalesOrderWindow? orderForm;
+    private readonly Guid formInstanceKey = Guid.NewGuid();
+    private bool creatingNew;
+
+    private Task HandleNewRequested()
+    {
+        selectedId = null; edit = false; copy = false; creatingNew = true;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
     private IReadOnlyList<ErpExportColumn<SalesOrderListRow>> ExportCols =>
     [
         new("شماره سفارش", x => PersianDigits.Format(x.OrderNumber)),
@@ -320,6 +329,7 @@ else
             catch (InvalidOperationException) { }
         }
         (selectedId, edit, copy) = (row.Id, true, false);
+        creatingNew = false;
     }
     private ISalesChangeNotifier? notifier;
 
@@ -363,7 +373,7 @@ else
         else await ReloadGridAsync();
     }
 
-    private void OpenCopyRow(SalesOrderListRow row) => (selectedId, edit, copy) = (row.Id, false, true);
+    private void OpenCopyRow(SalesOrderListRow row) { (selectedId, edit, copy) = (row.Id, false, true); creatingNew = false; }
     private SalesOrderListRow? historyFor;
     private readonly List<SalesHistoryRow> history = [];
     private bool historyLoading;
@@ -460,7 +470,7 @@ else
         catch (ObjectDisposedException) { }
     }
     private void RequestDelete(SalesOrderListRow row) => pendingDelete = row;
-    private Task OpenRow(SalesOrderListRow row) { (selectedId, edit, copy) = (row.Id, false, false); StateHasChanged(); return Task.CompletedTask; }
+    private Task OpenRow(SalesOrderListRow row) { (selectedId, edit, copy) = (row.Id, false, false); creatingNew = false; StateHasChanged(); return Task.CompletedTask; }
     protected override async Task OnInitializedAsync()
     {
         try
@@ -626,18 +636,20 @@ else
             await NotifyOrReloadAsync();
         }
     }
-    private void Open(DataGridRowClickEventArgs<SalesOrderListRow> args) => (selectedId, edit, copy) = (args.Item.Id, false, false);
-    private void OpenEdit(int id) => (selectedId, edit, copy) = (id, true, false);
+    private void Open(DataGridRowClickEventArgs<SalesOrderListRow> args) { (selectedId, edit, copy) = (args.Item.Id, false, false); creatingNew = false; }
+    private void OpenEdit(int id) { (selectedId, edit, copy) = (id, true, false); creatingNew = false; }
     private async Task BackAsync()
     {
         if (orderForm is null)
         {
             (selectedId, edit, copy) = (null, false, false);
+            creatingNew = false;
             return;
         }
         await orderForm.RequestBackAsync(() =>
         {
             (selectedId, edit, copy) = (null, false, false);
+            creatingNew = false;
             StateHasChanged();
             return Task.CompletedTask;
         });

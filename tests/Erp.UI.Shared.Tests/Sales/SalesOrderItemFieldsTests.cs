@@ -26,7 +26,7 @@ public sealed class SalesOrderItemFieldsTests
         cut.FindComponents<MudCheckBox<bool>>().ToList();
 
     private static List<IRenderedComponent<ErpDatePicker>> ShipDatePickers(IRenderedComponent<SalesOrderWindow> cut) =>
-        cut.FindComponents<ErpDatePicker>().Where(x => x.Instance.Label == "ارسال ترجیحی تا").ToList();
+        cut.FindComponents<ErpDatePicker>().Where(x => x.Instance.Label == "تاریخ تحویل").ToList();
 
     private static async Task SelectCustomerTypeGroupAsync(IRenderedComponent<SalesOrderWindow> cut, SalesOrderInteractionTests.FakeSalesApi api, bool withProduct = true)
     {
@@ -50,7 +50,9 @@ public sealed class SalesOrderItemFieldsTests
         var api = new SalesOrderInteractionTests.FakeSalesApi();
         await using var ctx = Context(api);
         var cut = ctx.Render<SalesOrderWindow>();
-        Assert.Contains("ارسال ترجیحی تا", cut.Find("thead").TextContent);
+        Assert.Contains("تاریخ تحویل", cut.Find("thead").TextContent);
+        Assert.DoesNotContain("ارسال ترجیحی تا", cut.Markup);
+        Assert.Equal("تاریخ تحویل", cut.Find("td.col-ship-date").GetAttribute("data-label"));
         Assert.Contains("اولویت‌دار", cut.Find("thead").TextContent);
         Assert.Single(PriorityBoxes(cut));
         Assert.False(PriorityBoxes(cut)[0].Instance.GetState(x => x.Value));
@@ -267,7 +269,7 @@ public sealed class SalesOrderItemFieldsTests
         await cut.InvokeAsync(() => ShipDatePickers(cut)[0].Instance.ValueChanged.InvokeAsync(new DateTime(2026, 1, 2)));
         await cut.InvokeAsync(() => PriorityBoxes(cut)[0].Instance.ValueChanged.InvokeAsync(true));
         var table = Assert.Single(cut.FindComponent<ErpCrudPage>().Instance.PdfDocument!.Tables!);
-        Assert.Equal(["ردیف", "کالا", "مقدار", "واحد", "یادداشت قلم", "ارسال ترجیحی تا", "اولویت‌دار"], table.Headers);
+        Assert.Equal(["ردیف", "کالا", "مقدار", "واحد", "یادداشت قلم", "تاریخ تحویل", "اولویت‌دار"], table.Headers);
         var row = Assert.Single(table.Rows);
         Assert.Equal("بله", row[6]);
         Assert.NotEqual("—", row[5]);

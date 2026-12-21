@@ -11,23 +11,40 @@
     <ErpCrudPage @ref="crudPage" Title="ثبت سفارش مشتری"
                  Caption="@(editMode ? "سفارش باز شده قابل ویرایش است؛ تغییرات را ذخیره کنید." : "اطلاعات سفارش و اقلام مورد نیاز را وارد کنید.")"
                  Icon="@Icons.Material.Outlined.ReceiptLong"
-                 Reload="LoadAsync" ReloadDisabled="@(busy || readOnly)" PdfDocument="@PdfModel" Busy="@busy"
+                 Reload="LoadAsync" ReloadDisabled="@(busy || readOnly || pendingReadback is not null)" PdfDocument="@PdfModel" Busy="@busy"
                  IsDirty="@dirty" SaveRequested="SaveShortcut" Shortcut="HandleShortcut"
                  NotifyMessage="@success" NotifySeverity="Severity.Success">
         <Footer>
             <div class="sales-total" data-total aria-live="polite"><span>جمع مقدار</span><strong>@SalesNumber.Format(rows.Where(x => x.ValidQuantity).Sum(x => x.Quantity))</strong></div>
             <div class="sales-footer-actions">
                 <MudButton data-register Color="Color.Primary" Variant="Variant.Filled" StartIcon="@Icons.Material.Outlined.CheckCircle" OnClick="RegisterAsync" Disabled="@(!CanRegister)">@(editMode ? "ذخیره تغییرات" : "ثبت سفارش")</MudButton>
+                @if (createMode)
+                {
+                    <MudButton data-register-new Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.AddCircleOutline" OnClick="RegisterAndNewAsync" Disabled="@(!CanRegister)">ثبت و جدید</MudButton>
+                }
+                @if (readOnly)
+                {
+                    <MudButton data-new Variant="Variant.Filled" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.AddCircleOutline" OnClick="RequestNewAsync" Disabled="@busy">جدید</MudButton>
+                }
                 <MudButton data-cancel Variant="Variant.Outlined" OnClick="CancelAsync" Disabled="@(busy || (OrderId is not null && !editMode))">انصراف</MudButton>
             </div>
         </Footer>
         <ChildContent>
             @if (error is not null) { <MudAlert Severity="Severity.Error">@PersianDigits.Format(error)</MudAlert> }
+            @if (pendingReadback is not null)
+            {
+                <div class="sales-readback-pending" data-readback-pending role="status">
+                    <MudAlert Severity="Severity.Warning">@PersianDigits.Format(PendingReadbackMessage)</MudAlert>
+                    <MudButton data-retry-readback Variant="Variant.Outlined" Color="Color.Warning" OnClick="RetryReadbackAsync" Disabled="@busy">تلاش دوباره برای بازخوانی</MudButton>
+                </div>
+            }
             @if (success is not null) { <MudAlert Severity="Severity.Success">@success</MudAlert> }
             <section class="sales-header-panel" aria-label="اطلاعات سفارش">
             <div class="sales-section-title"><MudText Typo="Typo.subtitle2">اطلاعات سفارش</MudText></div>
             <div class="sales-header">
-                <ErpLookupPicker T="SalesLookup" Label="مشتری" Placeholder="انتخاب کنید…" Value="@customer" ValueChanged="@(v => { customer = v; dirty = true; })" Items="@customers" TitleFunc="static x => x.Title" CodeFunc="static x => x.Code" Disabled="@(busy || readOnly)" />
+                <div data-sales-customer>
+                    <ErpLookupPicker T="SalesLookup" Label="مشتری" Placeholder="انتخاب کنید…" Value="@customer" ValueChanged="@(v => { customer = v; dirty = true; })" Items="@customers" TitleFunc="static x => x.Title" CodeFunc="static x => x.Code" Disabled="@(busy || readOnly)" />
+                </div>
                 <div>
                     <ErpSelect T="long?" Label="گروه کالا" Placeholder="انتخاب کنید…" Value="@groupId" ValueChanged="@GroupChanged" ToStringFunc="@GroupText" Disabled="@(busy || readOnly)" Clearable="true">
                         @foreach (var group in groups) { <MudSelectItem T="long?" Value="@((long?)group.Id)">@LookupText(group)</MudSelectItem> }
@@ -55,12 +72,12 @@
             <table class="sales-items" aria-label="اقلام سفارش">
                 <thead><tr>
                     <th scope="col" class="col-row">ردیف</th>
-                    @if (saved is not null || (OrderId is not null && !CopyAsNew)) { <th scope="col" class="col-item">شماره قلم</th> }
+                    @if (!createMode && (saved is not null || OrderId is not null)) { <th scope="col" class="col-item">شماره قلم</th> }
                     <th scope="col" class="col-product">کالا</th>
                     <th scope="col" class="col-qty">مقدار</th>
                     <th scope="col" class="col-unit">واحد</th>
                     <th scope="col" class="col-notes">یادداشت قلم</th>
-                    <th scope="col" class="col-ship-date">ارسال ترجیحی تا</th>
+                    <th scope="col" class="col-ship-date">تاریخ تحویل</th>
                     <th scope="col" class="col-priority">اولویت‌دار</th>
                     <th scope="col" class="col-remove">حذف</th>
                 </tr></thead>
@@ -70,7 +87,7 @@
                     var renderedGroupVersion = groupVersion;
                     <tr @key="row" data-row>
                         <td class="sales-row-number" data-label="ردیف">@PersianDigits.Format((rows.IndexOf(row) + 1).ToString(CultureInfo.InvariantCulture))</td>
-                        @if (saved is not null || (OrderId is not null && !CopyAsNew)) { <td class="sales-item-number" data-label="شماره قلم">@PersianDigits.Format(row.ItemNumber ?? "")</td> }
+                        @if (!createMode && (saved is not null || OrderId is not null)) { <td class="sales-item-number" data-label="شماره قلم">@PersianDigits.Format(row.ItemNumber ?? "")</td> }
                         <td data-label="کالا">
                             <ErpLookupPicker @key="(row, groupVersion)" T="SalesProductLookup" Label="کالا" Placeholder="انتخاب کنید…" Value="@row.Product" ValueChanged="@(v => ProductChanged(row, v, renderedGroupVersion))" Items="@products" TitleFunc="static x => x.Title" CodeFunc="static x => x.Code" Disabled="@(busy || readOnly || groupId is null || productsLoading)">
                                 <NoItemsTemplate><MudText Class="pa-2">کالایی یافت نشد.</MudText></NoItemsTemplate>
@@ -83,8 +100,8 @@
                             <div class="sales-unit-display" data-unit-display aria-label="واحد">@UnitDisplay(row)</div>
                         </td>
                         <td data-label="یادداشت قلم"><ErpTextField Label="یادداشت قلم" @bind-Value="row.Notes" MaxLength="1000" Disabled="@(busy || readOnly)" /></td>
-                        <td class="col-ship-date" data-ship-date data-label="ارسال ترجیحی تا">
-                            <ErpDatePicker Label="ارسال ترجیحی تا" Value="@(row.SalesRequestedShipByDate?.ToDateTime(TimeOnly.MinValue))" ValueChanged="@(v => { row.SalesRequestedShipByDate = v is null ? null : DateOnly.FromDateTime(v.Value); dirty = true; })" Disabled="@(busy || readOnly)" />
+                        <td class="col-ship-date" data-ship-date data-label="تاریخ تحویل">
+                            <ErpDatePicker Label="تاریخ تحویل" Value="@(row.SalesRequestedShipByDate?.ToDateTime(TimeOnly.MinValue))" ValueChanged="@(v => { row.SalesRequestedShipByDate = v is null ? null : DateOnly.FromDateTime(v.Value); dirty = true; })" Disabled="@(busy || readOnly)" />
                         </td>
                         <td class="col-priority" data-priority data-label="اولویت‌دار">
                             <MudCheckBox T="bool" Value="@row.IsPriority" ValueChanged="@(v => { row.IsPriority = v; dirty = true; })" Label="اولویت‌دار" Disabled="@(busy || readOnly)" />
@@ -105,12 +122,17 @@
     [Parameter] public bool StartEditable { get; set; }
     /// <summary>کپی سفارش موجود به‌صورت پیش‌نویس جدید (شماره و شناسهٔ اقلام پاک می‌شوند).</summary>
     [Parameter] public bool CopyAsNew { get; set; }
+    /// <summary>اطلاع به والد (فرم inline) برای پاک‌کردن پارامترهای سفارش قبلی هنگام شروع سفارش جدید در همان نمونه.</summary>
+    [Parameter] public EventCallback NewRequested { get; set; }
     private ErpCrudPage? crudPage;
     /// <summary>بازگشت/بستن محافظت‌شدهٔ فرم inline: در صورت تغییر ذخیره‌نشده تأیید می‌گیرد.</summary>
     public Task<bool> RequestBackAsync(Func<Task> afterDiscard) =>
         crudPage is null ? afterDiscard().ContinueWith(_ => true, TaskScheduler.Default) : crudPage.RequestCloseFromParentAsync(afterDiscard);
     private bool editMode;
-    private bool readOnly => !editMode && !CopyAsNew && (OrderId is not null || saved is not null);
+    private bool createMode;
+    private bool copySourcePending;
+    private int? editOrderId;
+    private bool readOnly => !createMode && !editMode;
     private SalesConfiguration config = new([], [], []);
     private IReadOnlyList<SalesLookup> customers = [], groups = [];
     private SalesLookup? customer;
@@ -125,8 +147,14 @@
     private DateTime? date = DateTime.Today;
     private bool busy, loaded, dirty;
     private SalesOrderResponse? saved;
+    private SalesOrderResponse? pendingReadback;
+    private SaveCompletion pendingCompletion = SaveCompletion.Create;
     private readonly List<OrderRow> rows = [new()];
-    private bool CanRegister => !busy && !readOnly && (saved is null || editMode) && loaded && groupId is not null && !productsLoading && customer is not null && rows.Count > 0 && rows.All(x => x.Product is not null && x.ValidQuantity) && date is not null && salesTypeId is > 0;
+    private bool CanRegister => !busy && !readOnly && pendingReadback is null && loaded && groupId is not null && !productsLoading && customer is not null && rows.Count > 0 && rows.All(x => x.Product is not null && x.ValidQuantity) && date is not null && salesTypeId is > 0;
+    private enum SaveCompletion { Create, CreateAndNew, Update }
+    private string PendingReadbackMessage => pendingReadback is null ? "" : pendingCompletion == SaveCompletion.Update
+        ? $"سفارش {PersianDigits.Format(pendingReadback.OrderNumber)} ذخیره شد اما بازخوانی انجام نشد."
+        : $"سفارش {PersianDigits.Format(pendingReadback.OrderNumber)} ثبت شد اما بازخوانی انجام نشد.";
 
     /// <summary>سند رسمی سفارش برای خروجی PDF (چاپ/دانلود).</summary>
     private ErpFormPdfDocument PdfModel => new(
@@ -143,7 +171,7 @@
         ],
         Tables:
         [
-            new("اقلام سفارش", ["ردیف", "کالا", "مقدار", "واحد", "یادداشت قلم", "ارسال ترجیحی تا", "اولویت‌دار"],
+            new("اقلام سفارش", ["ردیف", "کالا", "مقدار", "واحد", "یادداشت قلم", "تاریخ تحویل", "اولویت‌دار"],
                 rows.Select((row, index) => (IReadOnlyList<string?>)
                 [
                     PersianDigits.Format((index + 1).ToString(CultureInfo.InvariantCulture)),
@@ -160,6 +188,7 @@
         ]);
 
     private int? pendingFocusIndex;
+    private bool pendingFocusCustomer;
 
     private void NotifyChange() => Services.GetService<Erp.UI.Shared.Sales.ISalesChangeNotifier>()?.NotifyChanged();
 
@@ -184,17 +213,28 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (pendingFocusIndex is not { } index) return;
+        if (!pendingFocusCustomer && pendingFocusIndex is null) return;
+        var focusCustomerNow = pendingFocusCustomer;
+        var index = pendingFocusIndex;
+        pendingFocusCustomer = false;
         pendingFocusIndex = null;
         try
         {
             var module = await JS.InvokeAsync<IJSObjectReference>("import", "/_content/Erp.UI.Shared/js/erp-desktop.js");
-            await module.InvokeVoidAsync("focusQuantityIndex", null, index);
+            if (focusCustomerNow) await module.InvokeVoidAsync("focusCustomer", null);
+            if (index is not null) await module.InvokeVoidAsync("focusQuantityIndex", null, index.Value);
         }
         catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException or NullReferenceException) { }
     }
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        editOrderId = OrderId;
+        createMode = OrderId is null || CopyAsNew;
+        editMode = OrderId is not null && StartEditable && !CopyAsNew;
+        copySourcePending = OrderId is not null && CopyAsNew;
+        await LoadAsync();
+    }
     private async Task LoadAsync()
     {
         busy = true; loaded = false; error = null;
@@ -205,12 +245,16 @@
             groups = await Api.GetProductGroupsAsync();
             config = await Api.GetConfigurationAsync();
             loaded = true;
-            if (OrderId is { } id)
+            if (copySourcePending && OrderId is { } copyId)
+            {
+                await DisplayAsync(await Api.GetOrderAsync(copyId));
+                ClearForCopy();
+                copySourcePending = false;
+            }
+            else if (!createMode && editOrderId is { } id)
             {
                 await DisplayAsync(await Api.GetOrderAsync(id));
-                if (CopyAsNew) ClearForCopy();
             }
-            if (StartEditable && !CopyAsNew) editMode = true;
             succeeded = true;
         }
         catch (Exception e) { error = ErpErrorText.UserMessageOrTimeout(e); }
@@ -218,7 +262,7 @@
     }
     private void ClearForCopy()
     {
-        saved = null; number = ""; editMode = false;
+        saved = null; number = ""; editMode = false; createMode = true; editOrderId = null; success = null;
         foreach (var row in rows) { row.ItemId = null; row.ItemNumber = null; }
         dirty = false;
     }
@@ -289,61 +333,149 @@
         row.ValidQuantity = SalesNumber.TryQuantity(text, out var value);
         row.Quantity = value;
     }
+    private Task InvokeNewRequestedAsync() => NewRequested.HasDelegate ? NewRequested.InvokeAsync() : Task.CompletedTask;
+
     private async Task CancelAsync()
     {
-        if (editMode && OrderId is { } id)
+        if (busy) return;
+        if (editMode && editOrderId is { } id)
         {
             busy = true; error = null;
-            try { await DisplayAsync(await Api.GetOrderAsync(id)); editMode = false; }
+            try
+            {
+                await DisplayAsync(await Api.GetOrderAsync(id));
+                editMode = false; createMode = false;
+            }
             catch (Exception e) { error = ErpErrorText.UserMessageOrTimeout(e); }
             finally { busy = false; }
             return;
         }
-        CancelReset();
+        if (dirty && !readOnly && crudPage is not null)
+        {
+            await crudPage.RequestCloseFromParentAsync(async () =>
+            {
+                ResetToCreate(clearSuccess: true);
+                await InvokeNewRequestedAsync();
+                StateHasChanged();
+            });
+            return;
+        }
+        ResetToCreate(clearSuccess: true);
+        await InvokeNewRequestedAsync();
+        StateHasChanged();
     }
-    private void CancelReset()
+
+    private void ResetToCreate(bool clearSuccess = false, string? successMessage = null)
     {
+        var preservedSuccess = clearSuccess ? null : (successMessage ?? success);
         dirty = false;
-        customer = null; salesTypeId = null; number = ""; notes = null; date = DateTime.Today; error = null; success = null; saved = null; editMode = false;
+        customer = null; salesTypeId = null; number = ""; notes = null; date = DateTime.Today;
+        error = null; success = preservedSuccess; saved = null; pendingReadback = null; pendingCompletion = SaveCompletion.Create;
+        editMode = false; createMode = true; editOrderId = null; copySourcePending = false;
         groupId = null; products = []; productsError = null; productsLoading = false; productsCleared = false; ++groupVersion;
         rows.Clear(); rows.Add(new());
+        pendingFocusCustomer = true;
     }
-    private async Task RegisterAsync()
+
+    private async Task RequestNewAsync()
     {
-        if (!CanRegister) return;
+        if (busy) return;
+        if (dirty && crudPage is not null)
+        {
+            await crudPage.RequestCloseFromParentAsync(async () =>
+            {
+                ResetToCreate();
+                await InvokeNewRequestedAsync();
+                StateHasChanged();
+            });
+            return;
+        }
+        ResetToCreate();
+        await InvokeNewRequestedAsync();
+        StateHasChanged();
+    }
+
+    private async Task RegisterAsync() => await SaveAsync(registerAndNew: false);
+
+    private async Task RegisterAndNewAsync()
+    {
+        if (!createMode) return;
+        await SaveAsync(registerAndNew: true);
+    }
+
+    private async Task SaveAsync(bool registerAndNew)
+    {
+        if (!CanRegister || busy) return;
+        if (registerAndNew && !createMode) return;
         busy = true; error = null;
         try
         {
-            if (editMode && OrderId is { } id)
+            if (editMode && editOrderId is { } id)
             {
                 var updated = await Api.UpdateAsync(id, new(customer!.Id, DateOnly.FromDateTime(date!.Value), salesTypeId!.Value, notes,
                     rows.Select(x => new SalesOrderItemRequest(x.Product!.Id, x.Quantity, (int)x.Product.UnitId, x.Notes, x.ItemId, x.SalesRequestedShipByDate, x.IsPriority)).ToList(), groupId!.Value));
-                var readback = await Api.GetOrderAsync(updated.Id);
-                await DisplayAsync(readback);
+                saved = updated;
+                createMode = false;
                 editMode = false;
-                dirty = false;
-                success = $"سفارش {PersianDigits.Format(readback.OrderNumber)} — به‌روزرسانی شد";
+                pendingReadback = updated;
+                pendingCompletion = SaveCompletion.Update;
                 NotifyChange();
+                await CompleteReadbackAsync(updated, SaveCompletion.Update);
             }
             else
             {
                 var created = await Api.CreateAsync(new(number, customer!.Id, DateOnly.FromDateTime(date!.Value), salesTypeId!.Value, notes,
                     rows.Select(x => new SalesOrderItemRequest(x.Product!.Id, x.Quantity, (int)x.Product.UnitId, x.Notes, SalesRequestedShipByDate: x.SalesRequestedShipByDate, IsPriority: x.IsPriority)).ToList(), groupId!.Value));
-                saved = created; // A successful POST must never become resubmittable if subsequent GET fails.
-                var readback = await Api.GetOrderAsync(created.Id);
-                await DisplayAsync(readback);
-                dirty = false;
-                success = $"سفارش {PersianDigits.Format(readback.OrderNumber)} — اطلاعات ثبت‌شده";
+                saved = created;
+                createMode = false;
+                editMode = false;
+                pendingReadback = created;
+                pendingCompletion = registerAndNew ? SaveCompletion.CreateAndNew : SaveCompletion.Create;
                 NotifyChange();
+                await CompleteReadbackAsync(created, pendingCompletion);
             }
         }
         catch (Exception e)
         {
-            // خطای ثبت/به‌روزرسانی/شبکه/بازخوانی نباید محافظ dirty را پاک کند؛ dirty فقط پس از موفقیت کامل پاک می‌شود.
+            // خطای POST/PUT نباید ورودی‌ها یا dirty guard را پاک کند.
             error = ErpErrorText.UserMessageOrTimeout(e);
         }
         finally { busy = false; }
     }
+
+    private async Task CompleteReadbackAsync(SalesOrderResponse response, SaveCompletion completion)
+    {
+        try
+        {
+            var readback = await Api.GetOrderAsync(response.Id);
+            if (completion == SaveCompletion.CreateAndNew)
+            {
+                ResetToCreate(successMessage: $"سفارش {PersianDigits.Format(readback.OrderNumber)} — اطلاعات ثبت‌شده");
+                await InvokeNewRequestedAsync();
+                StateHasChanged();
+                return;
+            }
+            await DisplayAsync(readback);
+            saved = readback; createMode = false; editMode = false; pendingReadback = null; dirty = false;
+            success = completion == SaveCompletion.Update
+                ? $"سفارش {PersianDigits.Format(readback.OrderNumber)} — به‌روزرسانی شد"
+                : $"سفارش {PersianDigits.Format(readback.OrderNumber)} — اطلاعات ثبت‌شده";
+        }
+        catch (Exception e)
+        {
+            // POST/PUT موفق بوده و فقط GET ناموفق است: نه resubmit، نه reset، نه پاک‌شدن dirty.
+            error = ErpErrorText.UserMessageOrTimeout(e);
+        }
+    }
+
+    private async Task RetryReadbackAsync()
+    {
+        if (busy || pendingReadback is not { } pending) return;
+        busy = true; error = null;
+        try { await CompleteReadbackAsync(pending, pendingCompletion); }
+        finally { busy = false; }
+    }
+
     private sealed class OrderRow
     {
         public int? ItemId { get; set; }

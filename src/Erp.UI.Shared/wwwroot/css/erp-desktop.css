@@ -44,6 +44,8 @@
 .sales-header small{display:block;color:var(--erp-muted);font-size:11px;line-height:1.8;margin-top:6px}
 .sales-header small[role="alert"]{color:var(--erp-danger)}
 .sales-order-scroll>.mud-alert{margin-bottom:16px}
+.sales-readback-pending{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.sales-readback-pending .mud-alert{flex:1 1 280px;margin:0}
 .sales-items-heading{margin-bottom:12px}
 .sales-items-title{display:flex;align-items:center;gap:10px}
 .sales-row-count{display:inline-flex;align-items:center;min-height:26px;padding:2px 10px;border:1px solid var(--erp-line);border-radius:20px;background:var(--erp-input);color:var(--erp-muted);font-size:11px;white-space:nowrap}

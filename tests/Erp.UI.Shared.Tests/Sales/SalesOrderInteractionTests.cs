@@ -560,6 +560,12 @@ public sealed class SalesOrderInteractionTests
         public List<string> Paths { get; } = [];
         public CreateSalesOrderRequest? Created { get; private set; }
         public UpdateSalesOrderRequest? Updated { get; private set; }
+        public int CreateAttempts { get; private set; }
+        public int UpdateAttempts { get; private set; }
+        public List<CreateSalesOrderRequest> CreateRequests { get; } = [];
+        public List<UpdateSalesOrderRequest> UpdateRequests { get; } = [];
+        public Func<int, string>? CreateOrderNumberFactory { get; set; }
+        public TaskCompletionSource<bool>? CreateGate { get; set; }
         public int? DeletedId { get; private set; }
         public Func<string, Task<List<SalesProductLookup>>>? ProductLoader { get; set; }
         public SalesOrderResponse? Existing { get; set; }
@@ -640,15 +646,21 @@ public sealed class SalesOrderInteractionTests
             }
             return new SalesOrderFacetPage(all.Skip((page - 1) * size).Take(size).ToList(), all.Count, page, size);
         }
-        public Task<SalesOrderResponse> CreateAsync(CreateSalesOrderRequest request, CancellationToken cancellationToken = default)
+        public async Task<SalesOrderResponse> CreateAsync(CreateSalesOrderRequest request, CancellationToken cancellationToken = default)
         {
-            if (CreateError is not null) return Task.FromException<SalesOrderResponse>(CreateError);
+            CreateAttempts++;
+            CreateRequests.Add(request);
+            if (CreateError is not null) throw CreateError;
+            if (CreateGate is not null) await CreateGate.Task;
             Created = request;
-            Existing = Response(request);
-            return Task.FromResult(Existing);
+            var orderNumber = CreateOrderNumberFactory?.Invoke(CreateAttempts) ?? "052680001";
+            Existing = Response(request, orderNumber, 67890 + CreateAttempts);
+            return Existing;
         }
         public Task<SalesOrderResponse> UpdateAsync(int id, UpdateSalesOrderRequest request, CancellationToken cancellationToken = default)
         {
+            UpdateAttempts++;
+            UpdateRequests.Add(request);
             if (UpdateError is not null) return Task.FromException<SalesOrderResponse>(UpdateError);
             Updated = request;
             Existing = Response(request);
@@ -677,7 +689,11 @@ public sealed class SalesOrderInteractionTests
                 new("ایجاد", 1, null, new DateTimeOffset(2026, 12, 13, 8, 0, 0, TimeSpan.Zero)),
                 new("اصلاح", 2, null, new DateTimeOffset(2026, 12, 14, 10, 15, 0, TimeSpan.Zero))
             ]);
-        private static SalesOrderResponse Response(CreateSalesOrderRequest request) => new(67891, "052680001", request.CustomerId, request.OrderDate, request.SalesTypeId, 1, null, request.Notes, request.Items.Select((x, i) => new SalesOrderItemResponse(i + 1, x.ProductId, x.Quantity, x.UnitId, x.Notes, "052680001" + (i + 1).ToString("D2"), x.SalesRequestedShipByDate, x.IsPriority)).ToList(), request.HeaderProductGroupId);
+        private static SalesOrderResponse Response(CreateSalesOrderRequest request, string? orderNumber = null, int id = 67891)
+        {
+            var number = orderNumber ?? "052680001";
+            return new(id, number, request.CustomerId, request.OrderDate, request.SalesTypeId, 1, null, request.Notes, request.Items.Select((x, i) => new SalesOrderItemResponse(i + 1, x.ProductId, x.Quantity, x.UnitId, x.Notes, number + (i + 1).ToString("D2"), x.SalesRequestedShipByDate, x.IsPriority)).ToList(), request.HeaderProductGroupId);
+        }
         private static SalesOrderResponse Response(UpdateSalesOrderRequest request) => new(67891, "052680001", request.CustomerId, request.OrderDate, request.SalesTypeId, 1, null, request.Notes, request.Items.Select((x, i) => new SalesOrderItemResponse(x.ItemId ?? i + 1, x.ProductId, x.Quantity, x.UnitId, x.Notes, "052680001" + (i + 1).ToString("D2"), x.SalesRequestedShipByDate, x.IsPriority)).ToList(), request.HeaderProductGroupId);
     }
 }

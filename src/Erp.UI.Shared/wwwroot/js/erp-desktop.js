@@ -222,6 +222,14 @@ export function activeRowIndex(gridEl) {
     if (!tr) return -1;
     return [...tr.parentElement.children].indexOf(tr);
 }
+export function focusCustomer(rootEl) {
+    const scope = rootEl || document;
+    const el = scope.querySelector('[data-sales-customer] input');
+    if (!el) return false;
+    el.focus();
+    if (el.select) el.select();
+    return true;
+}
 export function focusQuantityIndex(rootEl, index) {
     const scope = rootEl || document;
     const inputs = [...scope.querySelectorAll('[data-quantity]')];
