@@ -69,27 +69,27 @@
                 {
                     var renderedGroupVersion = groupVersion;
                     <tr @key="row" data-row>
-                        <td class="sales-row-number">@PersianDigits.Format((rows.IndexOf(row) + 1).ToString(CultureInfo.InvariantCulture))</td>
-                        @if (saved is not null || (OrderId is not null && !CopyAsNew)) { <td class="sales-item-number">@PersianDigits.Format(row.ItemNumber ?? "")</td> }
-                        <td>
+                        <td class="sales-row-number" data-label="ردیف">@PersianDigits.Format((rows.IndexOf(row) + 1).ToString(CultureInfo.InvariantCulture))</td>
+                        @if (saved is not null || (OrderId is not null && !CopyAsNew)) { <td class="sales-item-number" data-label="شماره قلم">@PersianDigits.Format(row.ItemNumber ?? "")</td> }
+                        <td data-label="کالا">
                             <ErpLookupPicker @key="(row, groupVersion)" T="SalesProductLookup" Label="کالا" Placeholder="انتخاب کنید…" Value="@row.Product" ValueChanged="@(v => ProductChanged(row, v, renderedGroupVersion))" Items="@products" TitleFunc="static x => x.Title" CodeFunc="static x => x.Code" Disabled="@(busy || readOnly || groupId is null || productsLoading)">
                                 <NoItemsTemplate><MudText Class="pa-2">کالایی یافت نشد.</MudText></NoItemsTemplate>
                             </ErpLookupPicker>
                         </td>
-                        <td>
+                        <td data-label="مقدار">
                             <ErpTextField Label="مقدار" Value="@row.QuantityText" ValueChanged="@(value => SetQuantity(row, value ?? ""))" Immediate="true" Disabled="@(busy || readOnly)" Error="@(row.QuantityText.Length > 0 && !row.ValidQuantity)" ErrorText="مقدار مثبت با حداکثر چهار رقم اعشار وارد کنید." UserAttributes="@(new Dictionary<string, object> { ["data-quantity"] = "true", ["inputmode"] = "decimal" })" />
                         </td>
-                        <td>
+                        <td data-label="واحد">
                             <div class="sales-unit-display" data-unit-display aria-label="واحد">@UnitDisplay(row)</div>
                         </td>
-                        <td><ErpTextField Label="یادداشت قلم" @bind-Value="row.Notes" MaxLength="1000" Disabled="@(busy || readOnly)" /></td>
-                        <td class="col-ship-date" data-ship-date>
+                        <td data-label="یادداشت قلم"><ErpTextField Label="یادداشت قلم" @bind-Value="row.Notes" MaxLength="1000" Disabled="@(busy || readOnly)" /></td>
+                        <td class="col-ship-date" data-ship-date data-label="ارسال ترجیحی تا">
                             <ErpDatePicker Label="ارسال ترجیحی تا" Value="@(row.SalesRequestedShipByDate?.ToDateTime(TimeOnly.MinValue))" ValueChanged="@(v => { row.SalesRequestedShipByDate = v is null ? null : DateOnly.FromDateTime(v.Value); dirty = true; })" Disabled="@(busy || readOnly)" />
                         </td>
-                        <td class="col-priority" data-priority>
+                        <td class="col-priority" data-priority data-label="اولویت‌دار">
                             <MudCheckBox T="bool" Value="@row.IsPriority" ValueChanged="@(v => { row.IsPriority = v; dirty = true; })" Label="اولویت‌دار" Disabled="@(busy || readOnly)" />
                         </td>
-                        <td><MudIconButton data-remove-row Icon="@Icons.Material.Filled.DeleteOutline" aria-label="حذف ردیف" OnClick="@(() => RemoveRow(row))" Disabled="@(busy || readOnly)" Size="Size.Small" /></td>
+                        <td data-label="حذف"><MudIconButton data-remove-row Icon="@Icons.Material.Filled.DeleteOutline" aria-label="حذف ردیف" OnClick="@(() => RemoveRow(row))" Disabled="@(busy || readOnly)" Size="Size.Small" /></td>
                     </tr>
                 }
                 </tbody>

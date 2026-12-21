@@ -23,6 +23,9 @@
 /* Sales order workspace: scrolling body and persistent summary/actions. */
 .window-content:has(.sales-order){overflow:hidden;padding:0;display:flex;flex-direction:column}
 .window-content:has(.sales-order)>.window-content-inner{height:100%;min-height:0;display:flex;flex-direction:column}
+.window-content:has(.sales-order)>.window-content-inner>.mud-application-layout-rtl{height:100%;min-height:0;display:flex;flex-direction:column;flex:1 1 auto}
+.window-content:has(.sales-order)>.window-content-inner>.mud-application-layout-rtl>.pa-4{min-height:0;flex:1 1 auto;display:flex;flex-direction:column}
+.window-content:has(.sales-order)>.window-content-inner>.mud-application-layout-rtl>.pa-4>.mud-application-layout-rtl{height:100%;min-height:0;display:flex;flex-direction:column;flex:1 1 auto}
 .sales-order{--sales-control-height:44px;display:flex;flex:1;flex-direction:column;min-height:0;height:100%;font-size:13px;background:var(--erp-panel);container-type:inline-size}
 .sales-order-scroll{flex:1;min-height:0;overflow:auto;padding:20px;scrollbar-gutter:stable}
 .sales-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
@@ -44,26 +47,28 @@
 .sales-items-heading{margin-bottom:12px}
 .sales-items-title{display:flex;align-items:center;gap:10px}
 .sales-row-count{display:inline-flex;align-items:center;min-height:26px;padding:2px 10px;border:1px solid var(--erp-line);border-radius:20px;background:var(--erp-input);color:var(--erp-muted);font-size:11px;white-space:nowrap}
-.sales-table-scroll{overflow-x:auto;border:1px solid var(--erp-line);border-radius:10px}
-.sales-items{width:100%;min-width:1120px;border-collapse:separate;border-spacing:0;table-layout:fixed}
+.sales-table-scroll{max-width:100%;overflow-x:auto;border:1px solid var(--erp-line);border-radius:10px}
+.sales-items{width:100%;min-width:920px;border-collapse:separate;border-spacing:0;table-layout:fixed}
 .sales-items th,.sales-items td{text-align:start;border-bottom:1px solid var(--erp-line)}
 .sales-items th{padding:12px 10px;background:var(--erp-input);color:var(--erp-muted);font-size:11px;font-weight:600;white-space:nowrap}
 .sales-items td{padding:12px 8px;vertical-align:top}
 .sales-items tbody tr:last-child td{border-bottom:0}
 .sales-items tbody tr:focus-within{background:var(--erp-bg)}
-.sales-items th:nth-child(1){width:52px;text-align:center}
-.sales-items th.col-product{width:32%}
-.sales-items th.col-qty{width:130px}
-.sales-items th.col-unit{width:150px}
-.sales-items th.col-item{width:110px;text-align:center}
-.sales-items th.col-ship-date{width:172px}
-.sales-items th.col-priority{width:128px}
-.sales-items th.col-remove{width:56px;text-align:center}
+.sales-items th:nth-child(1){width:42px;text-align:center}
+.sales-items th.col-product{width:23%}
+.sales-items th.col-qty{width:92px}
+.sales-items th.col-unit{width:92px}
+.sales-items th.col-item{width:86px;text-align:center}
+.sales-items th.col-ship-date{width:154px}
+.sales-items th.col-priority{width:112px}
+.sales-items th.col-remove{width:40px;text-align:center}
 .sales-items td.sales-row-number{padding-top:25px;text-align:center;color:var(--erp-muted);font-variant-numeric:tabular-nums}
 .sales-items td.sales-item-number{padding-top:25px;text-align:center;color:var(--erp-text);font-variant-numeric:tabular-nums;unicode-bidi:isolate;white-space:nowrap}
 .sales-items td:last-child{text-align:center;padding-top:18px}
-.sales-items td.col-ship-date,.sales-items td.col-priority{padding-top:8px}
+.sales-items td.col-ship-date,.sales-items td.col-priority{padding-top:8px;padding-inline:4px}
 .sales-items td.col-priority .mud-checkbox{margin:0;height:var(--sales-control-height)}
+.sales-items td.col-priority .mud-checkbox-label{font-size:11px;white-space:nowrap}
+.sales-items td::before{content:none}
 .sales-items [data-remove-row]{color:var(--erp-muted)}
 .sales-items [data-remove-row]:hover{color:var(--erp-danger);background:var(--erp-danger-bg)}
 .sales-items .sales-quantity{min-width:0}
@@ -109,6 +114,26 @@
  .sales-total strong{font-size:18px}
  .sales-footer-actions{gap:8px;margin-inline-start:auto}
  .sales-footer-actions .mud-button-root{min-width:80px}
+}
+/* Narrow windows/mobile: item rows become contained cards; never horizontal-scroll or clip controls. */
+@container(max-width:919px){
+ .sales-table-scroll{overflow-x:visible;border:0;border-radius:0}
+ .sales-items{display:block;width:100%;min-width:0;table-layout:auto}
+ .sales-items thead{display:none}
+ .sales-items tbody{display:flex;flex-direction:column;gap:12px}
+ .sales-items tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px;padding:12px;border:1px solid var(--erp-line);border-radius:10px;background:var(--erp-panel)}
+ .sales-items tbody tr td{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;padding:0;border:0;text-align:start}
+ .sales-items tbody tr td::before{content:attr(data-label);color:var(--erp-muted);font-size:11px;font-weight:600;line-height:1.6}
+ .sales-items tbody tr td.sales-row-number{padding-top:0;text-align:start;grid-column:1/2}
+ .sales-items tbody tr td.sales-item-number{padding-top:0;text-align:start;grid-column:2/3}
+ .sales-items tbody tr td[data-label="کالا"],.sales-items tbody tr td[data-label="یادداشت قلم"]{grid-column:1/-1}
+ .sales-items tbody tr td.col-ship-date{grid-column:1/2;padding:0}
+ .sales-items tbody tr td.col-priority{grid-column:2/3;padding:0}
+ .sales-items tbody tr td.col-ship-date::before,.sales-items tbody tr td.col-priority::before,.sales-items tbody tr td[data-label="حذف"]::before{content:none}
+ .sales-items tbody tr td[data-label="حذف"]{grid-column:1/-1;align-items:flex-start}
+ .sales-items .sales-unit-display{margin-top:0;width:100%}
+ .sales-items td.col-priority .mud-checkbox{width:100%}
+ .sales-items td.col-ship-date .mud-input-control,.sales-items td[data-label="مقدار"] .mud-input-control,.sales-items td[data-label="یادداشت قلم"] .mud-input-control,.sales-items td[data-label="کالا"] .mud-input-control{width:100%}
 }
 /* ---- shared UI components chrome (mirrors the approved sales look) ---- */
 .erp-window-content{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
